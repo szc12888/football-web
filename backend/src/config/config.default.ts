@@ -8,4 +8,7 @@ export default {
   courseDatabase: {
     path: process.env.DATABASE_PATH ?? "./data/course-demo.sqlite",
   },
+  database: {
+    path: process.env.DATABASE_PATH ?? "./data/match-demo.sqlite",
+  },
 } as MidwayConfig;

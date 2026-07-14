@@ -1,0 +1,90 @@
+import { Config, Destroy, Init, Provide } from "@midwayjs/core";
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+
+@Provide()
+export class DatabaseService {
+  @Config("database.path")
+  databasePath: string;
+
+  database!: DatabaseSync;
+
+  @Init()
+  async initialize() {
+    const absolutePath = resolve(process.cwd(), this.databasePath);
+    mkdirSync(dirname(absolutePath), { recursive: true });
+    const db = new DatabaseSync(absolutePath);
+    db.exec("PRAGMA foreign_keys = ON");
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS tournaments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        year TEXT NOT NULL,
+        country TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS teams (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        short_name TEXT NOT NULL,
+        logo_url TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS matches (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tournament_id INTEGER NOT NULL REFERENCES tournaments(id),
+        home_team_id INTEGER NOT NULL REFERENCES teams(id),
+        away_team_id INTEGER NOT NULL REFERENCES teams(id),
+        kickoff_at TEXT NOT NULL,
+        status TEXT NOT NULL CHECK(status IN ('scheduled','in_progress','finished')),
+        home_score INTEGER,
+        away_score INTEGER,
+        stage TEXT,
+        round TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        CHECK(home_team_id <> away_team_id),
+        CHECK(
+          (status = 'finished' AND home_score IS NOT NULL AND away_score IS NOT NULL)
+          OR (status = 'scheduled' AND home_score IS NULL AND away_score IS NULL)
+          OR (status = 'in_progress')
+        )
+      );
+    `);
+
+    const total =
+      (
+        db.prepare("SELECT COUNT(*) AS n FROM tournaments").get() as {
+          n: number;
+        }
+      ).n +
+      (db.prepare("SELECT COUNT(*) AS n FROM teams").get() as { n: number }).n +
+      (db.prepare("SELECT COUNT(*) AS n FROM matches").get() as { n: number })
+        .n;
+
+    if (total === 0) {
+      db.exec(`
+        INSERT INTO tournaments (id, name, year, country) VALUES
+          (1, '示例超级杯', '2026', 'CN');
+        INSERT INTO teams (id, name, short_name, logo_url) VALUES
+          (1, '红狼', 'RED', NULL),
+          (2, '蓝鹰', 'BLU', NULL),
+          (3, '绿隼', 'GRN', NULL),
+          (4, '金狮', 'GLD', NULL);
+        INSERT INTO matches (id, tournament_id, home_team_id, away_team_id, kickoff_at, status, home_score, away_score, stage, round) VALUES
+          (1, 1, 1, 2, '2026-08-01T10:00:00Z', 'finished', 2, 1, 'Group A', '1'),
+          (2, 1, 3, 4, '2026-08-01T13:00:00Z', 'finished', 0, 0, 'Group A', '1'),
+          (3, 1, 1, 3, '2026-08-05T10:00:00Z', 'in_progress', 1, 0, 'Group A', '2'),
+          (4, 1, 2, 4, '2026-08-05T13:00:00Z', 'scheduled', NULL, NULL, 'Group A', '2'),
+          (5, 1, 1, 4, '2026-08-09T10:00:00Z', 'scheduled', NULL, NULL, 'Group A', '3'),
+          (6, 1, 2, 3, '2026-08-09T13:00:00Z', 'scheduled', NULL, NULL, 'Group A', '3');
+      `);
+    }
+    this.database = db;
+  }
+
+  @Destroy()
+  async close() {
+    this.database?.close();
+  }
+}
