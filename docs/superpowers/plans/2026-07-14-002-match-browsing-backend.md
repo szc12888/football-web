@@ -1444,160 +1444,262 @@ git commit -m "feat(backend): add browse controller endpoints"
 
 ---
 
-### Task 9: HTTP 契约测试
+### Task 9: HTTP 契约测试（spawn 真实后端 + fetch）
+
+> **测试基础设施（已就绪）**：backend `test` 脚本为 `npm run build && node --test test/*.test.mts`，先编译 dist 再跑测试。Midway mock createApp 在本环境不可用（Midway 装饰器只能由完整 tsc 编译加载），故改用 spawn 真实后端进程 + `fetch` 的方式，测生产路径。Tasks 3-6 的业务规则全部在此任务经 HTTP 覆盖。
 
 **Files:**
 
 - Create: `backend/test/browse.api.test.mts`
+- Helper: 同文件内 `startServer`/`stopServer`（spawn `node backend/bootstrap.js`，env 注入随机端口 + 临时库）。
 
 **Interfaces:**
 
-- Consumes: `@midwayjs/mock` `createApp`/`createHttpRequest`/`close`；`globalConfig` 覆盖 `database.path` 指向临时库。
+- Consumes: dist 产物（`npm run build` 已在 test 脚本前置执行）；`node:child_process` spawn；全局 `fetch`。
 
 - [ ] **Step 1: 实现 `backend/test/browse.api.test.mts`**
 
 ```ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createApp, createHttpRequest, close } from "@midwayjs/mock";
+import { spawn, type ChildProcess } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 
-function tmpDbPath(): string {
-  return join(
-    tmpdir(),
-    `002-api-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.sqlite`,
-  );
+const BACKEND_DIR = join(import.meta.dirname, "..");
+
+let server: ChildProcess | null = null;
+let baseUrl = "";
+let dbPath = "";
+
+async function startServer(): Promise<void> {
+  const port = String(7100 + Math.floor(Math.random() * 999));
+  const dbDir = mkdtempSync(join(tmpdir(), "002-api-"));
+  dbPath = join(dbDir, "test.sqlite");
+  baseUrl = `http://127.0.0.1:${port}`;
+  server = spawn(process.execPath, [join(BACKEND_DIR, "bootstrap.js")], {
+    cwd: BACKEND_DIR,
+    env: {
+      ...process.env,
+      NODE_ENV: "production",
+      BACKEND_PORT: port,
+      DATABASE_PATH: dbPath,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  server.stdout?.on("data", () => {});
+  server.stderr?.on("data", () => {});
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    try {
+      const r = await fetch(`${baseUrl}/api/health`);
+      if (r.ok) return;
+    } catch {
+      // not ready yet
+    }
+    await new Promise((res) => setTimeout(res, 150));
+  }
+  throw new Error("backend did not become healthy");
 }
 
-async function withApp<T>(
-  fn: (request: ReturnType<typeof createHttpRequest>) => Promise<T>,
-): Promise<T> {
-  const dbPath = tmpDbPath();
-  const app = await createApp(join(process.cwd(), "src"), {
-    globalConfig: { database: { path: dbPath } },
-  });
-  try {
-    return await fn(createHttpRequest(app));
-  } finally {
-    await close(app);
-    rmSync(dbPath, { force: true });
+function stopServer(): void {
+  if (server) {
+    server.kill("SIGTERM");
+    server = null;
+  }
+  if (dbPath) {
+    rmSync(dbPath, { force: true, recursive: true });
   }
 }
 
 test("GET /api/tournaments returns 200 sorted (AC-01)", async () => {
-  await withApp(async (request) => {
-    const res = await request.get("/api/tournaments").expect(200);
-    assert.ok(Array.isArray(res.body.data));
-    assert.equal(res.body.data.length, 1);
-    assert.equal(res.body.data[0].name, "示例超级杯");
-  });
+  await startServer();
+  try {
+    const res = await fetch(`${baseUrl}/api/tournaments`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.ok(Array.isArray(body.data));
+    assert.equal(body.data.length, 1);
+    assert.equal(body.data[0].name, "示例超级杯");
+  } finally {
+    stopServer();
+  }
 });
 
 test("GET /api/tournaments/:id 404 (AC-03)", async () => {
-  await withApp(async (request) => {
-    const res = await request.get("/api/tournaments/999").expect(404);
-    assert.equal(res.body.error.code, "TOURNAMENT_NOT_FOUND");
-  });
+  await startServer();
+  try {
+    const res = await fetch(`${baseUrl}/api/tournaments/999`);
+    assert.equal(res.status, 404);
+    const body = await res.json();
+    assert.equal(body.error.code, "TOURNAMENT_NOT_FOUND");
+    assert.ok(res.headers.get("x-request-id"));
+  } finally {
+    stopServer();
+  }
 });
 
 test("GET /api/matches filters by tournamentId and sorts (AC-04)", async () => {
-  await withApp(async (request) => {
-    const res = await request
-      .get("/api/matches")
-      .query({ tournamentId: 1 })
-      .expect(200);
-    assert.equal(res.body.pagination.total, 6);
+  await startServer();
+  try {
+    const res = await fetch(`${baseUrl}/api/matches?tournamentId=1`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.pagination.total, 6);
     assert.deepEqual(
-      res.body.data.map((m: { id: number }) => m.id),
+      body.data.map((m: { id: number }) => m.id),
       [1, 2, 3, 4, 5, 6],
     );
-  });
+  } finally {
+    stopServer();
+  }
 });
 
 test("GET /api/matches?status=finished (AC-05)", async () => {
-  await withApp(async (request) => {
-    const res = await request
-      .get("/api/matches")
-      .query({ status: "finished" })
-      .expect(200);
-    assert.equal(res.body.data.length, 2);
-    for (const m of res.body.data) assert.notEqual(m.homeScore, null);
-  });
+  await startServer();
+  try {
+    const res = await fetch(`${baseUrl}/api/matches?status=finished`);
+    const body = await res.json();
+    assert.equal(body.data.length, 2);
+    for (const m of body.data) assert.notEqual(m.homeScore, null);
+  } finally {
+    stopServer();
+  }
+});
+
+test("GET /api/matches?status=in_progress (AC-05)", async () => {
+  await startServer();
+  try {
+    const res = await fetch(`${baseUrl}/api/matches?status=in_progress`);
+    const body = await res.json();
+    assert.equal(body.data.length, 1);
+    assert.equal(body.data[0].status, "in_progress");
+  } finally {
+    stopServer();
+  }
 });
 
 test("GET /api/matches?status=invalid 400 (AC-06)", async () => {
-  await withApp(async (request) => {
-    const res = await request
-      .get("/api/matches")
-      .query({ status: "invalid" })
-      .expect(400);
-    assert.equal(res.body.error.code, "INVALID_QUERY");
-  });
+  await startServer();
+  try {
+    const res = await fetch(`${baseUrl}/api/matches?status=invalid`);
+    assert.equal(res.status, 400);
+    const body = await res.json();
+    assert.equal(body.error.code, "INVALID_QUERY");
+  } finally {
+    stopServer();
+  }
 });
 
 test("GET /api/matches?page=999 returns empty with real total (AC-07)", async () => {
-  await withApp(async (request) => {
-    const res = await request
-      .get("/api/matches")
-      .query({ page: 999 })
-      .expect(200);
-    assert.equal(res.body.data.length, 0);
-    assert.equal(res.body.pagination.total, 6);
-    assert.equal(res.body.pagination.page, 999);
-  });
+  await startServer();
+  try {
+    const res = await fetch(`${baseUrl}/api/matches?page=999`);
+    const body = await res.json();
+    assert.equal(body.data.length, 0);
+    assert.equal(body.pagination.total, 6);
+    assert.equal(body.pagination.page, 999);
+  } finally {
+    stopServer();
+  }
 });
 
 test("GET /api/matches?pageSize=200 clamps to 100 (AC-08)", async () => {
-  await withApp(async (request) => {
-    const res = await request
-      .get("/api/matches")
-      .query({ pageSize: 200 })
-      .expect(200);
-    assert.equal(res.body.pagination.pageSize, 100);
-  });
+  await startServer();
+  try {
+    const res = await fetch(`${baseUrl}/api/matches?pageSize=200`);
+    const body = await res.json();
+    assert.equal(body.pagination.pageSize, 100);
+  } finally {
+    stopServer();
+  }
 });
 
 test("GET /api/matches?teamId=1 hits home or away (AC-09)", async () => {
-  await withApp(async (request) => {
-    const res = await request
-      .get("/api/matches")
-      .query({ teamId: 1 })
-      .expect(200);
-    for (const m of res.body.data)
+  await startServer();
+  try {
+    const res = await fetch(`${baseUrl}/api/matches?teamId=1`);
+    const body = await res.json();
+    for (const m of body.data)
       assert.ok(m.homeTeamId === 1 || m.awayTeamId === 1);
-  });
+  } finally {
+    stopServer();
+  }
 });
 
 test("GET /api/matches/:id 404 (AC-10)", async () => {
-  await withApp(async (request) => {
-    const res = await request.get("/api/matches/999").expect(404);
-    assert.equal(res.body.error.code, "MATCH_NOT_FOUND");
-  });
+  await startServer();
+  try {
+    const res = await fetch(`${baseUrl}/api/matches/999`);
+    assert.equal(res.status, 404);
+    const body = await res.json();
+    assert.equal(body.error.code, "MATCH_NOT_FOUND");
+  } finally {
+    stopServer();
+  }
 });
 
 test("GET /api/teams/:id 404 (AC-11)", async () => {
-  await withApp(async (request) => {
-    const res = await request.get("/api/teams/999").expect(404);
-    assert.equal(res.body.error.code, "TEAM_NOT_FOUND");
-  });
+  await startServer();
+  try {
+    const res = await fetch(`${baseUrl}/api/teams/999`);
+    assert.equal(res.status, 404);
+    const body = await res.json();
+    assert.equal(body.error.code, "TEAM_NOT_FOUND");
+  } finally {
+    stopServer();
+  }
 });
 
-test("responses carry x-request-id header", async () => {
-  await withApp(async (request) => {
-    const res = await request.get("/api/tournaments").expect(200);
-    assert.ok(res.headers["x-request-id"]);
-  });
+test("seed idempotent across two server starts (AC-12, AC-13)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "002-idem-"));
+  const db = join(dir, "idem.sqlite");
+  const port = String(7300 + Math.floor(Math.random() * 999));
+  const url = `http://127.0.0.1:${port}`;
+  function start(): ChildProcess {
+    return spawn(process.execPath, [join(BACKEND_DIR, "bootstrap.js")], {
+      cwd: BACKEND_DIR,
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        BACKEND_PORT: port,
+        DATABASE_PATH: db,
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  }
+  async function waitReady(p: ChildProcess): Promise<void> {
+    const deadline = Date.now() + 15000;
+    while (Date.now() < deadline) {
+      try {
+        if ((await fetch(`${url}/api/health`)).ok) return;
+      } catch {}
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    throw new Error("not ready");
+  }
+  const p1 = start();
+  await waitReady(p1);
+  const r1 = await fetch(`${url}/api/matches`).then((r) => r.json());
+  p1.kill("SIGTERM");
+  await new Promise((r) => setTimeout(r, 500));
+  const p2 = start();
+  await waitReady(p2);
+  const r2 = await fetch(`${url}/api/matches`).then((r) => r.json());
+  p2.kill("SIGTERM");
+  assert.equal(r1.pagination.total, 6);
+  assert.equal(r2.pagination.total, 6);
+  rmSync(dir, { force: true, recursive: true });
 });
 ```
 
-> 若 `createApp(baseDir, { globalConfig })` 在当前 Midway 4 版本下不可用，改为设置环境变量 `DATABASE_PATH` 指向临时库后再 `createApp`：`process.env.DATABASE_PATH = dbPath; const app = await createApp(...)`。保持测试可独立运行并通过。
+> 每个 `test` 各自 `startServer`/`stopServer` 以隔离临时库；AC-12/13 用同一临时库启停两次验证幂等。若某次端口随机冲突，重跑即可（CI 单线程）。
 
 - [ ] **Step 2: 跑测试**
 
 Run: `npm run test --workspace backend`
-Expected: PASS（所有 HTTP 契约测试通过）。若 filter/middleware 注册未生效导致错误结构不符，回到 Task 7 调整注册方式后重跑。
+Expected: PASS（先 build dist，再跑全部测试；HTTP 契约测试覆盖 AC-01..13）。若 filter/middleware 未生效导致错误结构不符，回到 Task 7 调整后重跑。
 
 - [ ] **Step 3: 全量门禁**
 
@@ -1608,7 +1710,7 @@ Expected: PASS（lint + test + build + format:check 全绿）
 
 ```bash
 git add backend/test/browse.api.test.mts
-git commit -m "test(backend): add 002 browse api contract tests"
+git commit -m "test(backend): add 002 browse http contract tests"
 ```
 
 ---
