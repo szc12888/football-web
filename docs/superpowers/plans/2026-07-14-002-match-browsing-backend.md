@@ -148,20 +148,26 @@ Match:
     createdAt:
       type: string
       format: date-time
-MatchListResponse:
-  type: object
-  required: [data, page, pageSize, total]
-  properties:
-    data:
-      type: array
-      items:
-        $ref: "#/components/schemas/Match"
-    page:
-      type: integer
-    pageSize:
-      type: integer
-    total:
-      type: integer
+    MatchListResponse:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Match"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+    Pagination:
+      type: object
+      required: [page, pageSize, total]
+      properties:
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        total:
+          type: integer
 ErrorBody:
   type: object
   required: [error]
@@ -261,12 +267,12 @@ ErrorBody:
         schema:
           type: integer
           minimum: 1
-      - name: pageSize
-        in: query
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 50
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
     responses:
       "200":
         description: 比赛列表
@@ -424,9 +430,7 @@ export interface MatchListFilters {
 
 export interface PagedMatches {
   data: Match[];
-  page: number;
-  pageSize: number;
-  total: number;
+  pagination: { page: number; pageSize: number; total: number };
 }
 ```
 
@@ -963,7 +967,7 @@ import {
 test("MatchService.list filters by tournament and sorts by kickoffAt (AC-04)", async () => {
   await withServices(({ matches }) => {
     const res = matches.list({ page: 1, pageSize: 20, tournamentId: 1 });
-    assert.equal(res.total, 6);
+    assert.equal(res.pagination.total, 6);
     assert.deepEqual(
       res.data.map((m) => m.id),
       [1, 2, 3, 4, 5, 6],
@@ -1011,15 +1015,15 @@ test("MatchService.list out-of-range page returns empty with real total (AC-07)"
   await withServices(({ matches }) => {
     const res = matches.list({ page: 999, pageSize: 20 });
     assert.equal(res.data.length, 0);
-    assert.equal(res.total, 6);
-    assert.equal(res.page, 999);
+    assert.equal(res.pagination.total, 6);
+    assert.equal(res.pagination.page, 999);
   });
 });
 
-test("MatchService.list pageSize over cap clamps to 50 (AC-08)", async () => {
+test("MatchService.list pageSize over cap clamps to 100 (AC-08)", async () => {
   await withServices(({ matches }) => {
-    const res = matches.list({ page: 1, pageSize: 100 });
-    assert.equal(res.pageSize, 50);
+    const res = matches.list({ page: 1, pageSize: 200 });
+    assert.equal(res.pagination.pageSize, 100);
   });
 });
 
@@ -1029,7 +1033,7 @@ test("MatchService.list filters by teamId home or away (AC-09)", async () => {
     for (const m of res.data) {
       assert.ok(m.homeTeamId === 1 || m.awayTeamId === 1);
     }
-    assert.ok(res.total >= 3);
+    assert.ok(res.pagination.total >= 3);
   });
 });
 
@@ -1112,7 +1116,7 @@ export class MatchService {
     if (!Number.isFinite(rawPageSize) || rawPageSize < 1) {
       throw invalidQuery("pageSize 必须为正整数");
     }
-    const pageSize = Math.min(rawPageSize, 50);
+    const pageSize = Math.min(rawPageSize, 100);
 
     const where: string[] = [];
     const params: Array<string | number> = [];
@@ -1156,9 +1160,7 @@ export class MatchService {
 
     return {
       data: rows.map(mapMatch),
-      page,
-      pageSize,
-      total,
+      pagination: { page, pageSize, total },
     };
   }
 
@@ -1506,7 +1508,7 @@ test("GET /api/matches filters by tournamentId and sorts (AC-04)", async () => {
       .get("/api/matches")
       .query({ tournamentId: 1 })
       .expect(200);
-    assert.equal(res.body.total, 6);
+    assert.equal(res.body.pagination.total, 6);
     assert.deepEqual(
       res.body.data.map((m: { id: number }) => m.id),
       [1, 2, 3, 4, 5, 6],
@@ -1542,18 +1544,18 @@ test("GET /api/matches?page=999 returns empty with real total (AC-07)", async ()
       .query({ page: 999 })
       .expect(200);
     assert.equal(res.body.data.length, 0);
-    assert.equal(res.body.total, 6);
-    assert.equal(res.body.page, 999);
+    assert.equal(res.body.pagination.total, 6);
+    assert.equal(res.body.pagination.page, 999);
   });
 });
 
-test("GET /api/matches?pageSize=100 clamps to 50 (AC-08)", async () => {
+test("GET /api/matches?pageSize=200 clamps to 100 (AC-08)", async () => {
   await withApp(async (request) => {
     const res = await request
       .get("/api/matches")
-      .query({ pageSize: 100 })
+      .query({ pageSize: 200 })
       .expect(200);
-    assert.equal(res.body.pageSize, 50);
+    assert.equal(res.body.pagination.pageSize, 100);
   });
 });
 
