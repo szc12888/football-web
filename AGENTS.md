@@ -32,6 +32,18 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
 
 > 教学提示：CI（`.github/workflows/ci.yml`）会在 push 到 `main` 或 PR 时重跑 `npm run check` 与 `npm run format:check`。本地不跑等于把失败推到 CI，浪费反馈周期。
 
+## 本地运行适配（不入版本库）
+
+下列改动仅用于在 Windows 本机让 `npm run dev` 能跑起来，是**本地适配补丁，不进入任何提交、不推送**：
+
+- `frontend/package.json`：把 `dev` 脚本从 `next dev --port ${FRONTEND_PORT:-3000}` 改为 `node dev.js`（Windows 不支持该端口展开语法）。
+- `frontend/dev.js`（未跟踪）：本地启动包装脚本。
+- `package.json` / `package-lock.json`：新增 `cross-env` 开发依赖以支撑跨平台环境变量。
+
+这些文件保持未提交状态；若误被暂存，用 `git restore --staged <file>` 取消暂存后再提交。课程作业的真实启动方式以仓库内置脚本为准；如需迁移到跨平台启动，另起 Spec 处理，不要把这些本地补丁提交。
+
+此外 `.gitignore` 已加入 `/docs/lesson/*.md`：课程题目文档（`project_A.md`、`lesson conclusion.md`、`project_B.md`）作为本地参考资料，不进入版本库。
+
 ## Conventions
 
 - Use TypeScript for application code.
