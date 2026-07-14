@@ -55,6 +55,175 @@ paths:
                     $ref: "#/components/schemas/Course"
         "400":
           description: 请求体不符合课程数据规则
+  /api/tournaments:
+    get:
+      operationId: listTournaments
+      summary: 赛事列表
+      responses:
+        "200":
+          description: 赛事列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Tournament"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+  /api/tournaments/{id}:
+    get:
+      operationId: getTournament
+      summary: 赛事详情
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: 赛事详情
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Tournament"
+        "404":
+          description: 赛事不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+  /api/matches:
+    get:
+      operationId: listMatches
+      summary: 比赛列表
+      parameters:
+        - name: tournamentId
+          in: query
+          schema:
+            type: integer
+        - name: teamId
+          in: query
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/MatchStatus"
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: 比赛列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchListResponse"
+        "400":
+          description: 参数非法
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+  /api/matches/{id}:
+    get:
+      operationId: getMatch
+      summary: 比赛详情
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: 比赛详情
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Match"
+        "404":
+          description: 比赛不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+  /api/teams/{id}:
+    get:
+      operationId: getTeam
+      summary: 球队详情
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: 球队详情
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Team"
+        "404":
+          description: 球队不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
 components:
   schemas:
     Health:
@@ -94,3 +263,111 @@ components:
           type: string
           minLength: 2
           maxLength: 500
+    Tournament:
+      type: object
+      required: [id, name, year, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        year:
+          type: string
+        country:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    Team:
+      type: object
+      required: [id, name, shortName, logoUrl, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        shortName:
+          type: string
+        logoUrl:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    MatchStatus:
+      type: string
+      enum: [scheduled, in_progress, finished]
+    Match:
+      type: object
+      required:
+        [
+          id,
+          tournamentId,
+          homeTeamId,
+          awayTeamId,
+          kickoffAt,
+          status,
+          homeScore,
+          awayScore,
+          stage,
+          round,
+          createdAt,
+        ]
+      properties:
+        id:
+          type: integer
+        tournamentId:
+          type: integer
+        homeTeamId:
+          type: integer
+        awayTeamId:
+          type: integer
+        kickoffAt:
+          type: string
+          format: date-time
+        status:
+          $ref: "#/components/schemas/MatchStatus"
+        homeScore:
+          type: integer
+          nullable: true
+        awayScore:
+          type: integer
+          nullable: true
+        stage:
+          type: string
+          nullable: true
+        round:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    MatchListResponse:
+      type: object
+      required: [data, page, pageSize, total]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Match"
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        total:
+          type: integer
+    ErrorBody:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            requestId:
+              type: string
