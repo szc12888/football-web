@@ -80,3 +80,6 @@ pnpm-debug.log*
 ._*
 Thumbs.db
 Desktop.ini
+
+# superpowers sdd scratch
+/.superpowers/
