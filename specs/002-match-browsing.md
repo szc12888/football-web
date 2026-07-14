@@ -14,7 +14,7 @@
 ## 范围
 
 - 提供赛事、球队、比赛三类实体的只读 HTTP API（`/api/*`），支持分页与状态筛选。
-- 首次初始化时写入一份示例赛事、球队与比赛种子数据（含已完赛比分）。
+- 首次初始化时写入一份示例赛事、球队与比赛种子数据（含已完赛与进行中比分）。
 - 提供四类浏览页面：赛事列表、赛事详情（含赛程）、球队详情、比赛详情。
 - 每个异步区域覆盖加载、成功非空、空结果、错误四态；筛选/分页变更同步到 URL 查询参数。
 - 公开可读，不涉及认证、写操作或并发（受限资源 / 共享可变状态规则不适用）。
@@ -32,7 +32,7 @@
 
 - **BR-01**：赛事列表按 `id` 升序返回；无记录时返回 200 与 `data: []`。
 - **BR-02**：赛程列表按 `kickoffAt` 升序返回；`pageSize` 默认 20、上限 50，超出上限按 50 处理；`page` 从 1 起，越界 page 返回空 `data` 与真实 `total`。
-- **BR-03**：`status` 枚举为 `scheduled` / `finished`；`finished` ⇔ 双方比分均非 null；`scheduled` ⇔ 双方比分均为 null。非法 status 值返回 400 `INVALID_QUERY`。
+- **BR-03**：`status` 枚举为 `scheduled` / `in_progress` / `finished`；`finished` ⇔ 双方比分均非 null；`in_progress` 比分可为 null（已开赛未进球）或非 null（已有进球，可随录入更新）；`scheduled` ⇔ 双方比分均为 null。非法 status 值返回 400 `INVALID_QUERY`。
 - **BR-04**：`tournamentId`、`teamId` 缺省时不过滤；提供时必须为正整数，否则 400 `INVALID_QUERY`。`teamId` 过滤包含该队作为主队或客队的全部比赛。
 - **BR-05**：首次启动且 `tournament`、`team`、`match` 三表均为空时写入示例种子；再次启动不重复插入。
 - **BR-06**：`homeTeamId ≠ awayTeamId`（INV-1）；外键引用必须存在（INV-3）。
@@ -62,7 +62,7 @@
 - **AC-02**：给定无赛事，当请求 `GET /api/tournaments` 时，响应 200，`data` 为 `[]`。
 - **AC-03**：给定不存在的赛事 id，当请求 `GET /api/tournaments/{id}` 时，响应 404，body 为 `{ error: { code: "TOURNAMENT_NOT_FOUND", message } }`。
 - **AC-04**：给定多条比赛，当请求 `GET /api/matches?tournamentId={tid}` 时，响应 200，`data` 按 `kickoffAt` 升序，仅返回该赛事的比赛。
-- **AC-05**：给定 `status=finished`，当请求 `GET /api/matches?status=finished` 时，响应 200，`data` 中每场比赛 `status` 均为 `finished` 且比分非 null。
+- **AC-05**：给定 `status=finished`，当请求 `GET /api/matches?status=finished` 时，响应 200，`data` 中每场比赛 `status` 均为 `finished` 且比分非 null；给定 `status=in_progress`，响应 200，`data` 中每场 `status` 均为 `in_progress`，比分可为 null 或非 null。
 - **AC-06**：给定 `status=invalid`，当请求 `GET /api/matches?status=invalid` 时，响应 400，body 错误结构 `code: "INVALID_QUERY"`。
 - **AC-07**：给定 `page` 超界（大于总页数），当请求 `GET /api/matches?page=999` 时，响应 200，`data: []`，`total` 为真实总数，`page` 回显 999。
 - **AC-08**：给定 `pageSize=100`（超上限），当请求 `GET /api/matches?pageSize=100` 时，响应 200，实际按 50 返回，`pageSize` 回显 50。
@@ -70,7 +70,7 @@
 - **AC-10**：给定不存在的比赛 id，当请求 `GET /api/matches/{id}` 时，响应 404，`code: "MATCH_NOT_FOUND"`。
 - **AC-11**：给定不存在的球队 id，当请求 `GET /api/teams/{id}` 时，响应 404，`code: "TEAM_NOT_FOUND"`。
 - **AC-12**：给定空数据库连续启动两次，当第二次启动完成时，赛事、球队、比赛三表条数与首次启动后一致（种子幂等）。
-- **AC-13**：给定首次启动且三表为空，当初始化完成后，恰好包含 1 赛事、4 球队、6 比赛，其中 2 场为 finished 且带比分，4 场为 scheduled 且比分为 null。
+- **AC-13**：给定首次启动且三表为空，当初始化完成后，恰好包含 1 赛事、4 球队、6 比赛，其中 2 场 finished（带比分）、1 场 in_progress（带比分）、3 场 scheduled（比分 null）。
 
 ### 前端
 
@@ -79,10 +79,10 @@
 - **AC-16**：给定赛事请求成功但 `data: []`，当首页完成加载时，赛事区域显示明确的"暂无赛事"空结果，不显示骨架或假数据。
 - **AC-17**：给定赛事请求失败，当首页完成加载时，赛事区域显示固定错误文案与"重试"按钮，不暴露堆栈或内部标识。
 - **AC-18**：给定某赛事存在，当进入 `/tournaments/{id}` 时，赛事信息 SSR 呈现 name/year/country，赛程区加载并展示该赛事比赛列表。
-- **AC-19**：给定赛程区已加载非空，当用户切换状态筛选为"已结束"时，列表仅显示 finished 比赛，且 URL 查询参数更新为 `?status=finished`，刷新页面可恢复相同视图。
+- **AC-19**：给定赛程区已加载非空，当用户切换状态筛选为"已结束"时，列表仅显示 finished 比赛，且 URL 查询参数更新为 `?status=finished`，刷新页面可恢复相同视图；筛选选项至少包含全部/未开始/进行中/已结束四档。
 - **AC-20**：给定赛程区加载失败，当请求完成时，赛程区显示错误文案与"重试"按钮，重新发起同一请求；错误区可被辅助技术感知（`aria-live`）。
 - **AC-21**：给定某球队存在，当进入 `/teams/{id}` 时，球队资料 SSR 呈现 name/shortName/logoUrl，比赛区加载并展示该队参加的全部比赛（分页）。
-- **AC-22**：给定某比赛存在且 finished，当进入 `/matches/{id}` 时，页面 SSR 呈现双方队名、开球时间（本地时区格式化）、状态徽标与比分。
+- **AC-22**：给定某比赛存在，当进入 `/matches/{id}` 时，页面 SSR 呈现双方队名、开球时间（本地时区格式化）、状态徽标；`finished` 与 `in_progress` 呈现比分，`scheduled` 不呈现比分。
 - **AC-23**：给定不存在的赛事/球队/比赛 id，当进入对应详情页时，页面呈现 404 文案（如"赛事不存在"），不抛出未捕获错误。
 - **AC-24**：当键盘用户在任一浏览页 Tab 遍历时，所有链接/按钮/筛选控件具有可见焦点环；列表与状态徽标使用语义化元素或 `aria-label`，可被辅助技术识别。
 
@@ -94,7 +94,7 @@
 | AC-02 | API / Contract Test | 空库请求 `/api/tournaments` 断言 `data: []`         | 待补充        |
 | AC-03 | API / Contract Test | 请求不存在 id 断言 404 与 `TOURNAMENT_NOT_FOUND`     | 待补充        |
 | AC-04 | API / Contract Test | 带 `tournamentId` 请求断言过滤与 `kickoffAt` 升序   | 待补充        |
-| AC-05 | API / Contract Test | `status=finished` 断言全部 finished 且比分非空       | 待补充        |
+| AC-05 | API / Contract Test | `status=finished`/`in_progress` 断言过滤与比分语义       | 待补充        |
 | AC-06 | API / Contract Test | `status=invalid` 断言 400 与 `INVALID_QUERY`         | 待补充        |
 | AC-07 | API / Contract Test | `page=999` 断言 `data:[]` 且 `total` 真实、`page` 回显 | 待补充        |
 | AC-08 | API / Contract Test | `pageSize=100` 断言实际 50 且 `pageSize` 回显 50    | 待补充        |
@@ -102,7 +102,7 @@
 | AC-10 | API / Contract Test | 不存在比赛 id 断言 404 与 `MATCH_NOT_FOUND`          | 待补充        |
 | AC-11 | API / Contract Test | 不存在球队 id 断言 404 与 `TEAM_NOT_FOUND`            | 待补充        |
 | AC-12 | Service Test        | 对空库连续启动两次并统计三表条数                      | 待补充        |
-| AC-13 | Service / API Test  | 首次启动后断言 1/4/6 条数与 2 finished + 4 scheduled   | 待补充        |
+| AC-13 | Service / API Test  | 首次启动后断言 1/4/6 与 2 finished + 1 in_progress + 3 scheduled | 待补充        |
 | AC-14 | 组件测试            | 延迟赛事请求观察加载骨架                              | 待补充        |
 | AC-15 | 组件测试            | 返回非空断言卡片与链接                                | 待补充        |
 | AC-16 | 组件测试            | 返回 `data:[]` 断言空结果文案                          | 待补充        |
@@ -111,7 +111,7 @@
 | AC-19 | 组件测试            | 切换筛选断言列表与 URL 参数同步、刷新可恢复            | 待补充        |
 | AC-20 | 组件测试            | 请求失败断言错误区与 `aria-live`、重试重新发起          | 待补充        |
 | AC-21 | 组件 / E2E 测试     | 渲染 `/teams/{id}` 断言资料与比赛区                    | 待补充        |
-| AC-22 | 组件 / E2E 测试     | 渲染 `/matches/{id}` 断言字段与比分                   | 待补充        |
+| AC-22 | 组件 / E2E 测试     | 渲染 `/matches/{id}` 断言字段；finished/in_progress 显比分、scheduled 不显 | 待补充        |
 | AC-23 | 组件 / E2E 测试     | 不存在 id 断言 404 文案、不抛未捕获错误                | 待补充        |
 | AC-24 | 人工可访问性验收    | 仅键盘遍历各页检查焦点环与语义树                      | 待执行并记录  |
 
@@ -124,5 +124,5 @@
 ## 后续练习
 
 - 003 用户身份与角色（受限写操作的前置）。
-- 004 比赛结果录入（在 scheduled 比赛上写入比分并转为 finished，需运营员权限）。
+- 004 比赛结果录入（将 scheduled 比赛推进为 in_progress 并录入实时比分，最终转为 finished，需管理员权限）。
 - 005 积分榜与对阵图（由 match.stage/round 派生，可按需把 stage/round 提升为实体）。
