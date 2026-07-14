@@ -4,6 +4,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mkdtempSync, rmSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 
 const BACKEND_DIR = join(import.meta.dirname, "..");
 
@@ -198,6 +199,83 @@ test("GET /api/teams/:id 404 (AC-11)", async () => {
     assert.equal(body.error.code, "TEAM_NOT_FOUND");
   } finally {
     stopServer();
+  }
+});
+
+test("seed includes 4 teams (AC-13): /api/teams/4 ok, /api/teams/5 not found", async () => {
+  await startServer();
+  try {
+    const ok = await fetch(`${baseUrl}/api/teams/4`);
+    assert.equal(ok.status, 200);
+    const okBody = await ok.json();
+    assert.equal(okBody.data.name, "金狮");
+    const missing = await fetch(`${baseUrl}/api/teams/5`);
+    assert.equal(missing.status, 404);
+    const missingBody = await missing.json();
+    assert.equal(missingBody.error.code, "TEAM_NOT_FOUND");
+  } finally {
+    stopServer();
+  }
+});
+
+test("GET /api/nonexistent returns ROUTE_NOT_FOUND envelope (unified error)", async () => {
+  await startServer();
+  try {
+    const res = await fetch(`${baseUrl}/api/nonexistent`);
+    assert.equal(res.status, 404);
+    const body = await res.json();
+    assert.equal(body.error.code, "ROUTE_NOT_FOUND");
+    assert.ok(res.headers.get("x-request-id"));
+  } finally {
+    stopServer();
+  }
+});
+
+test("empty tournaments list returns 200 data:[] (AC-02)", async () => {
+  // Pre-populate only a team row (no tournament/match) so the seed guard
+  // (total === 0 across 3 tables) is skipped and tournaments stays empty.
+  const dir = mkdtempSync(join(tmpdir(), "002-empty-"));
+  const dbPath = join(dir, "empty.sqlite");
+  const setup = new DatabaseSync(dbPath);
+  setup.exec(`
+    CREATE TABLE tournaments (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, year TEXT NOT NULL, country TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE teams (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, short_name TEXT NOT NULL, logo_url TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE matches (id INTEGER PRIMARY KEY AUTOINCREMENT, tournament_id INTEGER NOT NULL, home_team_id INTEGER NOT NULL, away_team_id INTEGER NOT NULL, kickoff_at TEXT NOT NULL, status TEXT NOT NULL, home_score INTEGER, away_score INTEGER, stage TEXT, round TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+    INSERT INTO teams (id, name, short_name, logo_url) VALUES (1, '孤立队', 'ISO', NULL);
+  `);
+  setup.close();
+
+  const port = String(7400 + Math.floor(Math.random() * 999));
+  const url = `http://127.0.0.1:${port}`;
+  const proc = spawn(process.execPath, [join(BACKEND_DIR, "bootstrap.js")], {
+    cwd: BACKEND_DIR,
+    env: {
+      ...process.env,
+      NODE_ENV: "production",
+      BACKEND_PORT: port,
+      DATABASE_PATH: dbPath,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  proc.stdout?.on("data", () => {});
+  proc.stderr?.on("data", () => {});
+  try {
+    const deadline = Date.now() + 15000;
+    while (Date.now() < deadline) {
+      try {
+        if ((await fetch(`${url}/api/health`)).ok) break;
+      } catch {
+        // not ready
+      }
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    const res = await fetch(`${url}/api/tournaments`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.deepEqual(body.data, []);
+  } finally {
+    proc.kill("SIGTERM");
+    safeRemove(dir);
   }
 });
 
