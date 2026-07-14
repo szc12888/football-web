@@ -67,6 +67,7 @@ pnpm-debug.log*
 *~
 /tmp/
 /temp/
+/docs/lesson/*.md
 
 # Editors and IDEs
 /.idea/
