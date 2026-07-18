@@ -183,11 +183,13 @@ Expected: PASS。
 
 ```bash
 npm run format
-git add frontend/package.json frontend/package-lock.json frontend/vitest.config.ts frontend/test/setup.ts frontend/test/server.ts frontend/test/smoke.test.ts frontend/test/smoke.test.mjs
+git add frontend/vitest.config.ts frontend/test/setup.ts frontend/test/server.ts frontend/test/smoke.test.ts
+git add frontend/test/smoke.test.mjs  # 仓库已删，git add 实为删除记录
+git add frontend/package.json package-lock.json
 git commit -m "chore(frontend): add vitest and migrate smoke test"
 ```
 
-注意：`git status` 检查 `frontend/package.json` 中 `dev` 脚本是否仍是 `node dev.js`（本地适配），若 cross-env 误被暂存用 `git restore --staged` 取消。
+注意：npm workspaces 用根 `package-lock.json`（无 `frontend/package-lock.json`）。控制器已在派发前 stash 本地 Windows 适配（`frontend/package.json` 的 `dev: node dev.js`、根 `package.json`/`package-lock.json` 的 `cross-env`、未跟踪 `frontend/dev.js`），故当前工作区干净，`git add frontend/package.json package-lock.json` 不会混入本地适配。本 task 完成后控制器会 `git stash pop` 恢复本地适配。
 
 ---
 
