@@ -130,3 +130,32 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
 - 门禁：`npm run check` 串行短路串联 Lint/格式/类型/测试/构建，前一项失败立即终止；本地与 CI 运行相同命令。技术检查通过 ≠ 功能验收完成，Spec 的 AC 才是完成依据。
 - 提交材料五大类须齐备：SOURCE 源码、CONTRACT（Spec + OpenAPI + 数据模型 + Migration + 并发约束说明）、EVIDENCE（组件/Service/API 契约/并发测试 + `npm run check` 截图 + 性能排查报告 + 竞态资源分析报告）、RUNTIME（Dockerfile/compose/.env.example/启动说明/演示数据）、HANDOFF（浏览器端与 Agent 调用录屏 + README）。
 - 性能排查报告须覆盖「发现→定位→解决→同条件验证」完整闭环；竞态资源分析报告须覆盖「场景→风险→机制→并发测试」。
+
+### 额外交付要求（HANDOFF 细则）
+
+1. **功能使用演示录屏**：提供视频文件，或验收期间无需额外申请权限即可直接访问的录屏地址（不要内嵌密码保护的网盘）。覆盖核心用户路径（浏览→预测→赛后讨论）与 Agent 调用。
+2. **可在 x64 运行的镜像产物包**：`linux/amd64` 镜像 + 演示数据库与资源文件打包，评审无需自行构建即可运行。
+3. **`README.txt`**（根目录，纯文本）须包含：
+   1. GitHub 仓库地址；若为私有仓库，须邀请评审账号 `sunshinezxf@hotmail.com`。
+   2. Docker Image 或 Docker Compose 的启动命令（一条命令起服务）。
+   3. 数据库和资源文件的挂载说明（命名数据卷、宿主机路径、是否含演示数据）。
+   4. Web 服务公网访问地址（如有部署，可选；无则注明本地访问地址）。
+   5. 可选：课程中印象最深刻的内容。
+   6. 可选：课程改进建议。
+4. **处理报告**：性能问题排查报告 + 竞态资源分析报告，二者合一或分开均可，但须分别覆盖「发现→定位→解决→同条件验证」与「场景→风险→机制→并发测试」。
+
+## 当前进度（handoff）
+
+> 本节为 agent 切换时的状态快照，供新 agent 接续。以 git 历史与 Spec/Plan 为准。
+
+- **分支**：`dev`（活跃开发，CI 触发分支含 `main`/`preparation`/`dev`）；`main` 落后 `dev`（002 后端提交未合并回 main）。origin 远程 `https://github.com/szc12888/football-web.git`。
+- **Project_A 拆分**：002→009 八块（见上文拆分方案）。当前在 **002 赛事与球队浏览**。
+- **002 后端**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-14-002-match-browsing-backend.md`（9 任务全完）。提交区间 `a2a7893..f65bc98`（dev）。17/17 测试通过。AC-01..AC-13（后端）均有证据。
+- **002 前端**：**未开始**。AC-14..AC-24（赛事列表/赛事详情含赛程/球队详情/比赛详情，四态+可访问性）需另起前端 plan 实现，消费已稳定的后端契约。
+- **关键决策（勿重复讨论）**：
+  - 分页响应嵌套信封 `{ data, pagination: { page, pageSize, total } }`，`pageSize` 上限 100、默认 20（遵循 `contracts/README.md` 约定，非 spec 初版的扁平结构）。
+  - 比赛状态三态 `scheduled`/`in_progress`/`finished`（含 `in_progress`）。
+  - 后端测试用 **spawn 真实后端（`node bootstrap.js`）+ fetch** 的 HTTP 契约测试；`@midwayjs/mock` `createApp` 在本环境不可用（Midway 装饰器只能由完整 tsc 编译加载）。backend `test` 脚本为 `npm run build && node --test`。Service 级单测已弃（装饰器服务无法在原生 node --test 导入）。
+  - 统一错误信封 + `x-request-id` 由**单个合并 koa 中间件**（try/catch 包 `next()`）实现；`@Catch` filter 的 `app.useFilter` 在 onReady 不生效，已放弃。仅 `AppError` 与 404 路径进入信封；非 AppError 错误（如遗留端点 Midway httpError）原样 re-throw 保留框架默认处理。
+- **本地不入库**（Windows 适配，勿提交/推送）：`frontend/package.json` 的 `dev` 脚本改 `node dev.js`、未跟踪 `frontend/dev.js`；根 `package.json`/`package-lock.json` 的 `cross-env` 开发依赖。`frontend/eslint.config.mjs` 已全局忽略 `dev.js`。
+- **scratch**：`.superpowers/sdd/`（task briefs、ledger、review 包）已 gitignore，不入库；`git clean -fdx` 会清除，可从 git log 恢复进度。

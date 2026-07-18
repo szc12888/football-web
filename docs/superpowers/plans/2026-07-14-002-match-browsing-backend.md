@@ -1,5 +1,7 @@
 # 002 赛事与球队浏览 — 后端实现计划
 
+> **状态：已完成（dev 分支，提交 `a2a7893..f65bc98`，17/17 测试通过，CI 绿）。** 前端计划待另起。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 为 `specs/002-match-browsing.md` 实现后端只读 API（赛事/球队/比赛）+ OpenAPI 契约 + 种子 + 统一错误结构 + requestId，并通过 Service 测试与 HTTP 契约测试覆盖 AC-01..AC-13。
