@@ -25,10 +25,12 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.0.3",
+    "client-only": "^0.0.1",
     "eslint": "^9.39.0",
     "eslint-config-next": "^16.2.10",
     "jsdom": "^29.1.1",
     "msw": "^2.15.0",
+    "server-only": "^0.0.1",
     "tailwindcss": "^4.3.2",
     "typescript": "^5.9.3",
     "vitest": "^4.1.10"
