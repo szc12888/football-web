@@ -1,0 +1,46 @@
+export type MatchStatus = "scheduled" | "in_progress" | "finished";
+
+export interface Tournament {
+  id: number;
+  name: string;
+  year: string;
+  country: string | null;
+  createdAt: string;
+}
+
+export interface Team {
+  id: number;
+  name: string;
+  shortName: string;
+  logoUrl: string | null;
+  createdAt: string;
+}
+
+export interface Match {
+  id: number;
+  tournamentId: number;
+  homeTeamId: number;
+  awayTeamId: number;
+  kickoffAt: string;
+  status: MatchStatus;
+  homeScore: number | null;
+  awayScore: number | null;
+  stage: string | null;
+  round: string | null;
+  createdAt: string;
+}
+
+export interface Pagination {
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+export interface MatchListResponse {
+  data: Match[];
+  pagination: Pagination;
+}
+
+export interface ApiErrorBody {
+  error: { code: string; message: string; requestId?: string };
+}
