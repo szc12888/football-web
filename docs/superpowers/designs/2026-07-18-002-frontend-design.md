@@ -258,16 +258,21 @@ import "server-only";
 import { API_BASE } from "./config";
 import { ApiError } from "./api-error";
 
+// 类型层强制互斥：noStore 与 revalidate 不能同时传，调用方误用编译即失败
+type CacheOptions = { noStore: true } | { revalidate: number };
+
 export async function apiGet<T>(
   path: string,
-  options?: { revalidate?: number; noStore?: boolean },
+  options?: CacheOptions,
 ): Promise<T> {
   const init: RequestInit = {};
-  if (options?.noStore) init.cache = "no-store";
-  else if (options?.revalidate)
+  if (options && "noStore" in options) {
+    init.cache = "no-store";
+  } else if (options && "revalidate" in options) {
     (init as RequestInit & { next?: { revalidate: number } }).next = {
       revalidate: options.revalidate,
     };
+  }
   const res = await fetch(`${API_BASE}${path}`, init);
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
@@ -280,6 +285,12 @@ export async function apiGet<T>(
   return (await res.json()) as T;
 }
 ```
+
+调用方：
+
+- `apiGet("/api/tournaments", { revalidate: 60 })` ✓
+- `apiGet("/api/matches", { noStore: true })` ✓
+- `apiGet("/api/matches", { noStore: true, revalidate: 60 })` ✗ 编译错误
 
 ### lib/api.client.ts
 
