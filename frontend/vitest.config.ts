@@ -9,6 +9,12 @@ export default defineConfig({
     setupFiles: ["./test/setup.ts"],
     globals: true,
     css: false,
+    exclude: [
+      "**/node_modules/**",
+      "**/dist/**",
+      "e2e/**",
+      "playwright.config.ts",
+    ],
   },
   resolve: { alias: { "@": resolve(__dirname, "src") } },
 });
