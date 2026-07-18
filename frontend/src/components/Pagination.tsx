@@ -36,7 +36,7 @@ export function Pagination({
           aria-label={`第 ${n} 页`}
           aria-current={n === activePage ? "page" : undefined}
           className={`rounded-full px-3 py-1 text-sm ${
-            n === page
+            n === activePage
               ? "bg-blue-700 text-white"
               : "bg-slate-100 text-slate-700"
           } ${focusRing}`}
