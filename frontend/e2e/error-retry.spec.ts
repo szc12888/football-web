@@ -1,29 +1,12 @@
 import { test, expect } from "@playwright/test";
 
-test("AC-17: home error shows role=alert + retry recovers to tournament link", async ({
-  page,
-}) => {
-  let shouldFail = true;
-  await page.route("**/api/tournaments**", async (route) => {
-    if (shouldFail) {
-      await route.fulfill({
-        status: 500,
-        body: JSON.stringify({
-          error: { code: "INTERNAL_ERROR", message: "boom" },
-        }),
-      });
-    } else {
-      await route.continue();
-    }
-  });
-  await page.goto("/");
-  await expect(page.getByRole("alert")).toHaveText(/暂时无法加载/);
-  shouldFail = false;
-  await page.getByRole("button", { name: "重试" }).click();
-  await expect(page.getByRole("link", { name: /示例超级杯/ })).toBeVisible();
-});
+// AC-17 (home RSC fetch failure) is covered by the unit test
+// `frontend/test/app-error.test.tsx` because Playwright `page.route`
+// can only intercept browser-originated requests, not the server-side
+// RSC fetch that `TournamentsSection` performs against the backend.
+// E2E here only covers AC-20 (client-side `MatchListSection` failures).
 
-test("AC-20: match list error shows role=alert + retry recovers to match card", async ({
+test("AC-20: match list error shows role=alert and retry recovers", async ({
   page,
 }) => {
   let shouldFail = true;
