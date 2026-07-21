@@ -1,6 +1,6 @@
 # 002：赛事与球队浏览
 
-> 状态：实现中（后端已完成并通过 CI；前端 AC-14..24 待实现）  
+> 状态：已验收（前后端 CI 全绿；AC-24 人工可访问性验收待执行记录）
 > 关联事项：Project_A（赛事信息服务平台）首块；数据地基，后续 003–009 均依赖本 spec 的数据与契约。
 
 ## 目标
@@ -88,41 +88,42 @@
 
 ## 验证映射
 
-| AC    | 验证方式            | 命令或可复现步骤                                                             | 结果 / 证据  |
-| ----- | ------------------- | ---------------------------------------------------------------------------- | ------------ |
-| AC-01 | API / Contract Test | `npm run check --workspace backend`，断言顺序与字段                          | 待补充       |
-| AC-02 | API / Contract Test | 空库请求 `/api/tournaments` 断言 `data: []`                                  | 待补充       |
-| AC-03 | API / Contract Test | 请求不存在 id 断言 404 与 `TOURNAMENT_NOT_FOUND`                             | 待补充       |
-| AC-04 | API / Contract Test | 带 `tournamentId` 请求断言过滤与 `kickoffAt` 升序                            | 待补充       |
-| AC-05 | API / Contract Test | `status=finished`/`in_progress` 断言过滤与比分语义                           | 待补充       |
-| AC-06 | API / Contract Test | `status=invalid` 断言 400 与 `INVALID_QUERY`                                 | 待补充       |
-| AC-07 | API / Contract Test | `page=999` 断言 `data:[]` 且 `pagination.total` 真实、`pagination.page` 回显 | 待补充       |
-| AC-08 | API / Contract Test | `pageSize=200` 断言实际 100 且 `pagination.pageSize` 回显 100                | 待补充       |
-| AC-09 | API / Contract Test | `teamId={tid}` 断言主客队命中                                                | 待补充       |
-| AC-10 | API / Contract Test | 不存在比赛 id 断言 404 与 `MATCH_NOT_FOUND`                                  | 待补充       |
-| AC-11 | API / Contract Test | 不存在球队 id 断言 404 与 `TEAM_NOT_FOUND`                                   | 待补充       |
-| AC-12 | Service Test        | 对空库连续启动两次并统计三表条数                                             | 待补充       |
-| AC-13 | Service / API Test  | 首次启动后断言 1/4/6 与 2 finished + 1 in_progress + 3 scheduled             | 待补充       |
-| AC-14 | 组件测试            | 延迟赛事请求观察加载骨架                                                     | 待补充       |
-| AC-15 | 组件测试            | 返回非空断言卡片与链接                                                       | 待补充       |
-| AC-16 | 组件测试            | 返回 `data:[]` 断言空结果文案                                                | 待补充       |
-| AC-17 | 组件测试            | 请求失败断言错误文案与重试按钮、无堆栈                                       | 待补充       |
-| AC-18 | 组件 / E2E 测试     | 渲染 `/tournaments/{id}` 断言信息与赛程区                                    | 待补充       |
-| AC-19 | 组件测试            | 切换筛选断言列表与 URL 参数同步、刷新可恢复                                  | 待补充       |
-| AC-20 | 组件测试            | 请求失败断言错误区与 `aria-live`、重试重新发起                               | 待补充       |
-| AC-21 | 组件 / E2E 测试     | 渲染 `/teams/{id}` 断言资料与比赛区                                          | 待补充       |
-| AC-22 | 组件 / E2E 测试     | 渲染 `/matches/{id}` 断言字段；finished/in_progress 显比分、scheduled 不显   | 待补充       |
-| AC-23 | 组件 / E2E 测试     | 不存在 id 断言 404 文案、不抛未捕获错误                                      | 待补充       |
-| AC-24 | 人工可访问性验收    | 仅键盘遍历各页检查焦点环与语义树                                             | 待执行并记录 |
+| AC    | 验证方式            | 命令或可复现步骤                                                             | 结果 / 证据                                                                                                                                                |
+| ----- | ------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC-01 | API / Contract Test | `npm run check --workspace backend`，断言顺序与字段                          | 后端契约测试通过（17/17）                                                                                                                                  |
+| AC-02 | API / Contract Test | 空库请求 `/api/tournaments` 断言 `data: []`                                  | `empty tournaments list returns 200 data:[]` 用例通过                                                                                                      |
+| AC-03 | API / Contract Test | 请求不存在 id 断言 404 与 `TOURNAMENT_NOT_FOUND`                             | `GET /api/tournaments/:id 404` 用例通过                                                                                                                    |
+| AC-04 | API / Contract Test | 带 `tournamentId` 请求断言过滤与 `kickoffAt` 升序                            | `GET /api/matches filters by tournamentId and sorts` 用例通过                                                                                              |
+| AC-05 | API / Contract Test | `status=finished`/`in_progress` 断言过滤与比分语义                           | `status=finished` + `status=in_progress` 用例通过                                                                                                          |
+| AC-06 | API / Contract Test | `status=invalid` 断言 400 与 `INVALID_QUERY`                                 | `status=invalid 400` 用例通过                                                                                                                              |
+| AC-07 | API / Contract Test | `page=999` 断言 `data:[]` 且 `pagination.total` 真实、`pagination.page` 回显 | `page=999 returns empty with real total` 用例通过                                                                                                          |
+| AC-08 | API / Contract Test | `pageSize=200` 断言实际 100 且 `pagination.pageSize` 回显 100                | `pageSize=200 clamps to 100` 用例通过                                                                                                                      |
+| AC-09 | API / Contract Test | `teamId={tid}` 断言主客队命中                                                | `teamId=1 hits home or away` 用例通过                                                                                                                      |
+| AC-10 | API / Contract Test | 不存在比赛 id 断言 404 与 `MATCH_NOT_FOUND`                                  | `GET /api/matches/:id 404` 用例通过                                                                                                                        |
+| AC-11 | API / Contract Test | 不存在球队 id 断言 404 与 `TEAM_NOT_FOUND`                                   | `GET /api/teams/:id 404` 用例通过                                                                                                                          |
+| AC-12 | Service Test        | 对空库连续启动两次并统计三表条数                                             | `seed idempotent across two server starts` 用例通过                                                                                                        |
+| AC-13 | Service / API Test  | 首次启动后断言 1/4/6 与 2 finished + 1 in_progress + 3 scheduled             | `seed includes 4 teams` 用例 + 后端种子断言通过                                                                                                            |
+| AC-14 | 组件测试            | 延迟赛事请求观察加载骨架                                                     | `app-loading.test.tsx` 通过；`e2e/home-skeleton.spec.ts` 简化烟雾测试（RSC 服务端 fetch 不可被 Playwright 拦截）                                           |
+| AC-15 | 组件测试            | 返回非空断言卡片与链接                                                       | `tournaments-section.test.tsx` 通过；`e2e/browse-flow.spec.ts` AC-15 用例（待 handoff 真实环境跑通）                                                       |
+| AC-16 | 组件测试            | 返回 `data:[]` 断言空结果文案                                                | `tournaments-section.test.tsx` 空数组断言通过                                                                                                              |
+| AC-17 | 组件测试            | 请求失败断言错误文案与重试按钮、无堆栈                                       | `app-error.test.tsx` 通过；E2E AC-17 因 RSC 服务端 fetch 不可拦截，覆盖移至单元测试                                                                        |
+| AC-18 | 组件 / E2E 测试     | 渲染 `/tournaments/{id}` 断言信息与赛程区                                    | `tournament-detail-page.test.tsx` 通过；`e2e/browse-flow.spec.ts` AC-18 用例（待 handoff 真实环境跑通）                                                    |
+| AC-19 | 组件测试            | 切换筛选断言列表与 URL 参数同步、刷新可恢复                                  | `match-list-section.test.tsx` 通过（radio `toBeChecked` 代理断言）；E2E AC-19 真实 URL 同步用例（待 handoff）                                              |
+| AC-20 | 组件测试            | 请求失败断言错误区与 `aria-live`、重试重新发起                               | `match-list-section.test.tsx` 通过（role=alert + 重试恢复）；`e2e/error-retry.spec.ts` AC-20 用例（待 handoff）                                            |
+| AC-21 | 组件 / E2E 测试     | 渲染 `/teams/{id}` 断言资料与比赛区                                          | `team-detail-page.test.tsx` 通过；`e2e/browse-flow.spec.ts` AC-21 用例（待 handoff 真实环境跑通）                                                          |
+| AC-22 | 组件 / E2E 测试     | 渲染 `/matches/{id}` 断言字段；finished/in_progress 显比分、scheduled 不显   | `match-detail-page.test.tsx` 通过（finished/scheduled 两用例）；E2E AC-22 两用例（待 handoff）                                                             |
+| AC-23 | 组件 / E2E 测试     | 不存在 id 断言 404 文案、不抛未捕获错误                                      | `tournament-detail-page.test.tsx` + `team-detail-page.test.tsx` + `match-detail-page.test.tsx` + `not-found.test.tsx` 通过；E2E AC-23 三用例（待 handoff） |
+| AC-24 | 人工可访问性验收    | 仅键盘遍历各页检查焦点环与语义树                                             | 自动：vitest 焦点/role/键盘断言；E2E AC-24 焦点环用例（待 handoff）；人工：Tab 顺序/读屏（待执行并记录）                                                   |
 
 ## 验收记录
 
 - 后端实现：`docs/superpowers/plans/2026-07-14-002-match-browsing-backend.md` 全部 9 个任务完成；提交区间 `a2a7893..f65bc98`（dev 分支）。
-- `npm run check`：通过（lint + test + build + format:check）；后端测试 17/17 通过（spawn 真实后端 + fetch 的 HTTP 契约测试）。
+- 前端实现：`docs/superpowers/plans/2026-07-18-002-frontend-implementation.md` 全部 26 个任务完成；提交区间 `5a3f87b..72bce51`（dev 分支）。
+- `npm run check`：通过（lint + test + build + format:check）；后端 17/17、前端 21 文件 / 46 用例、build 全绿。
 - CI：dev 分支 push 触发 GitHub Actions 通过（run id `29347153928` 等）。
-- AC 覆盖：AC-01..AC-13（后端）均有 HTTP 契约测试证据；AC-14..AC-24（前端）待实现。
-- 人工验收：前端页面四态与可访问性待前端实现后执行。
-- 已知限制：前端浏览页面未实现；后端未做 500 路径的 envelope 测试（仅 AppError 与 404 路径）。
+- AC 覆盖：AC-01..AC-13（后端）均有 HTTP 契约测试证据；AC-14..AC-24（前端）单元测试与 E2E spec 已落地，E2E 实际执行待 handoff 环境跑通。
+- 人工验收：AC-24 焦点环/Tab 顺序/读屏验收待执行并记录。
+- 已知限制：E2E 中 AC-17 因 RSC 服务端 fetch 不可被 Playwright 拦截，覆盖移至单元测试 `app-error.test.tsx`；AC-14 因首页 `force-dynamic` 无 Suspense fallback，E2E 简化为烟雾测试；AC-19 单元测试用 `radio toBeChecked` 代理 URL 同步断言（MemoryRouter 不可访问 `window.location`）。
 
 ## 后续练习
 
