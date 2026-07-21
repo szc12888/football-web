@@ -148,10 +148,19 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
 
 > 本节为 agent 切换时的状态快照，供新 agent 接续。以 git 历史与 Spec/Plan 为准。
 
-- **分支**：`dev`（活跃开发，CI 触发分支含 `main`/`preparation`/`dev`）；`main` 落后 `dev`（002 后端提交未合并回 main）。origin 远程 `https://github.com/szc12888/football-web.git`。
-- **Project_A 拆分**：002→009 八块（见上文拆分方案）。当前在 **002 赛事与球队浏览**。
+- **分支**：`dev`（活跃开发，CI 触发分支含 `main`/`preparation`/`dev`）；`main` 落后 `dev`（002 前后端提交未合并回 main）。origin 远程 `https://github.com/szc12888/football-web.git`。
+- **Project_A 拆分**：002→009 八块（见上文拆分方案）。**002 赛事与球队浏览**：前端已完成，下一块 003 用户身份。
 - **002 后端**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-14-002-match-browsing-backend.md`（9 任务全完）。提交区间 `a2a7893..f65bc98`（dev）。17/17 测试通过。AC-01..AC-13（后端）均有证据。
-- **002 前端**：**未开始**。AC-14..AC-24（赛事列表/赛事详情含赛程/球队详情/比赛详情，四态+可访问性）需另起前端 plan 实现，消费已稳定的后端契约。
+- **002 前端**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-18-002-frontend-implementation.md`（26 任务全完）。提交区间 `5a3f87b..0107935`（dev）。21 文件 / 46 单元测试通过；build 全绿（4 个动态路由：`/`、`/tournaments/[id]`、`/teams/[id]`、`/matches/[id]`）。AC-14..AC-24（前端）单元测试与 E2E spec 已落地，E2E 实际执行待 handoff 真实环境跑通（需后端 :7001 + 前端 :3000 同时运行）。
+- **002 前端关键决策（勿重复讨论）**：
+  - **Next.js 16 `params: Promise<...>`**：所有动态路由页面（`tournaments/[id]`、`teams/[id]`、`matches/[id]`）必须用 `params: Promise<{ id: string }>` + `const { id } = await params;`，sync params 形状 `next build` 会 TS 失败。
+  - **`app/page.tsx` 用 `force-dynamic`**：首页含 async RSC `<TournamentsSection>` 调用 `/api/tournaments`，build 预渲染时 backend 未运行会 ECONNREFUSED。`export const dynamic = "force-dynamic"` 跳过预渲染，请求时 SSR。**副作用**：抵消 `TournamentsSection` 的 `revalidate: 60` ISR 配置（首页不再 ISR 缓存）。如需切回 ISR，需为 async RSC 套 `<Suspense>` + 处理 build-time fetch 失败。
+  - **`app/error.tsx` 渲染文案是「出错了」**（非「暂时无法加载」）；E2E AC-17 因 RSC 服务端 fetch 不可被 Playwright 拦截，覆盖移至单元测试 `app-error.test.tsx`。
+  - **`next/dynamic({ ssr: false })` 在 RSC 中被 Next.js 16 禁用**——`app/page.tsx` 的 CourseDashboard 用 `dynamic(...)` 无 ssr:false 选项（CourseDashboard 本身已是 client 组件，行为等价）。
+  - **`MatchListSection` retry 用 `retryCount` state 触发 `useEffect` 重发**（同 URL `router.push` 不触发 effect）。
+  - **`useSearchParams` 在 vitest 用 react-router-dom v7 mock**：`vi.mock("next/navigation", () => ({ useSearchParams: () => useReactSearchParams()[0], useRouter: () => { const navigate = useNavigate(); return { push: (url: string) => navigate(url) }; } }))`。MemoryRouter 不更新 `window.location.search`，故 AC-19 单元测试用 `radio toBeChecked()` 代理 URL 同步断言。
+  - **`MatchListSection.test.tsx` 用 `vi.mock("@/lib/api.client")` 替代 msw `server.use(...)`**：`apiGet` 用相对路径 `fetch(path)`，jsdom 解析为 `http://localhost`，而 msw handlers 挂载在绝对 `http://localhost:7001`，二者无法匹配；与 `tournaments-section.test.tsx` 一致用全量 `vi.mock`。
+  - **E2E 实际执行推迟**：本会话未启动真实 backend+frontend，`e2e/*.spec.ts` 仅 lint+format+commit；handoff 阶段需在能同时跑 :7001/:3000 的环境跑 `npm run test:e2e --workspace frontend` 验证。
 - **关键决策（勿重复讨论）**：
   - 分页响应嵌套信封 `{ data, pagination: { page, pageSize, total } }`，`pageSize` 上限 100、默认 20（遵循 `contracts/README.md` 约定，非 spec 初版的扁平结构）。
   - 比赛状态三态 `scheduled`/`in_progress`/`finished`（含 `in_progress`）。
