@@ -23,8 +23,9 @@ test("AC-20: match list error shows role=alert and retry recovers", async ({
     }
   });
   await page.goto("/tournaments/1");
-  await expect(page.getByRole("alert")).toHaveText(/暂时无法/);
+  // Use .first() because Next.js adds its own `role="alert"` route announcer.
+  await expect(page.getByRole("alert").first()).toHaveText(/暂时无法/);
   shouldFail = false;
   await page.getByRole("button", { name: "重试" }).click();
-  await expect(page.getByText(/红狼/)).toBeVisible();
+  await expect(page.getByText(/红狼/).first()).toBeVisible();
 });
