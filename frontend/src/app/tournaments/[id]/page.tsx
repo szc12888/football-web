@@ -1,0 +1,55 @@
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { apiGet } from "@/lib/api.server";
+import { ApiError } from "@/lib/api-error";
+import type { Tournament } from "@/lib/types";
+import { MatchListSection } from "@/components/MatchListSection";
+import { Skeleton } from "@/components/Skeleton";
+
+export default async function TournamentDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  let tournament: Tournament;
+  try {
+    const res = await apiGet<{ data: Tournament }>(`/api/tournaments/${id}`, {
+      revalidate: 30,
+    });
+    tournament = res.data;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) notFound();
+    throw err;
+  }
+  return (
+    <main className="mx-auto max-w-6xl px-6 py-10 sm:px-10 sm:py-16">
+      <header className="mb-10 border-b border-slate-200 pb-8">
+        <h1 className="text-3xl font-bold text-slate-900">{tournament.name}</h1>
+        <p className="mt-2 text-slate-600">
+          赛季：{tournament.year}
+          {tournament.country && ` · 主办国：${tournament.country}`}
+        </p>
+      </header>
+      <section aria-labelledby="schedule-heading">
+        <h2
+          id="schedule-heading"
+          className="mb-6 text-2xl font-bold text-slate-900"
+        >
+          赛程
+        </h2>
+        <Suspense
+          fallback={
+            <div className="grid gap-3">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-20" />
+              ))}
+            </div>
+          }
+        >
+          <MatchListSection tournamentId={id} />
+        </Suspense>
+      </section>
+    </main>
+  );
+}
