@@ -54,3 +54,37 @@ export interface PagedMatches {
   data: Match[];
   pagination: { page: number; pageSize: number; total: number };
 }
+
+export type Role = "user" | "admin";
+
+export interface User {
+  id: number;
+  username: string;
+  passwordHash: string;
+  role: Role;
+  nickname: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Session {
+  sid: string;
+  userId: number;
+  createdAt: string;
+  expiresAt: string;
+  ip: string | null;
+  userAgent: string | null;
+}
+
+export interface UserProfile {
+  id: number;
+  username: string;
+  role: Role;
+  nickname: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AdminUserView = UserProfile;
