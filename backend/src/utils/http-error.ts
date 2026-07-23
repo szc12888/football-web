@@ -24,6 +24,11 @@ export const ERROR_CODES = {
   USER_INACTIVE: "USER_INACTIVE",
   PASSWORD_TOO_WEAK: "PASSWORD_TOO_WEAK",
   SELF_ROLE_CHANGE_FORBIDDEN: "SELF_ROLE_CHANGE_FORBIDDEN",
+  INVALID_STATUS_TRANSITION: "INVALID_STATUS_TRANSITION",
+  INVALID_SCORE_FOR_STATUS: "INVALID_SCORE_FOR_STATUS",
+  SCORE_REQUIRED_FOR_FINISH: "SCORE_REQUIRED_FOR_FINISH",
+  MATCH_ALREADY_FINISHED: "MATCH_ALREADY_FINISHED",
+  MATCH_STATE_CONFLICT: "MATCH_STATE_CONFLICT",
 } as const;
 
 export function notFound(code: string, label: string): AppError {
@@ -67,5 +72,41 @@ export function selfRoleChangeForbidden(): AppError {
     ERROR_CODES.SELF_ROLE_CHANGE_FORBIDDEN,
     403,
     "不能修改自己的角色或激活状态",
+  );
+}
+
+export function invalidStatusTransition(message: string): AppError {
+  return new AppError(ERROR_CODES.INVALID_STATUS_TRANSITION, 400, message);
+}
+
+export function invalidScoreForStatus(): AppError {
+  return new AppError(
+    ERROR_CODES.INVALID_SCORE_FOR_STATUS,
+    400,
+    "scheduled 态比分必须为 null",
+  );
+}
+
+export function scoreRequiredForFinish(): AppError {
+  return new AppError(
+    ERROR_CODES.SCORE_REQUIRED_FOR_FINISH,
+    400,
+    "完赛需提供双方比分",
+  );
+}
+
+export function matchAlreadyFinished(): AppError {
+  return new AppError(
+    ERROR_CODES.MATCH_ALREADY_FINISHED,
+    409,
+    "比赛已结束，不可修改",
+  );
+}
+
+export function matchStateConflict(): AppError {
+  return new AppError(
+    ERROR_CODES.MATCH_STATE_CONFLICT,
+    409,
+    "比赛状态已变更，请刷新重试",
   );
 }

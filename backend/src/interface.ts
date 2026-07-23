@@ -96,3 +96,22 @@ export interface AdminUserView {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface MatchResultInput {
+  status?: MatchStatus;
+  homeScore?: number;
+  awayScore?: number;
+}
+
+export interface MatchResultLog {
+  id: number;
+  matchId: number;
+  operatorId: number;
+  oldStatus: MatchStatus;
+  newStatus: MatchStatus;
+  oldHomeScore: number | null;
+  oldAwayScore: number | null;
+  newHomeScore: number | null;
+  newAwayScore: number | null;
+  createdAt: string;
+}
