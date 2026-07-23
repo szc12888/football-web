@@ -15,6 +15,9 @@
 *.pem
 *.key
 
+# Agent config (local, contains absolute paths)
+opencode.json
+
 # Frontend: Next.js, Tailwind CSS, and hosting output
 /frontend/.next/
 /frontend/out/
