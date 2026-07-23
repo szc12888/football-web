@@ -1,9 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
   --background: #f8fafc;
   --foreground: #0f172a;
+  --gradient-color: rgb(219 234 254 / 70%);
+}
+
+.dark {
+  --background: #020617;
+  --foreground: #f8fafc;
+  --gradient-color: rgb(30 41 59 / 50%);
 }
 
 * {
@@ -19,11 +26,10 @@ body {
   margin: 0;
   color: var(--foreground);
   background:
-    radial-gradient(
-      circle at 80% 5%,
-      rgb(219 234 254 / 70%),
-      transparent 28rem
-    ),
+    radial-gradient(circle at 80% 5%, var(--gradient-color), transparent 28rem),
     var(--background);
   font-family: Arial, Helvetica, sans-serif;
+  transition:
+    background 0.3s ease,
+    color 0.3s ease;
 }
