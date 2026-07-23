@@ -1,6 +1,5 @@
 import { describe, test, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { TournamentsSection } from "@/components/TournamentsSection";
 
 vi.mock("@/lib/api.server", () => ({
   apiGet: vi.fn(),
