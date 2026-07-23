@@ -12,7 +12,7 @@ export default function MePage() {
   const router = useRouter();
   const { user, loading, refetch } = useUser();
 
-  const [nickname, setNickname] = useState("");
+  const [nickname, setNickname] = useState(user?.nickname ?? "");
   const [nickSubmitting, setNickSubmitting] = useState(false);
   const [nickError, setNickError] = useState("");
   const [nickSuccess, setNickSuccess] = useState(false);
@@ -26,11 +26,6 @@ export default function MePage() {
   useEffect(() => {
     if (!loading && !user) router.push("/login");
   }, [loading, user, router]);
-
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => {
-    if (user) setNickname(user.nickname);
-  }, [user]);
 
   if (loading) {
     return (
