@@ -77,6 +77,24 @@ export class DatabaseService {
       CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
     `);
 
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS match_result_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        match_id INTEGER NOT NULL REFERENCES matches(id),
+        operator_id INTEGER NOT NULL REFERENCES users(id),
+        old_status TEXT NOT NULL,
+        new_status TEXT NOT NULL,
+        old_home_score INTEGER,
+        old_away_score INTEGER,
+        new_home_score INTEGER,
+        new_away_score INTEGER,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_match_result_log_match_id ON match_result_log(match_id);
+      CREATE INDEX IF NOT EXISTS idx_match_result_log_operator_id ON match_result_log(operator_id);
+      CREATE INDEX IF NOT EXISTS idx_match_result_log_created_at ON match_result_log(created_at);
+    `);
+
     db.exec(`DELETE FROM sessions WHERE expires_at < CURRENT_TIMESTAMP`);
 
     const total =

@@ -100,6 +100,22 @@ export class MatchService {
     if (!row) throw notFound(ERROR_CODES.MATCH_NOT_FOUND, "比赛");
     return mapMatch(row);
   }
+
+  updateResult(
+    id: number,
+    newStatus: MatchStatus,
+    newHomeScore: number | null,
+    newAwayScore: number | null,
+    expectedOldStatus: MatchStatus,
+  ): { changed: boolean } {
+    const result = this.database.database
+      .prepare(
+        `UPDATE matches SET status = ?, home_score = ?, away_score = ?
+         WHERE id = ? AND status = ?`,
+      )
+      .run(newStatus, newHomeScore, newAwayScore, id, expectedOldStatus);
+    return { changed: result.changes > 0 };
+  }
 }
 
 function mapMatch(row: MatchRow): Match {
