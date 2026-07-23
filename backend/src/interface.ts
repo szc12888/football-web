@@ -1,15 +1,3 @@
-export interface Course {
-  id: number;
-  title: string;
-  description: string;
-  createdAt: string;
-}
-
-export interface CreateCourseInput {
-  title: string;
-  description: string;
-}
-
 export type MatchStatus = "scheduled" | "in_progress" | "finished";
 
 export interface Tournament {

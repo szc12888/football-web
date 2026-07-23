@@ -1,13 +1,4 @@
-import dynamicImport from "next/dynamic";
 import { TournamentsSection } from "@/components/TournamentsSection";
-import { Skeleton } from "@/components/Skeleton";
-
-const CourseDashboard = dynamicImport(
-  () => import("@/components/course-dashboard").then((m) => m.CourseDashboard),
-  {
-    loading: () => <Skeleton className="h-48" />,
-  },
-);
 
 export const dynamic = "force-dynamic";
 
@@ -33,16 +24,6 @@ export default function Home() {
           赛事
         </h2>
         <TournamentsSection />
-      </section>
-
-      <section aria-labelledby="dashboard-heading">
-        <h2
-          id="dashboard-heading"
-          className="mb-6 text-2xl font-bold text-slate-900"
-        >
-          课程模块
-        </h2>
-        <CourseDashboard />
       </section>
 
       <footer className="mt-auto pt-16 text-sm text-slate-500">

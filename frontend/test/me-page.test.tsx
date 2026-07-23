@@ -34,7 +34,9 @@ describe("MePage", () => {
   test("AC-07: redirects to /login when not authenticated", async () => {
     const { useRouter } = await import("next/navigation");
     const push = vi.fn();
-    vi.mocked(useRouter).mockReturnValue({ push } as unknown as ReturnType<typeof useRouter>);
+    vi.mocked(useRouter).mockReturnValue({ push } as unknown as ReturnType<
+      typeof useRouter
+    >);
 
     mockUseUser.mockReturnValue({
       user: null,
