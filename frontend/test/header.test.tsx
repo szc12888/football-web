@@ -1,0 +1,89 @@
+import { describe, test, expect, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Header } from "@/components/Header";
+
+vi.mock("@/lib/auth-context", () => ({
+  useUser: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
+import { useUser } from "@/lib/auth-context";
+
+describe("Header", () => {
+  test("AC-01: shows login and register links when not authenticated", () => {
+    vi.mocked(useUser).mockReturnValue({
+      user: null,
+      loading: false,
+      refetch: vi.fn(),
+    });
+    render(<Header />);
+    expect(screen.getByText("登录")).toBeInTheDocument();
+    expect(screen.getByText("注册")).toBeInTheDocument();
+  });
+
+  test("AC-01: login link points to /login", () => {
+    vi.mocked(useUser).mockReturnValue({
+      user: null,
+      loading: false,
+      refetch: vi.fn(),
+    });
+    render(<Header />);
+    expect(screen.getByText("登录").closest("a")).toHaveAttribute(
+      "href",
+      "/login",
+    );
+  });
+
+  test("AC-02: shows nickname when authenticated", async () => {
+    vi.mocked(useUser).mockReturnValue({
+      user: {
+        id: 1,
+        username: "alice",
+        nickname: "爱丽丝",
+        role: "user",
+        isActive: true,
+        createdAt: "",
+        updatedAt: "",
+      },
+      loading: false,
+      refetch: vi.fn(),
+    });
+    render(<Header />);
+    expect(screen.getByText("爱丽丝")).toBeInTheDocument();
+  });
+
+  test("AC-02: dropdown shows 个人中心 and 登出", async () => {
+    const user = userEvent.setup();
+    vi.mocked(useUser).mockReturnValue({
+      user: {
+        id: 1,
+        username: "alice",
+        nickname: "爱丽丝",
+        role: "user",
+        isActive: true,
+        createdAt: "",
+        updatedAt: "",
+      },
+      loading: false,
+      refetch: vi.fn(),
+    });
+    render(<Header />);
+    await user.click(screen.getByText("爱丽丝"));
+    expect(screen.getByText("个人中心")).toBeInTheDocument();
+    expect(screen.getByText("登出")).toBeInTheDocument();
+  });
+
+  test("shows skeleton while loading", () => {
+    vi.mocked(useUser).mockReturnValue({
+      user: null,
+      loading: true,
+      refetch: vi.fn(),
+    });
+    const { container } = render(<Header />);
+    expect(container.querySelector(".animate-pulse")).toBeInTheDocument();
+  });
+});

@@ -80,7 +80,10 @@ export default function LoginPage() {
             </header>
 
             {error && (
-              <div className="mb-6 flex items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3">
+              <div
+                role="alert"
+                className="mb-6 flex items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3"
+              >
                 <svg
                   className="mt-0.5 h-5 w-5 shrink-0 text-rose-500"
                   fill="none"
