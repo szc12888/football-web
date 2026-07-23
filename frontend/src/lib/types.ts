@@ -44,3 +44,13 @@ export interface MatchListResponse {
 export interface ApiErrorBody {
   error: { code: string; message: string; requestId?: string };
 }
+
+export interface UserProfile {
+  id: number;
+  username: string;
+  role: "user" | "admin";
+  nickname: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
