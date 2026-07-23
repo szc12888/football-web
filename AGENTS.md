@@ -151,8 +151,8 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
 - **分支**：`dev`（活跃开发，CI 触发分支含 `main`/`preparation`/`dev`）；`main` 落后 `dev`（002 前后端提交未合并回 main）。origin 远程 `https://github.com/szc12888/football-web.git`。
 - **Project_A 拆分**：002→009 八块（见上文拆分方案）。**002 赛事与球队浏览**：完成；**003 用户身份**：后端完成，下一块 004 比赛结果录入。
 - **002 后端**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-14-002-match-browsing-backend.md`（9 任务全完）。提交区间 `a2a7893..f65bc98`（dev）。17/17 测试通过。AC-01..AC-13（后端）均有证据。
-- **002 前端**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-18-002-frontend-implementation.md`（26 任务全完）。提交区间 `5a3f87b..961b762`（dev）。21 文件 / 46 单元测试通过；E2E 12/12 通过。AC-14..AC-24 均有证据。
-- **003 后端**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-23-003-user-identity-backend.md`（20 任务全完）。提交区间 `45b1df6..c462828`（dev）。40/40 测试通过（17 旧 + 23 新）。AC-01..18（后端）均有 HTTP 契约测试证据。003 前端 UI（登录/注册/个人中心页）留待后续块。
+- **002 前端**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-18-002-frontend-implementation.md`（26 任务全完）。提交区间 `5a3f87b..961b762`（dev）。21 文件 / 46 单元测试通过；E2E 12/12 通过。AC-14..AC-24 均有证据。E2E 实际执行中修复了 6 个真实 bug（aria-label/getByLabel/sr-only radio click/Tailwind v4 lab color/focusRing class/dual alert .first()）。
+- **003 后端**：**完成并 CI 绿，已 holistic review 打磨**。实现计划 `docs/superpowers/plans/2026-07-23-003-user-identity-backend.md`（20 任务全完）。提交区间 `45b1df6..a54b2c2`（dev）。40/40 测试通过（17 旧 + 23 新）。AC-01..18（后端）均有 HTTP 契约测试证据。003 前端 UI（登录/注册/个人中心页）留待后续块。
 - **002 前端关键决策（勿重复讨论）**：
   - **Next.js 16 `params: Promise<...>`**：所有动态路由页面（`tournaments/[id]`、`teams/[id]`、`matches/[id]`）必须用 `params: Promise<{ id: string }>` + `const { id } = await params;`，sync params 形状 `next build` 会 TS 失败。
   - **`app/page.tsx` 用 `force-dynamic`**：首页含 async RSC `<TournamentsSection>` 调用 `/api/tournaments`，build 预渲染时 backend 未运行会 ECONNREFUSED。`export const dynamic = "force-dynamic"` 跳过预渲染，请求时 SSR。**副作用**：抵消 `TournamentsSection` 的 `revalidate: 60` ISR 配置（首页不再 ISR 缓存）。如需切回 ISR，需为 async RSC 套 `<Suspense>` + 处理 build-time fetch 失败。
@@ -161,7 +161,7 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
   - **`MatchListSection` retry 用 `retryCount` state 触发 `useEffect` 重发**（同 URL `router.push` 不触发 effect）。
   - **`useSearchParams` 在 vitest 用 react-router-dom v7 mock**：`vi.mock("next/navigation", () => ({ useSearchParams: () => useReactSearchParams()[0], useRouter: () => { const navigate = useNavigate(); return { push: (url: string) => navigate(url) }; } }))`。MemoryRouter 不更新 `window.location.search`，故 AC-19 单元测试用 `radio toBeChecked()` 代理 URL 同步断言。
   - **`MatchListSection.test.tsx` 用 `vi.mock("@/lib/api.client")` 替代 msw `server.use(...)`**：`apiGet` 用相对路径 `fetch(path)`，jsdom 解析为 `http://localhost`，而 msw handlers 挂载在绝对 `http://localhost:7001`，二者无法匹配；与 `tournaments-section.test.tsx` 一致用全量 `vi.mock`。
-  - **E2E 实际执行推迟**：本会话未启动真实 backend+frontend，`e2e/*.spec.ts` 仅 lint+format+commit；handoff 阶段需在能同时跑 :7001/:3000 的环境跑 `npm run test:e2e --workspace frontend` 验证。
+  - **E2E 实际执行已完成**：在能同时跑 :7001/:3000 的本地环境跑了 `npm run test:e2e --workspace frontend`，12/12 通过；修复了 6 个真实 bug（ARIA 7.2 article landmark 导致 link name 为空→加 `aria-label`；`getByLabelText` 不存在→`getByLabel`；`sr-only` radio 被 label 拦截→click label；Tailwind v4 lab() 色彩空间→改断言 outline-style+width；`<a>` 无 focusRing class→加 class；Next.js route announcer 与 ErrorState 双 alert→`.first()`）。
 - **003 后端关键决策（勿重复讨论）**：
   - **httpOnly cookie + session（SQLite `sessions` 表）**：鉴权方案，非 JWT + localStorage。前端不接触 token，浏览器自动携带。session 固定 7 天 TTL，不滑动续期。
   - **密码哈希 `crypto.scrypt`**：零 native 依赖（与本仓库不引 native 原则一致），参数 N=16384/r=8/p=1。
@@ -171,6 +171,9 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
   - **`COOKIE_SECURE` 环境变量**：测试时需设 `COOKIE_SECURE=false`，否则生产默认 `secure=true` 导致 http 测试连接报错。
   - **`--experimental-strip-types`**：backend test 脚本加了此 Node 24+ 标志，使 `password.util.test.mts` 可直接 import `.ts` 源文件（无需编译）。
   - **003 不动 002 任何代码**：`AuthMiddleware` 注册在 `RequestContextMiddleware` 之后（不抛错，仅注入 `ctx.user`）；002 5 个公开端点保持公开；002 所有 17 个测试无回归。
+  - **AdminUserView 恢复独立 interface**：review 建议保留 `AdminUserView` 独立声明（非 `UserProfile` type alias），即使字段暂同，预留语义边界供未来 admin 扩展字段。
+  - **`cookieOpts.maxAge` 去重**：config 仅存 `sessionTtlSeconds`（秒），controller 用 `sessionTtlSeconds * 1000`（毫秒）传给 `ctx.cookies.set`，避免双份 TTL 拷贝漂移。
+  - **003 holistic review**：已派 subagent 审查全块 19 commit / 24 文件 / +2149 行，给予 Approved with concerns，唯一 Important（AC-12 spec 文字 `isActive`→`active`）已修复，6 个 Minor 5 个已打磨，follow-ups（登录限流/CSRF Origin/audit log/滑动续期/dummy-hash 常数时间）录为 post-003。
 - **关键决策（勿重复讨论）**：
   - 分页响应嵌套信封 `{ data, pagination: { page, pageSize, total } }`，`pageSize` 上限 100、默认 20（遵循 `contracts/README.md` 约定，非 spec 初版的扁平结构）。
   - 比赛状态三态 `scheduled`/`in_progress`/`finished`（含 `in_progress`）。
