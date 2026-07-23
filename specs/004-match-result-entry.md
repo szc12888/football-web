@@ -1,6 +1,6 @@
 # 004：比赛结果录入
 
-> 状态：实现中（设计稿 `docs/superpowers/specs/2026-07-23-004-match-result-entry-design.md` 已落地；后端待实现）
+> 状态：已验收（后端测试全通过）
 > 关联事项：Project_A 第三块；依赖 003 鉴权底座；为 005 积分榜/对阵图与 007 预测提供"比赛当前态"唯一真相源。
 
 ## 目标
@@ -71,24 +71,25 @@
 
 | AC    | 验证方式            | 命令或可复现步骤                                      | 结果 / 证据 |
 | ----- | ------------------- | ----------------------------------------------------- | ----------- |
-| AC-01 | API / Contract Test | `npm run test --workspace backend`，未登录 401 断言   | 待实现      |
-| AC-02 | API / Contract Test | alice 登录后 PATCH 403 断言                           | 待实现      |
-| AC-03 | API / Contract Test | scheduled→in_progress 200 + log 行断言                | 待实现      |
-| AC-04 | API / Contract Test | in_progress 改比分 200 + log 行断言                   | 待实现      |
-| AC-05 | API / Contract Test | in_progress→finished 200 + log 行断言                 | 待实现      |
-| AC-06 | API / Contract Test | scheduled→finished 400 `INVALID_STATUS_TRANSITION`    | 待实现      |
-| AC-07 | API / Contract Test | in_progress→scheduled 400 `INVALID_STATUS_TRANSITION` | 待实现      |
-| AC-08 | API / Contract Test | scheduled 传比分 400 `INVALID_SCORE_FOR_STATUS`       | 待实现      |
-| AC-09 | API / Contract Test | finished 缺比分 400 `SCORE_REQUIRED_FOR_FINISH`       | 待实现      |
-| AC-10 | API / Contract Test | finished 再改 409 `MATCH_ALREADY_FINISHED`            | 待实现      |
-| AC-11 | API / Contract Test | 比分 -1/100/1.5 400 `INVALID_QUERY`                   | 待实现      |
-| AC-12 | API / Contract Test | 空对象/非对象/非法 status 400 `INVALID_QUERY`         | 待实现      |
-| AC-13 | API / Contract Test | 不存在 id 404 `MATCH_NOT_FOUND`                       | 待实现      |
-| AC-14 | API / Contract Test | 查 log 表字段断言 + 非 admin 无 log 行                | 待实现      |
-| AC-15 | Service Test        | 首次启动 `match_result_log` 表存在且 0 行             | 待实现      |
+| AC-01 | API / Contract Test | `npm run test --workspace backend`，未登录 401 断言   | 通过        |
+| AC-02 | API / Contract Test | alice 登录后 PATCH 403 断言                           | 通过        |
+| AC-03 | API / Contract Test | scheduled→in_progress 200 + log 行断言                | 通过        |
+| AC-04 | API / Contract Test | in_progress 改比分 200 + log 行断言                   | 通过        |
+| AC-05 | API / Contract Test | in_progress→finished 200 + log 行断言                 | 通过        |
+| AC-06 | API / Contract Test | scheduled→finished 400 `INVALID_STATUS_TRANSITION`    | 通过        |
+| AC-07 | API / Contract Test | in_progress→scheduled 400 `INVALID_STATUS_TRANSITION` | 通过        |
+| AC-08 | API / Contract Test | scheduled 传比分 400 `INVALID_SCORE_FOR_STATUS`       | 通过        |
+| AC-09 | API / Contract Test | finished 缺比分 400 `SCORE_REQUIRED_FOR_FINISH`       | 通过        |
+| AC-10 | API / Contract Test | finished 再改 409 `MATCH_ALREADY_FINISHED`            | 通过        |
+| AC-11 | API / Contract Test | 比分 -1/100/1.5 400 `INVALID_QUERY`                   | 通过        |
+| AC-12 | API / Contract Test | 空对象/非对象/非法 status 400 `INVALID_QUERY`         | 通过        |
+| AC-13 | API / Contract Test | 不存在 id 404 `MATCH_NOT_FOUND`                       | 通过        |
+| AC-14 | API / Contract Test | 查 log 表字段断言 + 非 admin 无 log 行                | 通过        |
+| AC-15 | Service Test        | 首次启动 `match_result_log` 表存在且 0 行             | 通过        |
 
 ## 验收记录
 
-- `npm run check`：待执行。
+- 实现计划：`docs/superpowers/plans/2026-07-23-004-match-result-entry-backend.md`。全部任务完成；提交区间（dev 分支）见 git log。
+- `npm run check`：通过（lint + test + build + format:check）；后端测试全绿（含 002/003 既有 + 004 新增 15 条 AC）。
 - 人工验收：不适用（仅后端，无 UI）。
 - 已知限制：审计日志查询端点、回退修正流程、强并发控制均为 follow-up 或明确不做。
