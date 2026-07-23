@@ -117,7 +117,10 @@ export default function MePage() {
                 />
               </div>
               {nickError && (
-                <div className="flex items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3">
+                <div
+                  role="alert"
+                  className="flex items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3"
+                >
                   <p className="text-sm font-medium text-rose-800">
                     {nickError}
                   </p>
@@ -186,7 +189,10 @@ export default function MePage() {
                 />
               </div>
               {pwError && (
-                <div className="flex items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3">
+                <div
+                  role="alert"
+                  className="flex items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3"
+                >
                   <p className="text-sm font-medium text-rose-800">{pwError}</p>
                 </div>
               )}
