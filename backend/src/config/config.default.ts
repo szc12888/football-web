@@ -22,7 +22,6 @@ export default {
         process.env.COOKIE_SECURE !== undefined
           ? process.env.COOKIE_SECURE === "true"
           : process.env.NODE_ENV === "production",
-      maxAge: Number(process.env.SESSION_TTL_SECONDS ?? 7 * 24 * 3600),
     },
   },
 } as MidwayConfig;

@@ -55,7 +55,7 @@ export class AuthController {
   authConfig: {
     sessionTtlSeconds: number;
     cookieName: string;
-    cookieOpts: { secure: boolean; maxAge: number };
+    cookieOpts: { secure: boolean };
   };
 
   @Post("/register")
@@ -70,7 +70,7 @@ export class AuthController {
       ctx,
       this.authConfig.cookieName,
       result.sid,
-      this.authConfig.cookieOpts.maxAge * 1000,
+      this.authConfig.sessionTtlSeconds * 1000,
       this.authConfig.cookieOpts.secure,
     );
     ctx.status = 201;
@@ -85,7 +85,7 @@ export class AuthController {
       ctx,
       this.authConfig.cookieName,
       result.sid,
-      this.authConfig.cookieOpts.maxAge * 1000,
+      this.authConfig.sessionTtlSeconds * 1000,
       this.authConfig.cookieOpts.secure,
     );
     return { data: result.user };
@@ -99,6 +99,7 @@ export class AuthController {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
+      secure: this.authConfig.cookieOpts.secure,
       signed: false,
       expires: new Date(0),
     });

@@ -75,7 +75,7 @@
 
 - **AC-10**：给定未登录会话，当调 `/api/admin/users` 时，响应 401 `UNAUTHORIZED`；给定已登录非 admin，响应 403 `FORBIDDEN`。
 - **AC-11**：给定 admin 登录，当 `GET /api/admin/users?page=1&pageSize=10` 时，响应 200 + `AdminUserView[]` + pagination（含 role/isActive，无 passwordHash）。
-- **AC-12**：给定 admin 登录，当 `GET /api/admin/users?role=user&isActive=1` 时，响应仅符合过滤条件的用户。
+- **AC-12**：给定 admin 登录，当 `GET /api/admin/users?role=user&active=1` 时，响应仅符合过滤条件的用户。
 - **AC-13**：给定 admin 登录，当 `PATCH /api/admin/users/{id}` 改其他用户 role 时，响应 200 + 更新后的 `AdminUserView`；改自己 role 时响应 403 `SELF_ROLE_CHANGE_FORBIDDEN`。
 - **AC-14**：给定 admin 登录，当 `POST /api/admin/users/{id}/password` 时，响应 200 + `UserProfile`，该用户可用新密码登录。
 - **AC-15**：给定 admin 停用某用户（`isActive=0`），当该用户带旧 session cookie 调 `GET /api/auth/me` 时，响应 401（session 立即失效）。

@@ -87,4 +87,12 @@ export interface UserProfile {
   updatedAt: string;
 }
 
-export type AdminUserView = UserProfile;
+export interface AdminUserView {
+  id: number;
+  username: string;
+  role: Role;
+  nickname: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}

@@ -18,7 +18,7 @@ export class AdminUserController {
   @Inject()
   userBizService: UserBizService;
 
-  @Get("/", { middleware: [] })
+  @Get("/")
   async list(
     ctx: AuthedContext,
     @Query() query: Record<string, string | string[] | undefined>,
@@ -28,14 +28,14 @@ export class AdminUserController {
     return this.userBizService.listUsers(filters);
   }
 
-  @Get("/:id", { middleware: [] })
+  @Get("/:id")
   async getOne(ctx: AuthedContext, @Param() params: { id: string }) {
     requireRole(ctx, "admin");
     const id = parseUserIdParam(params.id);
     return { data: this.userBizService.getUser(id) };
   }
 
-  @Patch("/:id", { middleware: [] })
+  @Patch("/:id")
   async update(
     ctx: AuthedContext,
     @Param() params: { id: string },
@@ -49,7 +49,7 @@ export class AdminUserController {
     };
   }
 
-  @Post("/:id/password", { middleware: [] })
+  @Post("/:id/password")
   async resetPassword(
     ctx: AuthedContext,
     @Param() params: { id: string },
@@ -93,25 +93,19 @@ function parseListFilters(
   if (!Number.isInteger(pageSize) || pageSize < 1)
     throw invalidQuery("pageSize 必须为正整数");
   const roleRaw = single("role");
-  const role =
-    roleRaw === undefined
-      ? undefined
-      : roleRaw === "user" || roleRaw === "admin"
-        ? (roleRaw as Role)
-        : (() => {
-            throw invalidQuery("role 必须 user 或 admin");
-          })();
+  let role: Role | undefined;
+  if (roleRaw !== undefined) {
+    if (roleRaw !== "user" && roleRaw !== "admin")
+      throw invalidQuery("role 必须 user 或 admin");
+    role = roleRaw as Role;
+  }
   const activeRaw = single("active");
-  const isActive =
-    activeRaw === undefined
-      ? undefined
-      : activeRaw === "1" || activeRaw === "true"
-        ? true
-        : activeRaw === "0" || activeRaw === "false"
-          ? false
-          : (() => {
-              throw invalidQuery("active 必须 0/1/true/false");
-            })();
+  let isActive: boolean | undefined;
+  if (activeRaw !== undefined) {
+    if (activeRaw === "1" || activeRaw === "true") isActive = true;
+    else if (activeRaw === "0" || activeRaw === "false") isActive = false;
+    else throw invalidQuery("active 必须 0/1/true/false");
+  }
   return { page, pageSize: Math.min(pageSize, 100), role, isActive };
 }
 
