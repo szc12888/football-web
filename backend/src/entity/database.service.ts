@@ -2,6 +2,7 @@ import { Config, Destroy, Init, Provide } from "@midwayjs/core";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { hashPassword } from "../utils/password";
 
 @Provide()
 export class DatabaseService {
@@ -52,6 +53,32 @@ export class DatabaseService {
       );
     `);
 
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'user',
+        nickname TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_users_role_active ON users(role, is_active);
+      CREATE TABLE IF NOT EXISTS sessions (
+        sid TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        expires_at TEXT NOT NULL,
+        ip TEXT,
+        user_agent TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
+      CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
+    `);
+
+    db.exec(`DELETE FROM sessions WHERE expires_at < CURRENT_TIMESTAMP`);
+
     const total =
       (
         db.prepare("SELECT COUNT(*) AS n FROM tournaments").get() as {
@@ -80,6 +107,20 @@ export class DatabaseService {
           (6, 1, 2, 3, '2026-08-09T13:00:00Z', 'scheduled', NULL, NULL, 'Group A', '3');
       `);
     }
+
+    const userCount = (
+      db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }
+    ).n;
+    if (userCount === 0) {
+      const insertUser = db.prepare(
+        `INSERT INTO users (username, password_hash, role, nickname) VALUES (?, ?, ?, ?)`,
+      );
+      insertUser.run("admin", hashPassword("admin12345"), "admin", "管理员");
+      insertUser.run("alice", hashPassword("alice12345"), "user", "爱丽丝");
+      insertUser.run("bob", hashPassword("bob12345"), "user", "鲍勃");
+      insertUser.run("carol", hashPassword("carol12345"), "user", "卡罗尔");
+    }
+
     this.database = db;
   }
 
