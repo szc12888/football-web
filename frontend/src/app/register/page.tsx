@@ -8,8 +8,6 @@ import { ApiError } from "@/lib/api-error";
 import type { UserProfile } from "@/lib/types";
 import { focusRing } from "@/lib/focus-ring";
 
-const accent = "emerald-600";
-
 export default function RegisterPage() {
   const router = useRouter();
   const { refetch } = useUser();

@@ -6,6 +6,7 @@ import { focusRing } from "@/lib/focus-ring";
 type Theme = "system" | "light" | "dark";
 
 function getStoredTheme(): Theme {
+  if (typeof window === "undefined") return "system";
   try {
     const v = localStorage.getItem("theme");
     if (v === "light" || v === "dark") return v;
@@ -22,13 +23,11 @@ function applyTheme(theme: Theme) {
 }
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>("system");
+  const [theme, setTheme] = useState<Theme>(getStoredTheme);
 
   useEffect(() => {
-    const stored = getStoredTheme();
-    setTheme(stored);
-    applyTheme(stored);
-  }, []);
+    applyTheme(theme);
+  }, [theme]);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
