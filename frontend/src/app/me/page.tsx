@@ -27,6 +27,7 @@ export default function MePage() {
     if (!loading && !user) router.push("/login");
   }, [loading, user, router]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     if (user) setNickname(user.nickname);
   }, [user]);
