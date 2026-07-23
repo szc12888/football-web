@@ -1,7 +1,7 @@
 import { Inject, Provide } from "@midwayjs/core";
 import { DatabaseService } from "./database.service";
 import { AdminUserView, Role, User, UserProfile } from "../interface";
-import { userNotFound } from "../utils/http-error";
+import { userNotFound, usernameTaken } from "../utils/http-error";
 
 type UserRow = {
   id: number;
@@ -45,6 +45,7 @@ export class UserService {
     role: Role;
     nickname: string;
   }): User {
+    if (this.findByUsername(input.username)) throw usernameTaken();
     const result = this.database.database
       .prepare(
         `INSERT INTO users (username, password_hash, role, nickname) VALUES (?, ?, ?, ?)`,

@@ -18,7 +18,10 @@ export default {
       httpOnly: true,
       sameSite: "lax" as const,
       path: "/",
-      secure: process.env.NODE_ENV === "production",
+      secure:
+        process.env.COOKIE_SECURE !== undefined
+          ? process.env.COOKIE_SECURE === "true"
+          : process.env.NODE_ENV === "production",
       maxAge: Number(process.env.SESSION_TTL_SECONDS ?? 7 * 24 * 3600),
     },
   },

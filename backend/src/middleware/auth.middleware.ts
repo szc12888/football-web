@@ -14,7 +14,7 @@ export class AuthMiddleware {
   resolve(): Middleware<DefaultState, IMidwayKoaContext> {
     return async (ctx, next) => {
       const authCtx = ctx as unknown as IMidwayKoaContext & AuthExt;
-      const sid = ctx.cookies.get("sid");
+      const sid = ctx.cookies.get("sid", { signed: false });
       if (sid) {
         const result = this.sessionService.findUserBySid(sid);
         authCtx.user = result ? result.user : null;

@@ -42,6 +42,7 @@ function setSessionCookie(
     path: "/",
     secure,
     maxAge,
+    signed: false,
   });
 }
 
@@ -69,7 +70,7 @@ export class AuthController {
       ctx,
       this.authConfig.cookieName,
       result.sid,
-      this.authConfig.cookieOpts.maxAge,
+      this.authConfig.cookieOpts.maxAge * 1000,
       this.authConfig.cookieOpts.secure,
     );
     ctx.status = 201;
@@ -84,7 +85,7 @@ export class AuthController {
       ctx,
       this.authConfig.cookieName,
       result.sid,
-      this.authConfig.cookieOpts.maxAge,
+      this.authConfig.cookieOpts.maxAge * 1000,
       this.authConfig.cookieOpts.secure,
     );
     return { data: result.user };
@@ -92,12 +93,13 @@ export class AuthController {
 
   @Post("/logout")
   async logout(ctx: IMidwayKoaContext) {
-    const sid = ctx.cookies.get(this.authConfig.cookieName);
+    const sid = ctx.cookies.get(this.authConfig.cookieName, { signed: false });
     if (sid) this.authService.logout(sid);
     ctx.cookies.set(this.authConfig.cookieName, "", {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
+      signed: false,
       expires: new Date(0),
     });
     ctx.status = 204;
