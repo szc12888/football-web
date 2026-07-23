@@ -42,17 +42,19 @@ export default function LoginPage() {
     }
   };
 
+  const inputClass = `w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition-colors focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500 ${focusRing}`;
+
   return (
-    <div className="flex min-h-[calc(100vh-57px)] items-center justify-center bg-[#FAFBFC] px-4">
+    <div className="flex min-h-[calc(100vh-57px)] items-center justify-center bg-slate-50 px-4 transition-colors dark:bg-slate-950">
       <main className="w-full max-w-sm">
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900">
           <div className="h-1 bg-emerald-600" />
 
           <div className="px-8 pb-6 pt-8">
             <header className="mb-8 text-center">
-              <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50">
+              <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-500/10">
                 <svg
-                  className="h-6 w-6 text-emerald-600"
+                  className="h-6 w-6 text-emerald-600 dark:text-emerald-500"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -71,21 +73,18 @@ export default function LoginPage() {
                   />
                 </svg>
               </div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
                 登录赛事平台
               </h1>
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 欢迎回来，继续你的足球之旅
               </p>
             </header>
 
             {error && (
-              <div
-                role="alert"
-                className="mb-6 flex items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3"
-              >
+              <div className="mb-6 flex items-start gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 dark:border-rose-800 dark:bg-rose-950/30">
                 <svg
-                  className="mt-0.5 h-5 w-5 shrink-0 text-rose-500"
+                  className="mt-0.5 h-5 w-5 shrink-0 text-rose-500 dark:text-rose-400"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -97,7 +96,9 @@ export default function LoginPage() {
                     d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                   />
                 </svg>
-                <p className="text-sm font-medium text-rose-800">{error}</p>
+                <p className="text-sm font-medium text-rose-800 dark:text-rose-300">
+                  {error}
+                </p>
               </div>
             )}
 
@@ -106,7 +107,7 @@ export default function LoginPage() {
                 <div>
                   <label
                     htmlFor="username"
-                    className="mb-1.5 block text-sm font-medium text-slate-700"
+                    className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
                   >
                     用户名
                   </label>
@@ -121,13 +122,13 @@ export default function LoginPage() {
                       setError("");
                     }}
                     required
-                    className={`w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition-colors hover:border-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 ${focusRing}`}
+                    className={inputClass}
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="password"
-                    className="mb-1.5 block text-sm font-medium text-slate-700"
+                    className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
                   >
                     密码
                   </label>
@@ -142,7 +143,7 @@ export default function LoginPage() {
                       setError("");
                     }}
                     required
-                    className={`w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition-colors hover:border-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 ${focusRing}`}
+                    className={inputClass}
                   />
                 </div>
               </div>
@@ -150,7 +151,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className={`mt-6 inline-flex w-full items-center justify-center rounded-full bg-slate-900 px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all hover:bg-slate-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 ${focusRing}`}
+                className={`mt-6 inline-flex w-full items-center justify-center rounded-full bg-slate-900 px-6 py-3 text-sm font-semibold text-white shadow-sm transition-all hover:bg-slate-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 ${focusRing}`}
               >
                 {submitting ? (
                   <>
@@ -181,11 +182,11 @@ export default function LoginPage() {
               </button>
             </form>
 
-            <p className="mt-6 text-center text-sm text-slate-500">
+            <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
               没有账号？{" "}
               <a
                 href="/register"
-                className="font-medium text-emerald-600 transition-colors hover:text-emerald-700"
+                className="font-medium text-emerald-600 transition-colors hover:text-emerald-700 dark:text-emerald-500 dark:hover:text-emerald-400"
               >
                 注册
               </a>
