@@ -11,4 +11,15 @@ export default {
   database: {
     path: process.env.DATABASE_PATH ?? "./data/match-demo.sqlite",
   },
+  auth: {
+    sessionTtlSeconds: Number(process.env.SESSION_TTL_SECONDS ?? 7 * 24 * 3600),
+    cookieName: process.env.SESSION_COOKIE_NAME ?? "sid",
+    cookieOpts: {
+      httpOnly: true,
+      sameSite: "lax" as const,
+      path: "/",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: Number(process.env.SESSION_TTL_SECONDS ?? 7 * 24 * 3600),
+    },
+  },
 } as MidwayConfig;
