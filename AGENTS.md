@@ -149,9 +149,10 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
 > 本节为 agent 切换时的状态快照，供新 agent 接续。以 git 历史与 Spec/Plan 为准。
 
 - **分支**：`dev`（活跃开发，CI 触发分支含 `main`/`preparation`/`dev`）；`main` 落后 `dev`（002 前后端提交未合并回 main）。origin 远程 `https://github.com/szc12888/football-web.git`。
-- **Project_A 拆分**：002→009 八块（见上文拆分方案）。**002 赛事与球队浏览**：前端已完成，下一块 003 用户身份。
+- **Project_A 拆分**：002→009 八块（见上文拆分方案）。**002 赛事与球队浏览**：完成；**003 用户身份**：后端完成，下一块 004 比赛结果录入。
 - **002 后端**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-14-002-match-browsing-backend.md`（9 任务全完）。提交区间 `a2a7893..f65bc98`（dev）。17/17 测试通过。AC-01..AC-13（后端）均有证据。
-- **002 前端**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-18-002-frontend-implementation.md`（26 任务全完）。提交区间 `5a3f87b..0107935`（dev）。21 文件 / 46 单元测试通过；build 全绿（4 个动态路由：`/`、`/tournaments/[id]`、`/teams/[id]`、`/matches/[id]`）。AC-14..AC-24（前端）单元测试与 E2E spec 已落地，E2E 实际执行待 handoff 真实环境跑通（需后端 :7001 + 前端 :3000 同时运行）。
+- **002 前端**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-18-002-frontend-implementation.md`（26 任务全完）。提交区间 `5a3f87b..961b762`（dev）。21 文件 / 46 单元测试通过；E2E 12/12 通过。AC-14..AC-24 均有证据。
+- **003 后端**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-23-003-user-identity-backend.md`（20 任务全完）。提交区间 `45b1df6..c462828`（dev）。40/40 测试通过（17 旧 + 23 新）。AC-01..18（后端）均有 HTTP 契约测试证据。003 前端 UI（登录/注册/个人中心页）留待后续块。
 - **002 前端关键决策（勿重复讨论）**：
   - **Next.js 16 `params: Promise<...>`**：所有动态路由页面（`tournaments/[id]`、`teams/[id]`、`matches/[id]`）必须用 `params: Promise<{ id: string }>` + `const { id } = await params;`，sync params 形状 `next build` 会 TS 失败。
   - **`app/page.tsx` 用 `force-dynamic`**：首页含 async RSC `<TournamentsSection>` 调用 `/api/tournaments`，build 预渲染时 backend 未运行会 ECONNREFUSED。`export const dynamic = "force-dynamic"` 跳过预渲染，请求时 SSR。**副作用**：抵消 `TournamentsSection` 的 `revalidate: 60` ISR 配置（首页不再 ISR 缓存）。如需切回 ISR，需为 async RSC 套 `<Suspense>` + 处理 build-time fetch 失败。
@@ -161,6 +162,15 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
   - **`useSearchParams` 在 vitest 用 react-router-dom v7 mock**：`vi.mock("next/navigation", () => ({ useSearchParams: () => useReactSearchParams()[0], useRouter: () => { const navigate = useNavigate(); return { push: (url: string) => navigate(url) }; } }))`。MemoryRouter 不更新 `window.location.search`，故 AC-19 单元测试用 `radio toBeChecked()` 代理 URL 同步断言。
   - **`MatchListSection.test.tsx` 用 `vi.mock("@/lib/api.client")` 替代 msw `server.use(...)`**：`apiGet` 用相对路径 `fetch(path)`，jsdom 解析为 `http://localhost`，而 msw handlers 挂载在绝对 `http://localhost:7001`，二者无法匹配；与 `tournaments-section.test.tsx` 一致用全量 `vi.mock`。
   - **E2E 实际执行推迟**：本会话未启动真实 backend+frontend，`e2e/*.spec.ts` 仅 lint+format+commit；handoff 阶段需在能同时跑 :7001/:3000 的环境跑 `npm run test:e2e --workspace frontend` 验证。
+- **003 后端关键决策（勿重复讨论）**：
+  - **httpOnly cookie + session（SQLite `sessions` 表）**：鉴权方案，非 JWT + localStorage。前端不接触 token，浏览器自动携带。session 固定 7 天 TTL，不滑动续期。
+  - **密码哈希 `crypto.scrypt`**：零 native 依赖（与本仓库不引 native 原则一致），参数 N=16384/r=8/p=1。
+  - **`@midwayjs/cookies` 需关闭 signed cookies**：Midway Koa 的 cookies 默认签名（需 config.keys）。003 用的 `ctx.cookies.set/get` 必须传 `{ signed: false }`，否则 cookie 会被签名成 `sid.sig`（中间件 `cookies.get()` 不加 `signed: false` 读不到）。
+  - **`maxAge` 单位是毫秒**：`ctx.cookies.set` 的 `maxAge` 参数单位是**毫秒**（不是秒）。Task 16 发现 config 里存秒，controller 里需 `* 1000` 转换。
+  - **重复用户名冲突**：`username UNIQUE` 约束的 SQLite INSERT 失败会抛 raw error（500），需在 Service 层先 `findByUsername` 检查再 INSERT，返回 409 `USERNAME_TAKEN`。
+  - **`COOKIE_SECURE` 环境变量**：测试时需设 `COOKIE_SECURE=false`，否则生产默认 `secure=true` 导致 http 测试连接报错。
+  - **`--experimental-strip-types`**：backend test 脚本加了此 Node 24+ 标志，使 `password.util.test.mts` 可直接 import `.ts` 源文件（无需编译）。
+  - **003 不动 002 任何代码**：`AuthMiddleware` 注册在 `RequestContextMiddleware` 之后（不抛错，仅注入 `ctx.user`）；002 5 个公开端点保持公开；002 所有 17 个测试无回归。
 - **关键决策（勿重复讨论）**：
   - 分页响应嵌套信封 `{ data, pagination: { page, pageSize, total } }`，`pageSize` 上限 100、默认 20（遵循 `contracts/README.md` 约定，非 spec 初版的扁平结构）。
   - 比赛状态三态 `scheduled`/`in_progress`/`finished`（含 `in_progress`）。

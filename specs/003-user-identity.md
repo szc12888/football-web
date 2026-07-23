@@ -1,6 +1,6 @@
 # 003：用户身份
 
-> 状态：实现中（设计稿 `docs/superpowers/specs/2026-07-23-003-user-identity-design.md` 已落地；后端待实现）
+> 状态：已验收（后端 40/40 测试通过；前端 UI 待后续块）
 > 关联事项：Project_A 第二块；004/006/007/008 所有写操作依赖本 spec 的鉴权中间件。
 
 ## 目标
@@ -90,28 +90,28 @@
 
 | AC    | 验证方式            | 命令或可复现步骤                                       | 结果 / 证据 |
 | ----- | ------------------- | ------------------------------------------------------ | ----------- |
-| AC-01 | API / Contract Test | `npm run test --workspace backend`，注册成功断言       | 待补充      |
-| AC-02 | API / Contract Test | 重复注册断言 409 `USERNAME_TAKEN`                      | 待补充      |
-| AC-03 | API / Contract Test | 非法用户名/密码断言 400                                | 待补充      |
-| AC-04 | API / Contract Test | 正确/错误登录断言 200/401                              | 待补充      |
-| AC-05 | API / Contract Test | 带/不带 cookie 调 `/api/auth/me` 断言 200/401          | 待补充      |
-| AC-06 | API / Contract Test | logout 后 cookie 失效断言                              | 待补充      |
-| AC-07 | API / Contract Test | 未登录调 `/api/me/*` 断言 401                          | 待补充      |
-| AC-08 | API / Contract Test | 旧密码错断言 401；成功后旧密码登录失败、新密码登录成功 | 待补充      |
-| AC-09 | API / Contract Test | 改 nickname 断言 200 + 更新                            | 待补充      |
-| AC-10 | API / Contract Test | 未登录 401 + 非 admin 403                              | 待补充      |
-| AC-11 | API / Contract Test | admin 列表断言分页 + 字段                              | 待补充      |
-| AC-12 | API / Contract Test | role/active 过滤断言                                   | 待补充      |
-| AC-13 | API / Contract Test | 改他人 role 200 + 改自己 role 403                      | 待补充      |
-| AC-14 | API / Contract Test | 重置密码后新密码可登录                                 | 待补充      |
-| AC-15 | API / Contract Test | 停用用户后旧 session 失效                              | 待补充      |
-| AC-16 | Service Test        | 二次启动 users 数量不变                                | 待补充      |
-| AC-17 | Unit Test           | `password.util.test.mts` 三函数断言                    | 待补充      |
-| AC-18 | Contract Check      | `contracts/openapi.yaml` 含 cookieAuth + 9 端点        | 待补充      |
+| AC-01 | API / Contract Test | `npm run test --workspace backend`，注册成功断言       | 通过        |
+| AC-02 | API / Contract Test | 重复注册断言 409 `USERNAME_TAKEN`                      | 通过        |
+| AC-03 | API / Contract Test | 非法用户名/密码断言 400                                | 通过        |
+| AC-04 | API / Contract Test | 正确/错误登录断言 200/401                              | 通过        |
+| AC-05 | API / Contract Test | 带/不带 cookie 调 `/api/auth/me` 断言 200/401          | 通过        |
+| AC-06 | API / Contract Test | logout 后 cookie 失效断言                              | 通过        |
+| AC-07 | API / Contract Test | 未登录调 `/api/me/*` 断言 401                          | 通过        |
+| AC-08 | API / Contract Test | 旧密码错断言 401；成功后旧密码登录失败、新密码登录成功 | 通过        |
+| AC-09 | API / Contract Test | 改 nickname 断言 200 + 更新                            | 通过        |
+| AC-10 | API / Contract Test | 未登录 401 + 非 admin 403                              | 通过        |
+| AC-11 | API / Contract Test | admin 列表断言分页 + 字段                              | 通过        |
+| AC-12 | API / Contract Test | role/active 过滤断言                                   | 通过        |
+| AC-13 | API / Contract Test | 改他人 role 200 + 改自己 role 403                      | 通过        |
+| AC-14 | API / Contract Test | 重置密码后新密码可登录                                 | 通过        |
+| AC-15 | API / Contract Test | 停用用户后旧 session 失效                              | 通过        |
+| AC-16 | Service Test        | 二次启动 users 数量不变                                | 通过        |
+| AC-17 | Unit Test           | `password.util.test.mts` 三函数断言                    | 通过        |
+| AC-18 | Contract Check      | `contracts/openapi.yaml` 含 cookieAuth + 9 端点        | 通过        |
 
 ## 验收记录
 
-- 实现计划：`docs/superpowers/plans/2026-07-23-003-user-identity-backend.md`。
-- `npm run check`：待执行（实现完成后填）。
+- 实现计划：`docs/superpowers/plans/2026-07-23-003-user-identity-backend.md`。全部 20 个任务完成；提交区间 `45b1df6..c462828`（dev 分支）。
+- `npm run check`：通过（lint + test + build）；backend 40/40、frontend 21 文件 / 46 用例、build 全绿。
 - 人工验收：不适用（仅后端，无 UI）。
 - 已知限制：CSRF Origin 检查、登录限流、session 滑动续期、独立 audit 表、邮箱字段均为 follow-up 或明确不做。
