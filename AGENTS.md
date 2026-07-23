@@ -192,3 +192,49 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
   - 统一错误信封 + `x-request-id` 由**单个合并 koa 中间件**（try/catch 包 `next()`）实现；`@Catch` filter 的 `app.useFilter` 在 onReady 不生效，已放弃。仅 `AppError` 与 404 路径进入信封；非 AppError 错误（如遗留端点 Midway httpError）原样 re-throw 保留框架默认处理。
 - **本地不入库**（Windows 适配，勿提交/推送）：`frontend/package.json` 的 `dev` 脚本改 `node dev.js`、未跟踪 `frontend/dev.js`；根 `package.json`/`package-lock.json` 的 `cross-env` 开发依赖。`frontend/eslint.config.mjs` 已全局忽略 `dev.js`。
 - **scratch**：`.superpowers/sdd/`（task briefs、ledger、review 包）已 gitignore，不入库；`git clean -fdx` 会清除，可从 git log 恢复进度。
+
+## UI 设计系统（Design System）
+
+> 003b 前端 UI 由 Open Design 生成，统一设计语言。所有新 UI 组件必须遵循此规范。
+
+### 色彩
+
+| Token      | 值                                                                              | 用途                       |
+| ---------- | ------------------------------------------------------------------------------- | -------------------------- |
+| 强调色     | `emerald-600` (#1B8C3E)                                                         | 卡片顶部装饰条、图标、链接 |
+| 强调色浅   | `emerald-50` / `emerald-500/10`                                                 | 图标背景                   |
+| 强调色深   | `emerald-700` / `emerald-500`                                                   | 链接 hover                 |
+| 页面背景   | `slate-50` (亮) / `slate-950` (暗)                                              | 全局背景                   |
+| 卡片背景   | `white` (亮) / `slate-900` (暗)                                                 | 卡片容器                   |
+| 卡片边框   | `slate-200` (亮) / `slate-800` (暗)                                             | 卡片边框                   |
+| 文字主色   | `slate-900` (亮) / `white` (暗)                                                 | 标题                       |
+| 文字副色   | `slate-500` (亮) / `slate-400` (暗)                                             | 副标题、提示               |
+| 输入框背景 | `slate-50` (亮) / `slate-800` (暗)                                              | 表单输入框                 |
+| 按钮主色   | `slate-900` (亮) / `white` (暗)                                                 | 圆角药丸按钮               |
+| 错误色     | `rose-50`/`rose-200`/`rose-800` (亮) / `rose-950/30`/`rose-800`/`rose-300` (暗) | 错误横幅                   |
+| 成功色     | `emerald-700` (亮) / `emerald-400` (暗)                                         | 成功提示                   |
+
+### 组件模式
+
+**卡片**: `rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900`，顶部 `h-1 bg-emerald-600` 强调条，内边距 `px-8 pb-6 pt-8`。
+
+**输入框**: `rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm`，focus 时 `border-emerald-500 ring-2 ring-emerald-500/30`。暗色模式 `dark:border-slate-700 dark:bg-slate-800 dark:text-white`。
+
+**按钮**: `rounded-full bg-slate-900 text-white px-4 py-2 text-sm font-semibold hover:bg-slate-800`，暗色反转 `dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100`。加载态加 spinner。
+
+**错误横幅**: `rounded-lg border border-rose-200 bg-rose-50 px-4 py-3` + SVG 图标 + 文字。暗色 `dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-300`。
+
+**表单标签**: `text-sm font-medium text-slate-700 dark:text-slate-300`。
+
+### 暗色模式
+
+- 通过 `ThemeToggle` 组件三态切换：亮色 / 暗色 / 跟随系统
+- 状态存 localStorage key `theme`，`layout.tsx` 内联脚本防闪烁
+- 所有页面用 Tailwind `dark:` 前缀适配暗色
+- 过渡动画：`transition-colors` 在容器元素上
+
+### 响应式
+
+- 页面居中：`flex min-h-[calc(100vh-57px)] items-center justify-center`
+- 卡片最大宽度：`max-w-sm`（登录/注册）、`max-w-lg`（个人中心）
+- 移动端适配：`px-4` 内边距，表单元素全宽
