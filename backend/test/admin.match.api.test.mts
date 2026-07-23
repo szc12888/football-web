@@ -178,3 +178,147 @@ test("AC-05: in_progress -> finished with scores", async () => {
   assert.equal(logs.length, 1);
   assert.equal(logs[0].new_status, "finished");
 });
+
+test("AC-06: scheduled -> finished is invalid transition", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+    const r = await patchMatch(adminCookie, 4, {
+      status: "finished",
+      homeScore: 1,
+      awayScore: 0,
+    });
+    assert.equal(r.status, 400);
+    const b = (await r.json()) as { error: { code: string } };
+    assert.equal(b.error.code, "INVALID_STATUS_TRANSITION");
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-07: in_progress -> scheduled rollback forbidden", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+    const r = await patchMatch(adminCookie, 3, { status: "scheduled" });
+    assert.equal(r.status, 400);
+    const b = (await r.json()) as { error: { code: string } };
+    assert.equal(b.error.code, "INVALID_STATUS_TRANSITION");
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-08: scheduled with scores is invalid score for status", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+    const r = await patchMatch(adminCookie, 4, { homeScore: 1 });
+    assert.equal(r.status, 400);
+    const b = (await r.json()) as { error: { code: string } };
+    assert.equal(b.error.code, "INVALID_SCORE_FOR_STATUS");
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-09: finished transition without scores rejected", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+    const r = await patchMatch(adminCookie, 3, { status: "finished" });
+    assert.equal(r.status, 400);
+    const b = (await r.json()) as { error: { code: string } };
+    assert.equal(b.error.code, "SCORE_REQUIRED_FOR_FINISH");
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-10: finished match cannot be modified", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+    const r = await patchMatch(adminCookie, 1, {
+      status: "in_progress",
+      homeScore: 3,
+      awayScore: 2,
+    });
+    assert.equal(r.status, 409);
+    const b = (await r.json()) as { error: { code: string } };
+    assert.equal(b.error.code, "MATCH_ALREADY_FINISHED");
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-11: score out of range rejected", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+    for (const homeScore of [-1, 100, 1.5]) {
+      const r = await patchMatch(adminCookie, 3, { homeScore });
+      assert.equal(r.status, 400, `homeScore ${homeScore} should be 400`);
+      const b = (await r.json()) as { error: { code: string } };
+      assert.equal(b.error.code, "INVALID_QUERY");
+    }
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-12: invalid body rejected", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+
+    const empty = await fetch(`${baseUrl}/api/admin/matches/4`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: adminCookie },
+      body: JSON.stringify({}),
+    });
+    assert.equal(empty.status, 400);
+
+    const invalidStatus = await patchMatch(adminCookie, 4, {
+      status: "invalid",
+    });
+    assert.equal(invalidStatus.status, 400);
+    const b = (await invalidStatus.json()) as { error: { code: string } };
+    assert.equal(b.error.code, "INVALID_QUERY");
+
+    const nonObject = await fetch(`${baseUrl}/api/admin/matches/4`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: adminCookie },
+      body: '"a string"',
+    });
+    assert.equal(nonObject.status, 400);
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-13: non-existent match id returns 404", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+    const r = await patchMatch(adminCookie, 999, { status: "in_progress" });
+    assert.equal(r.status, 404);
+    const b = (await r.json()) as { error: { code: string } };
+    assert.equal(b.error.code, "MATCH_NOT_FOUND");
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-14: non-admin produces no log row", async () => {
+  await startServer();
+  try {
+    const userCookie = await loginAs("alice", "alice12345");
+    const r = await patchMatch(userCookie, 4, { status: "in_progress" });
+    assert.equal(r.status, 403);
+  } finally {
+    stopServer();
+  }
+  const logs = queryLogs(4);
+  assert.equal(logs.length, 0, "forbidden request must not write log");
+});
