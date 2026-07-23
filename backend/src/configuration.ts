@@ -3,6 +3,7 @@ import { IMidwayApplication } from "@midwayjs/core";
 import * as koa from "@midwayjs/koa";
 import { join } from "node:path";
 import { RequestContextMiddleware } from "./middleware/request-context.middleware";
+import { AuthMiddleware } from "./middleware/auth.middleware";
 
 @Configuration({
   imports: [koa],
@@ -15,8 +16,9 @@ export class MainConfiguration {
     // { error: { code, message, requestId } } envelope via try/catch around
     // next(). Its ctx type does not structurally match Midway's IMiddleware
     // generic, so cast at the registration boundary (framework typing gap).
-    app.useMiddleware([RequestContextMiddleware] as unknown as Parameters<
-      typeof app.useMiddleware
-    >[0]);
+    app.useMiddleware([
+      RequestContextMiddleware,
+      AuthMiddleware,
+    ] as unknown as Parameters<typeof app.useMiddleware>[0]);
   }
 }
