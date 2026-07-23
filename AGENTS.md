@@ -149,12 +149,12 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
 > 本节为 agent 切换时的状态快照，供新 agent 接续。以 git 历史与 Spec/Plan 为准。
 
 - **分支**：`dev`（活跃开发，CI 触发分支含 `main`/`preparation`/`dev`）；`main` 落后 `dev`（002 前后端提交未合并回 main）。origin 远程 `https://github.com/szc12888/football-web.git`。
-- **Project_A 拆分**：002→009 八块（见上文拆分方案）。**002 赛事与球队浏览**：完成；**003 用户身份**：后端完成；**004 比赛结果录入**：后端完成。
+- **Project_A 拆分**：002→009 八块（见上文拆分方案）。**002 赛事与球队浏览**：完成；**003 用户身份**：后端+前端完成；**004 比赛结果录入**：后端完成。**课程模板（001 course-catalog）已删除**，项目已完全转向足球赛事平台。
 - **002 后端**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-14-002-match-browsing-backend.md`（9 任务全完）。提交区间 `a2a7893..f65bc98`（dev）。17/17 测试通过。AC-01..AC-13（后端）均有证据。
 - **002 前端**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-18-002-frontend-implementation.md`（26 任务全完）。提交区间 `5a3f87b..961b762`（dev）。21 文件 / 46 单元测试通过；E2E 12/12 通过。AC-14..AC-24 均有证据。E2E 实际执行中修复了 6 个真实 bug（aria-label/getByLabel/sr-only radio click/Tailwind v4 lab color/focusRing class/dual alert .first()）。
-- **003 后端**：**完成并 CI 绿，已 holistic review 打磨**。实现计划 `docs/superpowers/plans/2026-07-23-003-user-identity-backend.md`（20 任务全完）。提交区间 `45b1df6..a54b2c2`（dev）。40/40 测试通过（17 旧 + 23 新）。AC-01..18（后端）均有 HTTP 契约测试证据。003 前端 UI（登录/注册/个人中心页）留待后续块。
-- **004 后端**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-23-004-match-result-entry-backend.md`（10 任务全完）。提交区间 `c6a0847..bdd8574`（dev）。后端测试全绿（002/003 既有 + 004 新增 15 条 AC）。AC-01..15（后端）均有 HTTP 契约测试证据。004 前端 admin 录入页留待后续前端块（与 003b 同批）。
-- **003b 前端 UI**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-23-003b-frontend-ui.md`。登录页 `/login`、注册页 `/register`、个人中心 `/me`（改昵称+改密码）、全局 Header（登录态）。组件测试覆盖 Header + 3 页面。E2E 1 条核心路径。004b 前端 admin 录入页留待后续。
+- **003 后端**：**完成并 CI 绿，已 holistic review 打磨**。实现计划 `docs/superpowers/plans/2026-07-23-003-user-identity-backend.md`（20 任务全完）。提交区间 `45b1df6..a54b2c2`（dev）。40/40 测试通过（17 旧 + 23 新）。AC-01..18（后端）均有 HTTP 契约测试证据。
+- **004 后端**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-23-004-match-result-entry-backend.md`（10 任务全完）。提交区间 `c6a0847..bdd8574`（dev）。后端测试全绿（002/003 既有 + 004 新增 15 条 AC）。AC-01..15（后端）均有 HTTP 契约测试证据。004 前端 admin 录入页留待后续前端块。
+- **003b 前端 UI**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-23-003b-frontend-ui.md`（10 任务全完）。登录页 `/login`、注册页 `/register`、个人中心 `/me`（改昵称+改密码）、全局 Header（登录态）。组件测试覆盖 Header + 3 页面。E2E 1 条核心路径。登录页 + 注册页由 **Open Design** 生成 UI（足球绿 #1B8C3E 设计语言，11/11+12/12 anti-slop 检查通过）。全站支持亮色/暗色/跟随系统三态切换（`ThemeToggle` + Tailwind v4 class-based dark mode）。004b 前端 admin 录入页留待后续。
 - **002 前端关键决策（勿重复讨论）**：
   - **Next.js 16 `params: Promise<...>`**：所有动态路由页面（`tournaments/[id]`、`teams/[id]`、`matches/[id]`）必须用 `params: Promise<{ id: string }>` + `const { id } = await params;`，sync params 形状 `next build` 会 TS 失败。
   - **`app/page.tsx` 用 `force-dynamic`**：首页含 async RSC `<TournamentsSection>` 调用 `/api/tournaments`，build 预渲染时 backend 未运行会 ECONNREFUSED。`export const dynamic = "force-dynamic"` 跳过预渲染，请求时 SSR。**副作用**：抵消 `TournamentsSection` 的 `revalidate: 60` ISR 配置（首页不再 ISR 缓存）。如需切回 ISR，需为 async RSC 套 `<Suspense>` + 处理 build-time fetch 失败。
@@ -185,6 +185,13 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
   - **比分 0–99 整数**：`Number.isInteger` + 范围校验；JSON `1.5` 会被 `Number.isInteger` 拒绝，`"1"` 字符串被 `typeof !== "number"` 拒绝。
   - **004 不动 002/003 任何代码**：`MatchService` 只新增 `updateResult`（不动 list/findById）；`BrowseController` 5 端点保持公开；`AuthMiddleware` + `requireRole` 复用。
   - **同步靠读时计算**：004 不建 standings/predictions 表、不写同步代码；005/007 建成后直接从 matches 读时计算，matches 是唯一真相源。
+- **003b 前端关键决策（勿重复讨论）**：
+  - **Open Design 生成 UI**：登录页 + 注册页由 OD 生成（`open-design_start_run`），足球绿 #1B8C3E 设计语言，anti-slop 检查全通过。个人中心 + Header 沿用同风格手写。
+  - **Tailwind v4 class-based dark mode**：`globals.css` 必须含 `@custom-variant dark (&:where(.dark, .dark *));`，否则 `dark:` 前缀只响应 `prefers-color-scheme` 媒体查询、不响应 `.dark` class——手动切换主题时 Tailwind `dark:` 类全部无效（曾导致亮暗混搭 bug）。
+  - **ThemeToggle 防 hydration mismatch**：用 `mounted` 状态——服务端和客户端首次渲染都显示"system"图标，hydrate 后才读 localStorage 切换；`suppressHydrationWarning` 防残留告警。
+  - **globals.css CSS 变量**：`:root` 存亮色值（`--background`/`--foreground`/`--gradient-color`），`.dark` 存暗色值，body `background`+`color` 引用变量；`transition` 平滑切换。
+  - **layout.tsx 内联脚本**：hydrate 前读取 localStorage + 系统偏好，给 `<html>` 加 `.dark` class，防白屏闪烁。
+  - **课程模板已删除**：001 course-catalog spec + course.service.ts + course-dashboard.tsx + course-input.ts + OpenAPI courses 端点全部清理，项目完全转向足球赛事平台。
 - **关键决策（勿重复讨论）**：
   - 分页响应嵌套信封 `{ data, pagination: { page, pageSize, total } }`，`pageSize` 上限 100、默认 20（遵循 `contracts/README.md` 约定，非 spec 初版的扁平结构）。
   - 比赛状态三态 `scheduled`/`in_progress`/`finished`（含 `in_progress`）。
@@ -229,7 +236,10 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
 ### 暗色模式
 
 - 通过 `ThemeToggle` 组件三态切换：亮色 / 暗色 / 跟随系统
-- 状态存 localStorage key `theme`，`layout.tsx` 内联脚本防闪烁
+- 状态存 localStorage key `theme`，`layout.tsx` 内联脚本防闪烁（hydrate 前读取 localStorage + 系统偏好，给 `<html>` 加 `.dark` class）
+- `ThemeToggle` 用 `mounted` 状态避免 hydration mismatch（服务端和客户端首次渲染都显示"system"图标，hydrate 后才读 localStorage）
+- **Tailwind v4 class-based dark mode**：`globals.css` 必须含 `@custom-variant dark (&:where(.dark, .dark *));`，否则 `dark:` 前缀只响应 `prefers-color-scheme` 媒体查询、不响应 `.dark` class——手动切换主题时只有 CSS 变量生效、Tailwind `dark:` 类全部无效
+- `globals.css` 用 CSS 变量做 body 背景/前景/渐变：`:root` 存亮色值，`.dark` 存暗色值，body `background` + `color` 引用变量
 - 所有页面用 Tailwind `dark:` 前缀适配暗色
 - 过渡动画：`transition-colors` 在容器元素上
 
