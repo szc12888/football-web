@@ -37,8 +37,8 @@ export function Pagination({
           aria-current={n === activePage ? "page" : undefined}
           className={`rounded-full px-3 py-1 text-sm ${
             n === activePage
-              ? "bg-blue-700 text-white"
-              : "bg-slate-100 text-slate-700"
+              ? "bg-blue-700 text-white dark:bg-emerald-600"
+              : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
           } ${focusRing}`}
         >
           {n}

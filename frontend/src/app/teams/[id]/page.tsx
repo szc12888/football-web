@@ -24,9 +24,11 @@ export default async function TeamDetailPage({
   }
   return (
     <main className="mx-auto max-w-6xl px-6 py-10 sm:px-10 sm:py-16">
-      <header className="mb-10 border-b border-slate-200 pb-8">
-        <h1 className="text-3xl font-bold text-slate-900">{team.name}</h1>
-        <p className="mt-2 text-slate-600">
+      <header className="mb-10 border-b border-slate-200 pb-8 dark:border-slate-800">
+        <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
+          {team.name}
+        </h1>
+        <p className="mt-2 text-slate-600 dark:text-slate-400">
           简称：{team.shortName}
           {team.logoUrl && ` · 徽标：${team.logoUrl}`}
         </p>
@@ -34,7 +36,7 @@ export default async function TeamDetailPage({
       <section aria-labelledby="matches-heading">
         <h2
           id="matches-heading"
-          className="mb-6 text-2xl font-bold text-slate-900"
+          className="mb-6 text-2xl font-bold text-slate-900 dark:text-white"
         >
           比赛
         </h2>

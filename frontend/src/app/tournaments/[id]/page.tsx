@@ -24,9 +24,11 @@ export default async function TournamentDetailPage({
   }
   return (
     <main className="mx-auto max-w-6xl px-6 py-10 sm:px-10 sm:py-16">
-      <header className="mb-10 border-b border-slate-200 pb-8">
-        <h1 className="text-3xl font-bold text-slate-900">{tournament.name}</h1>
-        <p className="mt-2 text-slate-600">
+      <header className="mb-10 border-b border-slate-200 pb-8 dark:border-slate-800">
+        <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
+          {tournament.name}
+        </h1>
+        <p className="mt-2 text-slate-600 dark:text-slate-400">
           赛季：{tournament.year}
           {tournament.country && ` · 主办国：${tournament.country}`}
         </p>
@@ -34,7 +36,7 @@ export default async function TournamentDetailPage({
       <section aria-labelledby="schedule-heading">
         <h2
           id="schedule-heading"
-          className="mb-6 text-2xl font-bold text-slate-900"
+          className="mb-6 text-2xl font-bold text-slate-900 dark:text-white"
         >
           赛程
         </h2>

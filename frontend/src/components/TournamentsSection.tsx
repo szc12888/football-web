@@ -26,7 +26,9 @@ export async function TournamentsSection() {
           >
             <Card
               title={
-                <h3 className="text-xl font-bold text-slate-900">{t.name}</h3>
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+                  {t.name}
+                </h3>
               }
             >
               <p>赛季：{t.year}</p>

@@ -16,16 +16,16 @@ export function MatchCard({
     match.status === "finished" || match.status === "in_progress";
   return (
     <li>
-      <article className="rounded-2xl border border-slate-200 bg-white p-4">
+      <article className="rounded-2xl border border-slate-200 bg-white p-4 transition-colors dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between">
-          <div className="font-semibold text-slate-900">
+          <div className="font-semibold text-slate-900 dark:text-white">
             <span>{homeTeam.name}</span>{" "}
             <span className="text-slate-400">vs</span>{" "}
             <span>{awayTeam.name}</span>
           </div>
           <StatusBadge status={match.status} />
         </div>
-        <div className="mt-2 flex items-center justify-between text-sm text-slate-600">
+        <div className="mt-2 flex items-center justify-between text-sm text-slate-600 dark:text-slate-400">
           <time dateTime={match.kickoffAt}>
             {formatKickoffAt(match.kickoffAt)}
           </time>

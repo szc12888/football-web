@@ -13,7 +13,7 @@ export function ErrorState({ message, onRetry, children }: ErrorStateProps) {
   return (
     <div
       role="alert"
-      className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-900"
+      className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-900 transition-colors dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-300"
     >
       <p className="font-semibold">{message}</p>
       {children}
