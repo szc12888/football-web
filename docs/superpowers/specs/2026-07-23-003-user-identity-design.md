@@ -184,12 +184,12 @@ CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
 
 **业务规则**：
 
-- **BR-A1**：username 3-32 字符、正则 `^[a-zA-Z0-9_]+$`、唯一；违反返回 400 `INVALID_QUERY`
+- **BR-A1**：username 3-32 字符、正则 `^[a-zA-Z0-9_]+$`、唯一；格式/长度违反返回 400 `INVALID_QUERY`；用户名已存在返回 409 `USERNAME_TAKEN`
 - **BR-A2**：password 8-128 字符；长度不足返回 400 `PASSWORD_TOO_WEAK`
-- **BR-A3**：登录时用户不存在/密码错/封禁统一返回 401 `INVALID_CREDENTIALS`（不泄露用户是否存在）— 注：封禁用户登录实际返回 403 `USER_INACTIVE`（区分"未认证"与"已停用"）
+- **BR-A3**：登录时用户不存在或密码错，统一返回 401 `INVALID_CREDENTIALS`（不泄露用户是否存在）
 - **BR-A4**：register/login 成功后自动签发 session，无需再调 login
 - **BR-A5**：logout 即使 sid 不存在或已过期也返回 204（幂等）
-- **BR-A6**：封禁用户（`is_active=0`）登录返回 403 `USER_INACTIVE`；已登录用户被停用后，下次请求中间件查 `is_active=0` → `ctx.user = null` → 调需鉴权接口返回 401
+- **BR-A6**：封禁用户（`is_active=0`）登录返回 403 `USER_INACTIVE`（与"未认证"区分）；已登录用户被停用后，下次请求中间件查 `is_active=0` → `ctx.user = null` → 调需鉴权接口返回 401 `UNAUTHORIZED`
 
 ### 注册用户端点（需登录）
 
@@ -218,7 +218,7 @@ CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
 
 - **BR-Ad1**：非 admin 角色调上述接口返回 403 `FORBIDDEN`
 - **BR-Ad2**：目标用户不存在返回 404 `USER_NOT_FOUND`
-- **BR-Ad3**：管理员不能改自己的 role（防锁死）— 返回 403 `SELF_ROLE_CHANGE_FORBIDDEN`
+- **BR-Ad3**：管理员不能改自己的 role（防锁死）— 返回 403 `SELF_ROLE_CHANGE_FORBIDDEN`；改自己 isActive 也不允许（防止自封禁）；改自己 nickname 允许
 - **BR-Ad4**：管理员重置用户密码后**不撤销该用户 session**（简化；如要强制下线可后续追加 `revokeSessions` 字段）
 - **BR-Ad5**：管理员停用用户（`is_active=0`）后，该用户所有现存 session 立即失效（中间件每次查 `is_active`）
 - **BR-Ad6**：操作留痕：`users.updated_at` 自动更新；不单独建 audit log 表（教学简化）
