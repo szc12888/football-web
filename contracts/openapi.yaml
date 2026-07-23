@@ -191,6 +191,71 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
+  /api/admin/matches/{id}:
+    patch:
+      operationId: updateMatchResult
+      summary: 录入/修改比赛结果（admin）
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MatchResultInput"
+      responses:
+        "200":
+          description: 更新后的比赛
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Match"
+        "400":
+          description: 参数错误 / 非法状态转换 / 比分不一致
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "403":
+          description: 非 admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: 比赛不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "409":
+          description: 已结束 / 并发状态冲突
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
   /api/teams/{id}:
     get:
       operationId: getTeam
@@ -812,3 +877,59 @@ components:
           type: string
           minLength: 8
           maxLength: 128
+    MatchResultInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        status:
+          $ref: "#/components/schemas/MatchStatus"
+        homeScore:
+          type: integer
+          minimum: 0
+          maximum: 99
+        awayScore:
+          type: integer
+          minimum: 0
+          maximum: 99
+    MatchResultLog:
+      type: object
+      required:
+        [
+          id,
+          matchId,
+          operatorId,
+          oldStatus,
+          newStatus,
+          oldHomeScore,
+          oldAwayScore,
+          newHomeScore,
+          newAwayScore,
+          createdAt,
+        ]
+      properties:
+        id:
+          type: integer
+        matchId:
+          type: integer
+        operatorId:
+          type: integer
+        oldStatus:
+          $ref: "#/components/schemas/MatchStatus"
+        newStatus:
+          $ref: "#/components/schemas/MatchStatus"
+        oldHomeScore:
+          type: integer
+          nullable: true
+        oldAwayScore:
+          type: integer
+          nullable: true
+        newHomeScore:
+          type: integer
+          nullable: true
+        newAwayScore:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
