@@ -50,6 +50,17 @@ export function Header() {
                   >
                     个人中心
                   </button>
+                  {user.role === "admin" && (
+                    <button
+                      onClick={() => {
+                        router.push("/admin/matches");
+                        setMenuOpen(false);
+                      }}
+                      className={`block w-full px-4 py-2 text-left text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700 ${focusRing}`}
+                    >
+                      管理
+                    </button>
+                  )}
                   <button
                     onClick={handleLogout}
                     className={`block w-full px-4 py-2 text-left text-rose-600 hover:bg-slate-50 dark:text-rose-400 dark:hover:bg-slate-700 ${focusRing}`}
