@@ -3,13 +3,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Header } from "@/components/Header";
 
-vi.mock("@/lib/auth-context", () => ({
-  useUser: vi.fn(),
-}));
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
-}));
+vi.mock("@/lib/auth-context", () => ({ useUser: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/components/ThemeToggle", () => ({ ThemeToggle: () => null }));
 
 import { useUser } from "@/lib/auth-context";
 
@@ -21,8 +17,8 @@ describe("Header", () => {
       refetch: vi.fn(),
     });
     render(<Header />);
-    expect(screen.getByText("登录")).toBeInTheDocument();
-    expect(screen.getByText("注册")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "登录" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "注册" })).toBeInTheDocument();
   });
 
   test("AC-01: login link points to /login", () => {
@@ -32,13 +28,13 @@ describe("Header", () => {
       refetch: vi.fn(),
     });
     render(<Header />);
-    expect(screen.getByText("登录").closest("a")).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "登录" })).toHaveAttribute(
       "href",
       "/login",
     );
   });
 
-  test("AC-02: shows nickname when authenticated", async () => {
+  test("AC-02: shows nickname when authenticated", () => {
     vi.mocked(useUser).mockReturnValue({
       user: {
         id: 1,

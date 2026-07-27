@@ -73,7 +73,9 @@ describe("RegisterPage", () => {
     await user.type(screen.getByLabelText("密码"), "short");
     await user.click(screen.getByRole("button", { name: "注册" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("密码至少 8 位");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "密码长度至少为 8 位",
+    );
   });
 
   test("has link to login page", () => {
