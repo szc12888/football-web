@@ -100,6 +100,7 @@ export default function StandingsPage() {
     } catch {}
   };
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
     fetchStages(tid);
     fetchStandings(tid, stg);
