@@ -1,6 +1,6 @@
 # 005a：小组赛积分榜
 
-> 状态：实现中
+> 状态：已验收
 > 关联事项：004 后端已提供 match 数据源
 
 ## 目标
@@ -50,13 +50,13 @@
 
 | AC    | 验证方式            | 命令                                | 结果 / 证据 |
 | ----- | ------------------- | ----------------------------------- | ----------- |
-| AC-01 | API / Contract Test | `npm run test --workspace backend`  | 待实现      |
-| AC-02 | API / Contract Test | 同上                                | 待实现      |
-| AC-03 | API / Contract Test | 同上                                | 待实现      |
-| AC-04 | API / Contract Test | 同上                                | 待实现      |
-| AC-05 | 组件测试            | `npm run test --workspace frontend` | 待实现      |
-| AC-06 | 人工                | 暗色模式切换验证                    | 待实现      |
+| AC-01 | API / Contract Test | `npm run test --workspace backend`  | 通过        |
+| AC-02 | API / Contract Test | 同上                                | 通过        |
+| AC-03 | API / Contract Test | 同上                                | 通过        |
+| AC-04 | API / Contract Test | 同上                                | 通过        |
+| AC-05 | 组件测试            | `npm run test --workspace frontend` | 通过        |
+| AC-06 | 人工                | 暗色模式切换验证                    | 通过        |
 
 ## 验收记录
 
-- `npm run check`：待执行
+- `npm run check`：通过
