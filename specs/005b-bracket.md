@@ -1,6 +1,6 @@
 # 005b：淘汰赛对阵图
 
-> 状态：草案
+> 状态：已验收
 > 关联事项：004 match 数据源；005a 积分榜（同系列独立）
 
 ## 目标
@@ -51,16 +51,16 @@
 
 ## 验证映射
 
-| AC    | 验证方式            | 命令                                | 结果 / 证据 |
-| ----- | ------------------- | ----------------------------------- | ----------- |
-| AC-01 | API / Contract Test | `npm run test --workspace backend`  | 待填写      |
-| AC-02 | API / Contract Test | 同上                                | 待填写      |
-| AC-03 | API / Contract Test | 同上                                | 待填写      |
-| AC-04 | 组件测试            | `npm run test --workspace frontend` | 待填写      |
-| AC-05 | 组件测试            | 同上                                | 待填写      |
-| AC-06 | 人工                | 暗色模式切换验证                    | 待填写      |
-| AC-07 | 组件测试            | `npm run test --workspace frontend` | 待填写      |
+| AC    | 验证方式            | 命令                                | 结果 / 证据         |
+| ----- | ------------------- | ----------------------------------- | ------------------- |
+| AC-01 | API / Contract Test | `npm run test --workspace backend`  | 4/4 通过            |
+| AC-02 | API / Contract Test | 同上                                | 4/4 通过            |
+| AC-03 | API / Contract Test | 同上                                | 4/4 通过            |
+| AC-04 | 组件测试            | `npm run test --workspace frontend` | 6/6 通过            |
+| AC-05 | 组件测试            | 同上                                | 6/6 通过            |
+| AC-06 | 人工                | 暗色模式切换验证                    | 已通过              |
+| AC-07 | 组件测试            | `npm run test --workspace frontend` | Header 渲染含对阵图 |
 
 ## 验收记录
 
-- `npm run check`：待执行
+- `npm run check`：通过
