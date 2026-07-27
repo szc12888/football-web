@@ -29,6 +29,12 @@ export function Header() {
         </Link>
         <nav className="flex items-center gap-3 text-sm">
           <ThemeToggle />
+          <Link
+            href="/standings"
+            className={`rounded-full px-3 py-1 font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 ${focusRing}`}
+          >
+            积分榜
+          </Link>
           {loading ? (
             <div className="h-8 w-20 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
           ) : user ? (
