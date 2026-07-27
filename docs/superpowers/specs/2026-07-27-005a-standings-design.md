@@ -7,9 +7,12 @@
 
 1. **拆分**：005 拆为 005a（积分榜）和 005b（对阵图），分别独立开发
 2. **筛选**：按赛事 + 小组筛选（当前仅 1 赛事 1 小组，架构预留）
-3. **排名**：三级排序——积分降序 → 净胜球降序 → 进球数降序。胜 3 分、平 1 分、负 0 分
-4. **统计范围**：仅 `finished` 比赛
+3. **并列排名**：积分→净胜球→进球 三级排序后若仍相同，并列（如 1, 1），下一名跳号（3），最后按 teamId 兜底保证稳定性
+4. **统计范围**：仅 `status = 'finished'` 的比赛
 5. **UI 实现**：Open Design 设计积分表 UI
+6. **stage 语义**：matches 表的 `stage` 字段（如 `"Group A"`），API 直传。UI 筛选器"小组"选中后即为 stage 值。不做多小组总榜。
+7. **SSR 参数**：URL query——`/standings?tournamentId=1&stage=Group+A`。SSR 读 `searchParams`，客户端筛选更新 URL。可分享链接。
+8. **缓存**：4 队场景不加（YAGNI）。
 
 ## 二、架构
 
@@ -64,8 +67,8 @@
 
 ## 五、测试
 
-- 后端 `standings.api.test.mts`：正确计算、空结果、缺参数 400
-- 前端组件测试：表格渲染、筛选功能
+- 后端 `standings.api.test.mts`：正确计算排名/积分/净胜球、并列排名（同分同净胜球同进球→并列且稳定）、无 finished 比赛返回 `[]`、缺 tournamentId 返回 400、不存在 tournament 返回 `[]`
+- 前端组件测试：表格渲染、筛选功能、SSR searchParams 同步
 
 ## 六、005a 不做的事
 
