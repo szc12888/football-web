@@ -217,6 +217,44 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
+  /api/standings:
+    get:
+      operationId: getStandings
+      summary: 小组赛积分榜
+      parameters:
+        - name: tournamentId
+          in: query
+          required: true
+          schema: { type: integer }
+        - name: stage
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: 积分榜
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/StandingsRow"
+        "400":
+          description: 参数错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
   /api/teams/{id}:
     get:
       operationId: getTeam
@@ -868,3 +906,33 @@ components:
         createdAt:
           type: string
           format: date-time
+    StandingsRow:
+      type: object
+      required:
+        [
+          rank,
+          teamId,
+          teamName,
+          teamShortName,
+          played,
+          won,
+          drawn,
+          lost,
+          goalsFor,
+          goalsAgainst,
+          goalDiff,
+          points,
+        ]
+      properties:
+        rank: { type: integer }
+        teamId: { type: integer }
+        teamName: { type: string }
+        teamShortName: { type: string }
+        played: { type: integer }
+        won: { type: integer }
+        drawn: { type: integer }
+        lost: { type: integer }
+        goalsFor: { type: integer }
+        goalsAgainst: { type: integer }
+        goalDiff: { type: integer }
+        points: { type: integer }
