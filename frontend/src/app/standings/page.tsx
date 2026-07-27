@@ -3,7 +3,6 @@
 import { useEffect, useReducer, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { apiGet } from "@/lib/api.client";
-import { focusRing } from "@/lib/focus-ring";
 import type { StandingsRow } from "@/lib/types";
 import { ErrorState } from "@/components/ErrorState";
 import { EmptyState } from "@/components/EmptyState";
@@ -71,6 +70,7 @@ export default function StandingsPage() {
 
   const [state, dispatch] = useReducer(reducer, { status: "loading" });
   const [retryCount, setRetryCount] = useState(0);
+  const [availableStages, setAvailableStages] = useState<string[]>([]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -87,12 +87,20 @@ export default function StandingsPage() {
     return () => controller.abort();
   }, [tournamentId, stage, retryCount]);
 
-  function applyFilters(formData: FormData) {
-    const tid = (formData.get("tid") as string) || "1";
-    const stg = (formData.get("stage") as string) || "Group A";
+  useEffect(() => {
+    const controller = new AbortController();
+    apiGet<{ data: string[] }>(
+      `/api/tournaments/stages?tournamentId=${tournamentId}`,
+    )
+      .then((res) => setAvailableStages(res.data))
+      .catch(() => setAvailableStages([]));
+    return () => controller.abort();
+  }, [tournamentId]);
+
+  function updateParams(key: string, value: string) {
     const next = new URLSearchParams(searchParams.toString());
-    next.set("tournamentId", tid);
-    next.set("stage", stg);
+    if (value) next.set(key, value);
+    else next.delete(key);
     router.push(`?${next.toString()}`);
   }
 
@@ -101,56 +109,38 @@ export default function StandingsPage() {
   }
 
   const inputClass =
-    "w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm transition-colors focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white";
+    "rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white";
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
       <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="h-1 rounded-t-2xl bg-emerald-600" />
         <div className="px-4 pb-6 pt-6 sm:px-6 md:px-8 md:pb-8 md:pt-8">
-          <form
-            key={`${tournamentId}|${stage}`}
-            action={applyFilters}
-            className="mb-6 flex flex-wrap items-end gap-3"
-          >
-            <div className="min-w-0 flex-1">
-              <label
-                htmlFor="standings-tid"
-                className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
-              >
-                赛事 ID
-              </label>
-              <input
-                id="standings-tid"
-                name="tid"
-                type="number"
-                min={1}
-                defaultValue={tournamentId}
-                className={inputClass}
-              />
-            </div>
-            <div className="min-w-0 flex-1">
-              <label
-                htmlFor="standings-stage"
-                className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
-              >
-                阶段
-              </label>
-              <input
-                id="standings-stage"
-                name="stage"
-                type="text"
-                defaultValue={stage}
-                className={inputClass}
-              />
-            </div>
-            <button
-              type="submit"
-              className={`rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 ${focusRing}`}
-            >
-              查询
-            </button>
-          </form>
+          <div className="mb-6 flex flex-wrap items-center gap-3">
+            <input
+              type="number"
+              min={1}
+              value={tournamentId}
+              onChange={(e) => updateParams("tournamentId", e.target.value)}
+              className={inputClass}
+              placeholder="赛事 ID"
+              aria-label="赛事 ID"
+            />
+            <input
+              type="text"
+              list="stages"
+              value={stage}
+              onChange={(e) => updateParams("stage", e.target.value)}
+              className={inputClass}
+              placeholder="小组名称"
+              aria-label="阶段"
+            />
+            <datalist id="stages">
+              {availableStages.map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
+          </div>
 
           {state.status === "loading" && (
             <div className="space-y-3">

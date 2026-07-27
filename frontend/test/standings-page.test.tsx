@@ -27,6 +27,7 @@ describe("StandingsPage", () => {
 
   test("shows loading skeleton initially", () => {
     render(<StandingsPage />);
-    expect(screen.getByText("查询")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("赛事 ID")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("小组名称")).toBeInTheDocument();
   });
 });

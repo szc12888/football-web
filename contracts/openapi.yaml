@@ -255,6 +255,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
+  /api/tournaments/stages:
+    get:
+      operationId: getTournamentStages
+      summary: 赛事的小组/阶段列表
+      parameters:
+        - name: tournamentId
+          in: query
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: 阶段列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: string
+        "400":
+          description: 参数错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
   /api/teams/{id}:
     get:
       operationId: getTeam
