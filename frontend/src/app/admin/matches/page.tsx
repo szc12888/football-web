@@ -113,6 +113,7 @@ export default function AdminMatchesPage() {
   );
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchMatches(1, filter);
   }, [filter, fetchMatches]);
 
