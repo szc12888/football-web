@@ -96,10 +96,10 @@ test("GET /api/matches filters by tournamentId and sorts (AC-04)", async () => {
     const res = await fetch(`${baseUrl}/api/matches?tournamentId=1`);
     assert.equal(res.status, 200);
     const body = await res.json();
-    assert.equal(body.pagination.total, 6);
+    assert.equal(body.pagination.total, 10);
     assert.deepEqual(
       body.data.map((m: { id: number }) => m.id),
-      [1, 2, 3, 4, 5, 6],
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
     );
   } finally {
     stopServer();
@@ -148,7 +148,7 @@ test("GET /api/matches?page=999 returns empty with real total (AC-07)", async ()
     const res = await fetch(`${baseUrl}/api/matches?page=999`);
     const body = await res.json();
     assert.equal(body.data.length, 0);
-    assert.equal(body.pagination.total, 6);
+    assert.equal(body.pagination.total, 10);
     assert.equal(body.pagination.page, 999);
   } finally {
     stopServer();
@@ -317,7 +317,7 @@ test("seed idempotent across two server starts (AC-12, AC-13)", async () => {
   await waitReady(p2);
   const r2 = await fetch(`${url}/api/matches`).then((r) => r.json());
   p2.kill("SIGTERM");
-  assert.equal(r1.pagination.total, 6);
-  assert.equal(r2.pagination.total, 6);
+  assert.equal(r1.pagination.total, 10);
+  assert.equal(r2.pagination.total, 10);
   safeRemove(dir);
 });

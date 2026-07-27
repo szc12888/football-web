@@ -126,6 +126,24 @@ export class DatabaseService {
       `);
     }
 
+    const knockoutCount = (
+      db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM matches WHERE stage IN ('Semifinals','Final','Third Place')",
+        )
+        .get() as { n: number }
+    ).n;
+    if (knockoutCount === 0) {
+      db.exec(`
+        INSERT INTO matches (tournament_id, home_team_id, away_team_id, kickoff_at, status, stage, round)
+        VALUES
+          (1, 1, 4, '2026-08-12T10:00:00Z', 'scheduled', 'Semifinals', '1'),
+          (1, 2, 3, '2026-08-12T13:00:00Z', 'scheduled', 'Semifinals', '1'),
+          (1, 1, 2, '2026-08-15T10:00:00Z', 'scheduled', 'Final', '1'),
+          (1, 3, 4, '2026-08-15T13:00:00Z', 'scheduled', 'Third Place', '1');
+      `);
+    }
+
     const userCount = (
       db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }
     ).n;
