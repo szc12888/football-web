@@ -69,3 +69,22 @@ export interface StandingsRow {
   goalDiff: number;
   points: number;
 }
+
+export interface BracketMatch {
+  id: number;
+  tournamentId: number;
+  homeTeamId: number;
+  awayTeamId: number;
+  homeTeamName: string;
+  awayTeamName: string;
+  homeScore: number | null;
+  awayScore: number | null;
+  status: MatchStatus;
+  round: string;
+  stage: string;
+  kickoffAt: string;
+}
+export interface BracketRound {
+  label: string;
+  matches: BracketMatch[];
+}

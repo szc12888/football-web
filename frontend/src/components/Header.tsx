@@ -35,6 +35,12 @@ export function Header() {
           >
             积分榜
           </Link>
+          <Link
+            href="/bracket"
+            className={`rounded-full px-3 py-1 font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 ${focusRing}`}
+          >
+            对阵图
+          </Link>
           {loading ? (
             <div className="h-8 w-20 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
           ) : user ? (
