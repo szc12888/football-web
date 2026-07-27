@@ -103,3 +103,18 @@ export interface MatchResultLog {
   newAwayScore: number | null;
   createdAt: string;
 }
+
+export interface StandingsRow {
+  rank: number;
+  teamId: number;
+  teamName: string;
+  teamShortName: string;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  goalDiff: number;
+  points: number;
+}
