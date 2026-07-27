@@ -289,6 +289,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
+  /api/bracket:
+    get:
+      operationId: getBracket
+      summary: 淘汰赛对阵图
+      parameters:
+        - name: tournamentId
+          in: query
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: 对阵图分组
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/BracketRound"
+        "400":
+          description: 参数错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
   /api/teams/{id}:
     get:
       operationId: getTeam
@@ -970,3 +1004,49 @@ components:
         goalsAgainst: { type: integer }
         goalDiff: { type: integer }
         points: { type: integer }
+    BracketMatch:
+      type: object
+      required:
+        [
+          id,
+          tournamentId,
+          homeTeamId,
+          awayTeamId,
+          homeTeamName,
+          awayTeamName,
+          homeScore,
+          awayScore,
+          status,
+          round,
+          stage,
+          kickoffAt,
+        ]
+      properties:
+        id: { type: integer }
+        tournamentId: { type: integer }
+        homeTeamId: { type: integer }
+        awayTeamId: { type: integer }
+        homeTeamName: { type: string }
+        awayTeamName: { type: string }
+        homeScore:
+          type: integer
+          nullable: true
+        awayScore:
+          type: integer
+          nullable: true
+        status:
+          $ref: "#/components/schemas/MatchStatus"
+        round: { type: string }
+        stage: { type: string }
+        kickoffAt:
+          type: string
+          format: date-time
+    BracketRound:
+      type: object
+      required: [label, matches]
+      properties:
+        label: { type: string }
+        matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/BracketMatch"
