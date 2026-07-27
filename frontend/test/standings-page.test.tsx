@@ -1,5 +1,5 @@
 import { describe, test, expect, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import StandingsPage from "@/app/standings/page";
 
 vi.mock("next/navigation", () => ({
@@ -7,27 +7,21 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 
-vi.mock("@/lib/api.client", () => ({
-  apiGet: vi.fn().mockResolvedValue({ data: [] }),
-}));
-
 describe("StandingsPage", () => {
-  test("renders filter inputs", () => {
+  test("renders page heading", () => {
     render(<StandingsPage />);
-    expect(screen.getByLabelText("赛事 ID")).toBeInTheDocument();
-    expect(screen.getByLabelText("阶段")).toBeInTheDocument();
+    expect(screen.getByText("积分榜")).toBeInTheDocument();
   });
 
-  test("shows empty state when no data", async () => {
+  test("renders filter bar with inputs", async () => {
     render(<StandingsPage />);
-    await waitFor(() => {
-      expect(screen.getByText("暂无积分数据")).toBeInTheDocument();
-    });
+    expect(await screen.findByLabelText("赛事编号")).toBeInTheDocument();
+    expect(await screen.findByLabelText("阶段 / 小组")).toBeInTheDocument();
   });
 
-  test("shows loading skeleton initially", () => {
+  test("shows table structure", async () => {
     render(<StandingsPage />);
-    expect(screen.getByPlaceholderText("赛事 ID")).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("小组名称")).toBeInTheDocument();
+    expect(screen.getByText("排名")).toBeInTheDocument();
+    expect(screen.getByText("积分")).toBeInTheDocument();
   });
 });

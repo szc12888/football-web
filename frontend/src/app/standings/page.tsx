@@ -100,10 +100,30 @@ export default function StandingsPage() {
     } catch {}
   };
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => {
-    fetchStages(tid);
-    fetchStandings(tid, stg);
+    const load = async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const [stageRes, standingRes] = await Promise.all([
+          fetch(`/api/tournaments/stages?tournamentId=${tid}`).then((r) =>
+            r.ok
+              ? r.json().then((b: { data: string[] }) => setStages(b.data))
+              : null,
+          ),
+          fetch(
+            `/api/standings?tournamentId=${tid}&stage=${encodeURIComponent(stg)}`,
+          ),
+        ]);
+        if (!standingRes.ok) throw new Error();
+        setData(((await standingRes.json()) as { data: StandingsRow[] }).data);
+      } catch {
+        setError("加载积分榜失败");
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
   }, [tid, stg]);
 
   const doQuery = () => {
