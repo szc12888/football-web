@@ -124,6 +124,20 @@ export class DatabaseService {
     `);
 
     db.exec(`
+      CREATE TABLE IF NOT EXISTS comments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        match_id INTEGER NOT NULL REFERENCES matches(id),
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        content TEXT NOT NULL CHECK(length(trim(content)) BETWEEN 1 AND 500),
+        is_deleted INTEGER NOT NULL DEFAULT 0,
+        deleted_by INTEGER NULL,
+        deleted_at TEXT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_comments_match_id ON comments(match_id, id);
+    `);
+
+    db.exec(`
       CREATE TABLE IF NOT EXISTS tournament_teams (
         tournament_id INTEGER NOT NULL REFERENCES tournaments(id),
         team_id INTEGER NOT NULL REFERENCES teams(id),
@@ -373,6 +387,25 @@ export class DatabaseService {
       insertUser.run("alice", hashPassword("alice12345"), "user", "爱丽丝");
       insertUser.run("bob", hashPassword("bob12345"), "user", "鲍勃");
       insertUser.run("carol", hashPassword("carol12345"), "user", "卡罗尔");
+    }
+
+    const commentCount = (
+      db.prepare("SELECT COUNT(*) AS n FROM comments").get() as { n: number }
+    ).n;
+    if (commentCount === 0) {
+      db.exec(`
+        INSERT INTO comments (match_id, user_id, content)
+        SELECT v.match_id, u.id, v.content
+        FROM (VALUES
+          (1, 'alice', '红狼这防守滴水不漏，2:1 赢得漂亮！'),
+          (1, 'bob', '蓝鹰可惜了，下半场机会不少'),
+          (2, 'carol', '0:0 闷平，金狮需要调整锋线'),
+          (11, 'alice', '阿根廷这届状态绝了！'),
+          (11, 'bob', '梅西状态在线，决赛见分晓')
+        ) AS v(match_id, username, content)
+        JOIN users u ON u.username = v.username
+        WHERE EXISTS (SELECT 1 FROM matches WHERE id = v.match_id);
+      `);
     }
 
     const ttCount = (
