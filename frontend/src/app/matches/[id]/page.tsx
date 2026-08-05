@@ -297,6 +297,8 @@ export default async function MatchDetailPage({
           matchId={match.id}
           actualHomeScore={match.homeScore}
           actualAwayScore={match.awayScore}
+          homeTeamName={home.name ?? ""}
+          awayTeamName={away.name ?? ""}
         />
       </section>
 

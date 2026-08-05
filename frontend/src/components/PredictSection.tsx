@@ -15,10 +15,14 @@ export function PredictSection({
   matchId,
   actualHomeScore,
   actualAwayScore,
+  homeTeamName,
+  awayTeamName,
 }: {
   matchId: number;
   actualHomeScore: number | null;
   actualAwayScore: number | null;
+  homeTeamName: string;
+  awayTeamName: string;
 }) {
   const router = useRouter();
   const { user, loading: userLoading } = useUser();
@@ -168,8 +172,8 @@ export function PredictSection({
             <form onSubmit={handleSubmit} noValidate>
               <div className="flex items-end justify-center gap-3.5">
                 <label className="flex max-w-[150px] flex-1 flex-col gap-2">
-                  <span className="text-center text-[13px] text-slate-500 dark:text-slate-400">
-                    主队比分
+                  <span className="truncate text-center text-[13px] font-medium text-slate-600 dark:text-slate-300">
+                    {homeTeamName}
                   </span>
                   <input
                     type="number"
@@ -182,7 +186,7 @@ export function PredictSection({
                       setError("");
                     }}
                     disabled={submitted}
-                    aria-label="主队比分"
+                    aria-label={`${homeTeamName}比分`}
                     className={inputClass}
                   />
                 </label>
@@ -193,8 +197,8 @@ export function PredictSection({
                   :
                 </span>
                 <label className="flex max-w-[150px] flex-1 flex-col gap-2">
-                  <span className="text-center text-[13px] text-slate-500 dark:text-slate-400">
-                    客队比分
+                  <span className="truncate text-center text-[13px] font-medium text-slate-600 dark:text-slate-300">
+                    {awayTeamName}
                   </span>
                   <input
                     type="number"
@@ -207,7 +211,7 @@ export function PredictSection({
                       setError("");
                     }}
                     disabled={submitted}
-                    aria-label="客队比分"
+                    aria-label={`${awayTeamName}比分`}
                     className={inputClass}
                   />
                 </label>
