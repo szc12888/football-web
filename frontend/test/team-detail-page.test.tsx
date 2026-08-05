@@ -122,6 +122,18 @@ describe("teams/[id] page", () => {
     expect(screen.queryByText("示例超级杯 · 2026")).not.toBeInTheDocument();
   });
 
+  test("BOUNDARY: missing name field does not crash", async () => {
+    const { name: _n, ...noName } = detail;
+    vi.mocked(apiGet).mockResolvedValueOnce({
+      data: noName as typeof detail,
+    });
+    const Page = (await import("@/app/teams/[id]/page")).default;
+    const { container } = render(
+      await Page({ params: Promise.resolve({ id: "1" }) }),
+    );
+    expect(container.textContent).not.toContain("undefined");
+  });
+
   test("AC-23: 404 response triggers notFound", async () => {
     vi.mocked(apiGet).mockRejectedValueOnce(
       new ApiError(404, "TEAM_NOT_FOUND", "球队不存在"),

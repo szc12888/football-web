@@ -207,6 +207,23 @@ describe("matches/[id] page", () => {
     expect(screen.getAllByText("暂无完赛记录").length).toBe(1);
   });
 
+  test("BOUNDARY: team response missing name does not crash", async () => {
+    const { name: _n, ...noNameHome } = redWolf;
+    const { name: _n2, ...noNameAway } = blueEagle;
+    vi.mocked(apiGet)
+      .mockResolvedValueOnce(matchData())
+      .mockResolvedValueOnce({ data: noNameHome })
+      .mockResolvedValueOnce({ data: noNameAway })
+      .mockResolvedValueOnce(formResponse(1))
+      .mockResolvedValueOnce(formResponse(2));
+    const Page = (await import("@/app/matches/[id]/page")).default;
+    const { container } = render(
+      await Page({ params: Promise.resolve({ id: "1" }) }),
+    );
+    expect(container.textContent).not.toContain("undefined");
+    expect(screen.getByLabelText("2 比 1")).toBeInTheDocument();
+  });
+
   test("AC-F3: empty players shows placeholder", async () => {
     mockDetailFlow([{}, {}]);
     const Page = (await import("@/app/matches/[id]/page")).default;

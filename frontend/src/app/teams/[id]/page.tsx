@@ -35,6 +35,7 @@ export default async function TeamDetailPage({
   }
   const players = team.players ?? [];
   const tournaments = team.tournaments ?? [];
+  const teamName = team.name ?? "";
   const groups = POSITION_ORDER.map((pos) => ({
     pos,
     players: players.filter((p) => p.position === pos),
@@ -68,7 +69,7 @@ export default async function TeamDetailPage({
           aria-current="page"
           className="font-medium text-slate-900 dark:text-white"
         >
-          {team.name}
+          {teamName}
         </span>
       </nav>
 
@@ -80,12 +81,12 @@ export default async function TeamDetailPage({
               className="flex h-16 w-16 flex-none items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-700 text-[26px] font-semibold text-white shadow-[0_4px_14px_rgba(27,140,62,0.22)]"
               aria-hidden="true"
             >
-              {team.name.charAt(0)}
+              {teamName.charAt(0)}
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="m-0 text-[26px] font-semibold tracking-wide text-slate-900 dark:text-white">
-                  {team.name}
+                  {teamName}
                 </h1>
                 <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs tracking-wide text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
                   {team.shortName}

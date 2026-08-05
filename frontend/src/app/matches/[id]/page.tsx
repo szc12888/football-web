@@ -45,6 +45,7 @@ function TeamCard({
   };
   const players = team.players ?? [];
   const tournaments = team.tournaments ?? [];
+  const teamName = team.name ?? "";
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <div className="h-1 bg-gradient-to-r from-emerald-600 to-emerald-500" />
@@ -54,7 +55,7 @@ function TeamCard({
             className="flex h-[50px] w-[50px] flex-none items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-[21px] font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_3px_8px_rgba(15,107,46,0.3)]"
             aria-hidden="true"
           >
-            {team.name.charAt(0)}
+            {teamName.charAt(0)}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
@@ -62,7 +63,7 @@ function TeamCard({
                 href={`/teams/${team.id}`}
                 className={`truncate text-lg font-bold text-slate-900 hover:text-emerald-600 dark:text-white dark:hover:text-emerald-400 ${focusRing} rounded`}
               >
-                {team.name}
+                {teamName}
               </Link>
               <span className="flex-none rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold tracking-wide text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
                 {team.shortName}
@@ -206,6 +207,8 @@ export default async function MatchDetailPage({
   ]);
   const home = homeRes.data;
   const away = awayRes.data;
+  const homeName = home.name ?? "";
+  const awayName = away.name ?? "";
   const homeForm = computeForm(match.homeTeamId, homeFormRes.data);
   const awayForm = computeForm(match.awayTeamId, awayFormRes.data);
   const showScore =
@@ -227,10 +230,10 @@ export default async function MatchDetailPage({
               className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-[17px] font-bold text-white shadow-sm"
               aria-hidden="true"
             >
-              {home.name.charAt(0)}
+              {homeName.charAt(0)}
             </span>
             <span className="truncate text-lg font-semibold text-slate-900 hover:text-emerald-600 dark:text-white dark:hover:text-emerald-400">
-              {home.name}
+              {homeName}
             </span>
           </Link>
           <div
@@ -262,13 +265,13 @@ export default async function MatchDetailPage({
             className={`flex min-w-0 max-w-[300px] flex-1 items-center justify-end gap-3 text-right ${focusRing} rounded`}
           >
             <span className="truncate text-lg font-semibold text-slate-900 hover:text-emerald-600 dark:text-white dark:hover:text-emerald-400">
-              {away.name}
+              {awayName}
             </span>
             <span
               className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-[17px] font-bold text-white shadow-sm"
               aria-hidden="true"
             >
-              {away.name.charAt(0)}
+              {awayName.charAt(0)}
             </span>
           </Link>
         </div>
