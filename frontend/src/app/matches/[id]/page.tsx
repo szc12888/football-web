@@ -43,6 +43,8 @@ function TeamCard({
     平: "bg-slate-500 text-white",
     负: "bg-rose-600 text-white",
   };
+  const players = team.players ?? [];
+  const tournaments = team.tournaments ?? [];
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <div className="h-1 bg-gradient-to-r from-emerald-600 to-emerald-500" />
@@ -67,7 +69,7 @@ function TeamCard({
               </span>
             </div>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              {role} · {team.players.length} 名球员
+              {role} · {players.length} 名球员
             </p>
           </div>
         </div>
@@ -79,12 +81,12 @@ function TeamCard({
             </span>
           </div>
           <div className="flex flex-wrap gap-2">
-            {team.tournaments.length === 0 ? (
+            {tournaments.length === 0 ? (
               <span className="text-xs text-slate-400 dark:text-slate-500">
                 暂无
               </span>
             ) : (
-              team.tournaments.map((t) => (
+              tournaments.map((t) => (
                 <Link
                   key={t.id}
                   href={`/tournaments/${t.id}`}
@@ -134,16 +136,16 @@ function TeamCard({
               球员名单
             </span>
             <span className="text-xs text-slate-400 dark:text-slate-500">
-              {team.players.length} 人
+              {players.length} 人
             </span>
           </div>
-          {team.players.length === 0 ? (
+          {players.length === 0 ? (
             <div className="rounded-xl border-1.5 border-dashed border-slate-300 px-3 py-5 text-center text-[13px] text-slate-400 dark:border-slate-600 dark:text-slate-500">
               暂无球员数据
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
-              {team.players.map((p) => (
+              {players.map((p) => (
                 <div
                   key={p.id}
                   className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-slate-50 dark:hover:bg-slate-800"

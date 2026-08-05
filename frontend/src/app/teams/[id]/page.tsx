@@ -33,9 +33,11 @@ export default async function TeamDetailPage({
     if (err instanceof ApiError && err.status === 404) notFound();
     throw err;
   }
+  const players = team.players ?? [];
+  const tournaments = team.tournaments ?? [];
   const groups = POSITION_ORDER.map((pos) => ({
     pos,
-    players: team.players.filter((p) => p.position === pos),
+    players: players.filter((p) => p.position === pos),
   })).filter((g) => g.players.length > 0);
 
   return (
@@ -90,7 +92,7 @@ export default async function TeamDetailPage({
                 </span>
               </div>
               <p className="mt-1 text-[13px] text-slate-500 dark:text-slate-400">
-                {team.players.length} 名球员 · 参赛 {team.tournaments.length}{" "}
+                {players.length} 名球员 · 参赛 {tournaments.length}{" "}
                 项赛事
               </p>
             </div>
@@ -99,13 +101,13 @@ export default async function TeamDetailPage({
             </div>
           </div>
 
-          {team.tournaments.length > 0 && (
+          {tournaments.length > 0 && (
             <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-dashed border-slate-200 pt-4 dark:border-slate-700">
               <span className="text-[13px] text-slate-500 dark:text-slate-400">
                 所属赛事
               </span>
               <div className="flex flex-wrap gap-2">
-                {team.tournaments.map((t) => (
+                {tournaments.map((t) => (
                   <Link
                     key={t.id}
                     href={`/tournaments/${t.id}`}
@@ -127,11 +129,11 @@ export default async function TeamDetailPage({
             球员名单
           </h2>
           <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-0.5 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
-            共 {team.players.length} 人
+            共 {players.length} 人
           </span>
         </div>
         <div className="px-5 pb-6 pt-3.5">
-          {team.players.length === 0 ? (
+          {players.length === 0 ? (
             <div className="px-4 py-11 text-center">
               <div
                 className="mx-auto mb-3.5 flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-700 dark:bg-slate-800"
