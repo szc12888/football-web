@@ -323,3 +323,36 @@ test("seed idempotent across two server starts (AC-12, AC-13)", async () => {
   assert.equal(r2.pagination.total, 114);
   safeRemove(dir);
 });
+
+test("GET /api/teams returns 200 paged with team fields (006-teams)", async () => {
+  await startServer();
+  try {
+    const res = await fetch(`${baseUrl}/api/teams?page=1&pageSize=10`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.ok(body.pagination.page >= 1);
+    assert.ok(body.pagination.total >= 52);
+    assert.equal(body.data.length, 10);
+    const first = body.data[0];
+    assert.ok(first.id >= 1);
+    assert.equal(typeof first.name, "string");
+    assert.equal(typeof first.shortName, "string");
+    assert.ok("createdAt" in first);
+    assert.ok(!("passwordHash" in first));
+  } finally {
+    stopServer();
+  }
+});
+
+test("GET /api/teams validates page params (006-teams)", async () => {
+  await startServer();
+  try {
+    const bad = await fetch(`${baseUrl}/api/teams?page=0`);
+    assert.equal(bad.status, 400);
+    assert.equal((await bad.json()).error.code, "INVALID_QUERY");
+    const badSize = await fetch(`${baseUrl}/api/teams?pageSize=abc`);
+    assert.equal(badSize.status, 400);
+  } finally {
+    stopServer();
+  }
+});

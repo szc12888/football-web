@@ -26,6 +26,11 @@ export class BrowseController {
     };
   }
 
+  @Get("/teams")
+  async listTeams(@Query() query: Record<string, string | string[] | undefined>) {
+    return this.teamService.list(parseTeamFilters(query));
+  }
+
   @Get("/teams/:id")
   async getTeam(@Param() params: { id: string }) {
     return { data: this.teamService.findById(parseId(params.id, "球队")) };
@@ -85,4 +90,18 @@ function parseMatchFilters(
   const stage = stageRaw === undefined ? undefined : stageRaw;
 
   return { tournamentId, teamId, status, stage, page, pageSize };
+}
+
+function parseTeamFilters(
+  query: Record<string, string | string[] | undefined>,
+): { page: number; pageSize: number } {
+  const pageRaw = single(query, "page");
+  const pageSizeRaw = single(query, "pageSize");
+  const page = pageRaw === undefined ? 1 : Number(pageRaw);
+  const pageSize = pageSizeRaw === undefined ? 20 : Number(pageSizeRaw);
+  if (!Number.isInteger(page) || page < 1)
+    throw invalidQuery("page 必须为正整数");
+  if (!Number.isInteger(pageSize) || pageSize < 1)
+    throw invalidQuery("pageSize 必须为正整数");
+  return { page, pageSize };
 }
