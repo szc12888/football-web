@@ -156,3 +156,19 @@ export interface PagedFavorites {
   data: FavoriteItem[];
   pagination: { page: number; pageSize: number; total: number };
 }
+
+export type PlayerPosition = "GK" | "DF" | "MF" | "FW";
+
+export interface Player {
+  id: number;
+  teamId: number;
+  name: string;
+  position: PlayerPosition;
+  number: number;
+  createdAt: string;
+}
+
+export interface TeamDetail extends Team {
+  tournaments: Tournament[];
+  players: Player[];
+}

@@ -108,6 +108,23 @@ export class DatabaseService {
         ON favorites(user_id, target_type, created_at DESC, target_id);
     `);
 
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS tournament_teams (
+        tournament_id INTEGER NOT NULL REFERENCES tournaments(id),
+        team_id INTEGER NOT NULL REFERENCES teams(id),
+        PRIMARY KEY (tournament_id, team_id)
+      );
+      CREATE TABLE IF NOT EXISTS players (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        team_id INTEGER NOT NULL REFERENCES teams(id),
+        name TEXT NOT NULL,
+        position TEXT NOT NULL CHECK(position IN ('GK','DF','MF','FW')),
+        number INTEGER NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(team_id, number)
+      );
+    `);
+
     db.exec(`DELETE FROM sessions WHERE expires_at < CURRENT_TIMESTAMP`);
 
     const total =
@@ -341,6 +358,49 @@ export class DatabaseService {
       insertUser.run("alice", hashPassword("alice12345"), "user", "爱丽丝");
       insertUser.run("bob", hashPassword("bob12345"), "user", "鲍勃");
       insertUser.run("carol", hashPassword("carol12345"), "user", "卡罗尔");
+    }
+
+    const ttCount = (
+      db.prepare("SELECT COUNT(*) AS n FROM tournament_teams").get() as { n: number }
+    ).n;
+    if (ttCount === 0) {
+      db.exec(`
+        INSERT OR IGNORE INTO tournament_teams (tournament_id, team_id)
+        SELECT 1, id FROM teams WHERE id BETWEEN 1 AND 4;
+        INSERT OR IGNORE INTO tournament_teams (tournament_id, team_id)
+        SELECT 2, id FROM teams WHERE id BETWEEN 5 AND 52;
+      `);
+    }
+
+    const playerCount = (
+      db.prepare("SELECT COUNT(*) AS n FROM players").get() as { n: number }
+    ).n;
+    if (playerCount === 0) {
+      db.exec(`
+        INSERT INTO players (team_id, name, position, number) VALUES
+          (1, '阿力', 'GK', 1),
+          (1, '赵盾', 'DF', 2),
+          (1, '钱峰', 'DF', 3),
+          (1, '孙固', 'DF', 4),
+          (1, '李卫', 'DF', 5),
+          (1, '周中', 'MF', 6),
+          (1, '吴边', 'MF', 7),
+          (1, '郑前', 'MF', 8),
+          (1, '王锋', 'FW', 9),
+          (1, '冯远', 'FW', 10),
+          (1, '陈越', 'FW', 11),
+          (5, 'Alisson', 'GK', 1),
+          (5, 'Danilo', 'DF', 2),
+          (5, 'Marquinhos', 'DF', 3),
+          (5, 'Thiago Silva', 'DF', 4),
+          (5, 'Alex Sandro', 'DF', 6),
+          (5, 'Casemiro', 'MF', 5),
+          (5, 'Paqueta', 'MF', 8),
+          (5, 'Fred', 'MF', 17),
+          (5, 'Neymar', 'FW', 10),
+          (5, 'Vinicius Jr', 'FW', 7),
+          (5, 'Rodrygo', 'FW', 11);
+      `);
     }
 
     this.database = db;

@@ -1,6 +1,6 @@
 import { Inject, Provide } from "@midwayjs/core";
 import { DatabaseService } from "./database.service";
-import { Team } from "../interface";
+import { Player, PlayerPosition, Team, TeamDetail, Tournament } from "../interface";
 import { ERROR_CODES, notFound } from "../utils/http-error";
 
 type TeamRow = {
@@ -8,6 +8,15 @@ type TeamRow = {
   name: string;
   short_name: string;
   logo_url: string | null;
+  created_at: string;
+};
+
+type PlayerRow = {
+  id: number;
+  team_id: number;
+  name: string;
+  position: string;
+  number: number;
   created_at: string;
 };
 
@@ -56,6 +65,78 @@ export class TeamService {
     if (!row) throw notFound(ERROR_CODES.TEAM_NOT_FOUND, "球队");
     return mapTeam(row);
   }
+
+  findDetail(id: number): TeamDetail {
+    const team = this.findById(id);
+    const tournamentRows = this.database.database
+      .prepare(
+        `SELECT t.id, t.name, t.year, t.country, t.created_at
+         FROM tournament_teams tt
+         JOIN tournaments t ON t.id = tt.tournament_id
+         WHERE tt.team_id = ? ORDER BY t.id`,
+      )
+      .all(id) as Array<{
+      id: number;
+      name: string;
+      year: string;
+      country: string | null;
+      created_at: string;
+    }>;
+    const tournaments: Tournament[] = tournamentRows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      year: r.year,
+      country: r.country,
+      createdAt: new Date(`${r.created_at.replace(" ", "T")}Z`).toISOString(),
+    }));
+    const playerRows = this.database.database
+      .prepare(
+        `SELECT id, team_id, name, position, number, created_at
+         FROM players WHERE team_id = ?
+         ORDER BY CASE position WHEN 'GK' THEN 0 WHEN 'DF' THEN 1 WHEN 'MF' THEN 2 WHEN 'FW' THEN 3 END, number`,
+      )
+      .all(id) as PlayerRow[];
+    return { ...team, tournaments, players: playerRows.map(mapPlayer) };
+  }
+
+  findByTournament(
+    tournamentId: number,
+    page: number,
+    pageSize: number,
+  ): { data: Team[]; pagination: { page: number; pageSize: number; total: number } } {
+    const pSize = Math.min(pageSize, 100);
+    const total = (
+      this.database.database
+        .prepare(
+          "SELECT COUNT(*) AS n FROM tournament_teams WHERE tournament_id = ?",
+        )
+        .get(tournamentId) as { n: number }
+    ).n;
+    const rows = this.database.database
+      .prepare(
+        `SELECT te.id, te.name, te.short_name, te.logo_url, te.created_at
+         FROM tournament_teams tt
+         JOIN teams te ON te.id = tt.team_id
+         WHERE tt.tournament_id = ?
+         ORDER BY te.id LIMIT ? OFFSET ?`,
+      )
+      .all(tournamentId, pSize, (page - 1) * pSize) as TeamRow[];
+    return {
+      data: rows.map(mapTeam),
+      pagination: { page, pageSize: pSize, total },
+    };
+  }
+}
+
+function mapPlayer(row: PlayerRow): Player {
+  return {
+    id: row.id,
+    teamId: row.team_id,
+    name: row.name,
+    position: row.position as PlayerPosition,
+    number: row.number,
+    createdAt: new Date(`${row.created_at.replace(" ", "T")}Z`).toISOString(),
+  };
 }
 
 function mapTeam(row: TeamRow): Team {

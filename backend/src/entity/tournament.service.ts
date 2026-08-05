@@ -1,6 +1,7 @@
 import { Inject, Provide } from "@midwayjs/core";
 import { DatabaseService } from "./database.service";
-import { Tournament } from "../interface";
+import { TeamService } from "./team.service";
+import { Team, Tournament } from "../interface";
 import { ERROR_CODES, notFound } from "../utils/http-error";
 
 type TournamentRow = {
@@ -15,6 +16,9 @@ type TournamentRow = {
 export class TournamentService {
   @Inject()
   database: DatabaseService;
+
+  @Inject()
+  teamService: TeamService;
 
   list(): Tournament[] {
     const rows = this.database.database
@@ -33,6 +37,15 @@ export class TournamentService {
       .get(id) as TournamentRow | undefined;
     if (!row) throw notFound(ERROR_CODES.TOURNAMENT_NOT_FOUND, "赛事");
     return mapTournament(row);
+  }
+
+  findTeamsByTournament(
+    tournamentId: number,
+    page: number,
+    pageSize: number,
+  ): { data: Team[]; pagination: { page: number; pageSize: number; total: number } } {
+    this.findById(tournamentId); // 404 校验赛事存在
+    return this.teamService.findByTournament(tournamentId, page, pageSize);
   }
 }
 
