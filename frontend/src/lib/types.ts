@@ -151,3 +151,17 @@ export interface PagedFavorites {
 export interface FavoriteStatus {
   isFavorite: boolean;
 }
+
+export interface CommentItem {
+  id: number;
+  matchId: number;
+  content: string | null;
+  isDeleted: boolean;
+  createdAt: string;
+  author: { id: number; nickname: string };
+}
+
+export interface CommentListResponse {
+  data: CommentItem[];
+  pagination: Pagination;
+}
