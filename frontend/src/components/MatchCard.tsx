@@ -1,7 +1,9 @@
+import Link from "next/link";
 import type { Match, Team } from "@/lib/types";
 import { StatusBadge } from "./StatusBadge";
 import { ScoreBoard } from "./ScoreBoard";
 import { formatKickoffAt } from "@/lib/format";
+import { focusRing } from "@/lib/focus-ring";
 
 export function MatchCard({
   match,
@@ -16,7 +18,10 @@ export function MatchCard({
     match.status === "finished" || match.status === "in_progress";
   return (
     <li>
-      <article className="rounded-2xl border border-slate-200 bg-white p-4 transition-colors dark:border-slate-800 dark:bg-slate-900">
+      <Link
+        href={`/matches/${match.id}`}
+        className={`block rounded-2xl border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-600 dark:border-slate-800 dark:bg-slate-900 ${focusRing}`}
+      >
         <div className="flex items-center justify-between">
           <div className="font-semibold text-slate-900 dark:text-white">
             <span>{homeTeam.name}</span>{" "}
@@ -38,7 +43,7 @@ export function MatchCard({
               />
             )}
         </div>
-      </article>
+      </Link>
     </li>
   );
 }

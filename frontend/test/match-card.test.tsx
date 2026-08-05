@@ -1,7 +1,13 @@
-import { describe, test, expect } from "vitest";
+import { describe, test, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MatchCard } from "@/components/MatchCard";
 import type { Match, Team } from "@/lib/types";
+
+vi.mock("next/link", () => ({
+  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
 
 const home: Team = {
   id: 1,
@@ -57,5 +63,23 @@ describe("MatchCard", () => {
     render(<MatchCard match={m} homeTeam={home} awayTeam={away} />);
     expect(screen.getByText("未开始")).toBeInTheDocument();
     expect(screen.queryByLabelText(/比/)).not.toBeInTheDocument();
+  });
+
+  test("card links to match detail page", () => {
+    const m: Match = {
+      id: 7,
+      tournamentId: 1,
+      homeTeamId: 1,
+      awayTeamId: 2,
+      kickoffAt: "2026-08-05T13:00:00Z",
+      status: "scheduled",
+      homeScore: null,
+      awayScore: null,
+      stage: "Group A",
+      round: "2",
+      createdAt: "2026-07-01T00:00:00.000Z",
+    };
+    render(<MatchCard match={m} homeTeam={home} awayTeam={away} />);
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/matches/7");
   });
 });
