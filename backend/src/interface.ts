@@ -34,6 +34,7 @@ export interface MatchListFilters {
   tournamentId?: number;
   teamId?: number;
   status?: MatchStatus;
+  stage?: string;
   page: number;
   pageSize: number;
 }

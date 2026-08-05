@@ -75,12 +75,14 @@ function parseMatchFilters(
   const tournamentIdRaw = single(query, "tournamentId");
   const teamIdRaw = single(query, "teamId");
   const statusRaw = single(query, "status");
+  const stageRaw = single(query, "stage");
 
   const tournamentId =
     tournamentIdRaw === undefined ? undefined : Number(tournamentIdRaw);
   const teamId = teamIdRaw === undefined ? undefined : Number(teamIdRaw);
   const status =
     statusRaw === undefined ? undefined : (statusRaw as MatchStatus);
+  const stage = stageRaw === undefined ? undefined : stageRaw;
 
-  return { tournamentId, teamId, status, page, pageSize };
+  return { tournamentId, teamId, status, stage, page, pageSize };
 }

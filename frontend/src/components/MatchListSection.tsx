@@ -19,6 +19,7 @@ import { Pagination } from "./Pagination";
 import { ErrorState } from "./ErrorState";
 import { EmptyState } from "./EmptyState";
 import { Skeleton } from "./Skeleton";
+import { focusRing } from "@/lib/focus-ring";
 
 type State =
   | { status: "loading" }
@@ -62,14 +63,27 @@ export function MatchListSection({
   const router = useRouter();
   const status =
     (searchParams.get("status") as MatchStatus | null) ?? undefined;
+  const stage = searchParams.get("stage") ?? undefined;
   const page = Number(searchParams.get("page") ?? "1");
   const [state, dispatch] = useReducer(reducer, { status: "loading" });
   const [retryCount, setRetryCount] = useState(0);
+  const [stages, setStages] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!tournamentId) return;
+    fetch(`/api/tournaments/stages?tournamentId=${tournamentId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: { data: string[] } | null) => {
+        if (b) setStages(b.data);
+      })
+      .catch(() => {});
+  }, [tournamentId]);
 
   const params = new URLSearchParams();
   if (tournamentId) params.set("tournamentId", tournamentId);
   if (teamId) params.set("teamId", teamId);
   if (status) params.set("status", status);
+  if (stage) params.set("stage", stage);
   params.set("page", String(page));
   const url = `/api/matches?${params.toString()}`;
 
@@ -112,28 +126,78 @@ export function MatchListSection({
     router.push(`?${next.toString()}`);
   }
 
+  function onStageChange(s: string) {
+    const next = new URLSearchParams(searchParams.toString());
+    if (s) next.set("stage", s);
+    else next.delete("stage");
+    next.set("page", "1");
+    router.push(`?${next.toString()}`);
+  }
+
   function retry() {
     setRetryCount((c) => c + 1);
   }
 
+  const filters = (
+    <div className="flex flex-wrap items-end gap-4">
+      <MatchStatusFilter current={status} onChange={onFilterChange} />
+      {tournamentId && stages.length > 0 && (
+        <label className="flex flex-col gap-1">
+          <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+            阶段
+          </span>
+          <select
+            value={stage ?? ""}
+            onChange={(e) => onStageChange(e.target.value)}
+            className={`rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 ${focusRing}`}
+          >
+            <option value="">全部阶段</option>
+            {stages.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+
   if (state.status === "loading") {
     return (
-      <div className="grid gap-3">
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-20" />
-        ))}
+      <div>
+        {filters}
+        <div className="mt-4 grid gap-3">
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="h-20" />
+          ))}
+        </div>
       </div>
     );
   }
   if (state.status === "error") {
-    return <ErrorState message={state.message} onRetry={retry} />;
+    return (
+      <div>
+        {filters}
+        <div className="mt-4">
+          <ErrorState message={state.message} onRetry={retry} />
+        </div>
+      </div>
+    );
   }
   if (state.data.length === 0) {
-    return <EmptyState message="无匹配比赛" />;
+    return (
+      <div>
+        {filters}
+        <div className="mt-4">
+          <EmptyState message="无匹配比赛" />
+        </div>
+      </div>
+    );
   }
   return (
     <div>
-      <MatchStatusFilter current={status} onChange={onFilterChange} />
+      {filters}
       <ul className="mt-4 grid gap-3">
         {state.data.map((m) => (
           <MatchCard

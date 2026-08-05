@@ -67,6 +67,13 @@ export class MatchService {
       where.push("status = ?");
       params.push(filters.status);
     }
+    if (filters.stage !== undefined) {
+      if (filters.stage === "") {
+        throw invalidQuery("stage 不能为空");
+      }
+      where.push("stage = ?");
+      params.push(filters.stage);
+    }
     const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
 
     const total = (
