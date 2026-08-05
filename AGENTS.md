@@ -231,6 +231,10 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
   - **前端锁定由后端 matchStatus 驱动**（不做时间判断）；409 用 `err.code === "PREDICTION_LOCKED"` 判定（勿用 message 文案匹配）并**本地显式切锁定态**（不依赖重新 fetch——kickoff 已到但 status 未改的窗口内 refetch 仍是 scheduled，会死循环）。
   - **apiPut 带可选 body**：006 收藏时 apiPut 无 body（收藏 PUT 无 body），007 预测需要 body——`apiPut<T>(path, body?)` 可选参数，有 body 才设 Content-Type。
   - **finished 未预测分支**：完赛但没预测显示"本场比赛未参与预测"（勿落入"进行中锁定"分支——review 抓出的真实文案错误）。
+- **subagent 派发（勿重复踩坑）**：
+  - **prompt 必须写超时处理指示**：subagent 的 bash 工具默认 120s 超时，后端全量测试 `npm run test --workspace backend`（spawn 每 test 起后端）需 2-4 分钟会**卡断停住**。派发 prompt 必须写明：长时间命令用显式 `timeout` 参数（如 600000ms）；宁可拆小（单文件 `node --test backend/test/xxx.test.mts`）也不要跑会超时的全量命令；任何命令卡住/超时立即报告 DONE_WITH_CONCERNS/BLOCKED，禁止无限重试或静默等待。派发前检查 prompt 是否含超时处理说明（008 Task 3 曾因漏写导致 subagent 停住）。
+  - **TDD 证据必须收集**：测试任务 prompt 要明确要求先跑 RED（记录失败输出）再实现 GREEN——否则 reviewer 无法确认测试是否先失败过（subagent-driven 模板要求 TDD Evidence）。
+  - **review package 生成**：skill 的 `scripts/review-package` 与 `task-brief` 是 bash 脚本（Windows 跑不了），手动用 `git log --oneline BASE..HEAD` + `git diff --stat` + `git diff -U10` 输出 UTF-8 文件替代；注意 PowerShell 管道会把 git 输出按 GBK 解码（中文注释乱码，代码逻辑不受影响）。
 - **关键决策（勿重复讨论）**：
   - 分页响应嵌套信封 `{ data, pagination: { page, pageSize, total } }`，`pageSize` 上限 100、默认 20（遵循 `contracts/README.md` 约定，非 spec 初版的扁平结构）。
   - 比赛状态三态 `scheduled`/`in_progress`/`finished`（含 `in_progress`）。
