@@ -30,6 +30,12 @@ export function Header() {
         <nav className="flex items-center gap-3 text-sm">
           <ThemeToggle />
           <Link
+            href="/teams"
+            className={`rounded-full px-3 py-1 font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 ${focusRing}`}
+          >
+            球队
+          </Link>
+          <Link
             href="/standings"
             className={`rounded-full px-3 py-1 font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 ${focusRing}`}
           >
