@@ -47,18 +47,20 @@ export default async function TournamentDetailPage({
           赛季：{tournament.year}
           {tournament.country && ` · 主办国：${tournament.country}`}
         </p>
-        <Link
-          href={`/standings?tournamentId=${id}&stage=${encodeURIComponent(firstStage)}`}
-          className="mt-4 inline-block rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-        >
-          查看积分榜
-        </Link>
-        <Link
-          href={`/bracket?tournamentId=${id}`}
-          className="mt-4 inline-block rounded-full border border-emerald-600 px-4 py-2 text-sm font-semibold text-emerald-600 hover:bg-emerald-50 dark:border-emerald-500 dark:text-emerald-500 dark:hover:bg-emerald-500/10"
-        >
-          查看对阵图
-        </Link>
+        <div className="mt-4 flex gap-3">
+          <Link
+            href={`/standings?tournamentId=${id}&stage=${encodeURIComponent(firstStage)}`}
+            className="inline-block rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+          >
+            查看积分榜
+          </Link>
+          <Link
+            href={`/bracket?tournamentId=${id}`}
+            className="inline-block rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+          >
+            查看对阵图
+          </Link>
+        </div>
       </header>
       <section aria-labelledby="schedule-heading">
         <h2
