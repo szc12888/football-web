@@ -332,6 +332,11 @@ paths:
       operationId: listTeams
       summary: 球队列表（分页）
       parameters:
+        - name: q
+          in: query
+          description: 按名称或简称模糊搜索
+          schema:
+            type: string
         - name: page
           in: query
           schema:

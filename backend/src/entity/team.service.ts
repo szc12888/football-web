@@ -16,22 +16,31 @@ export class TeamService {
   @Inject()
   database: DatabaseService;
 
-  list(filters: { page: number; pageSize: number }): {
+  list(filters: { page: number; pageSize: number; q?: string }): {
     data: Team[];
     pagination: { page: number; pageSize: number; total: number };
   } {
     const pageSize = Math.min(filters.pageSize, 100);
+    const where: string[] = [];
+    const params: Array<string | number> = [];
+    if (filters.q) {
+      const like = `%${filters.q}%`;
+      where.push("(name LIKE ? OR short_name LIKE ?)");
+      params.push(like, like);
+    }
+    const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
     const total = (
       this.database.database
-        .prepare("SELECT COUNT(*) AS n FROM teams")
-        .get() as { n: number }
+        .prepare(`SELECT COUNT(*) AS n FROM teams ${whereSql}`)
+        .get(...params) as { n: number }
     ).n;
     const rows = this.database.database
       .prepare(
         `SELECT id, name, short_name, logo_url, created_at
-         FROM teams ORDER BY id ASC LIMIT ? OFFSET ?`,
+         FROM teams ${whereSql}
+         ORDER BY id ASC LIMIT ? OFFSET ?`,
       )
-      .all(pageSize, (filters.page - 1) * pageSize) as TeamRow[];
+      .all(...params, pageSize, (filters.page - 1) * pageSize) as TeamRow[];
     return {
       data: rows.map(mapTeam),
       pagination: { page: filters.page, pageSize, total },

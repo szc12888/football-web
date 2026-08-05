@@ -94,7 +94,7 @@ function parseMatchFilters(
 
 function parseTeamFilters(
   query: Record<string, string | string[] | undefined>,
-): { page: number; pageSize: number } {
+): { page: number; pageSize: number; q?: string } {
   const pageRaw = single(query, "page");
   const pageSizeRaw = single(query, "pageSize");
   const page = pageRaw === undefined ? 1 : Number(pageRaw);
@@ -103,5 +103,7 @@ function parseTeamFilters(
     throw invalidQuery("page 必须为正整数");
   if (!Number.isInteger(pageSize) || pageSize < 1)
     throw invalidQuery("pageSize 必须为正整数");
-  return { page, pageSize };
+  const qRaw = single(query, "q");
+  const q = qRaw === undefined || qRaw === "" ? undefined : qRaw;
+  return { page, pageSize, q };
 }

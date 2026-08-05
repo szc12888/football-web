@@ -40,6 +40,10 @@ export default function TeamsPage() {
   const keyword = searchParams.get("q") ?? "";
   const [state, setState] = useState<ListState>({ status: "loading" });
   const [retryCount, setRetryCount] = useState(0);
+  const [searchInput, setSearchInput] = useState(keyword);
+  const [searchTimer, setSearchTimer] = useState<ReturnType<
+    typeof setTimeout
+  > | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -65,12 +69,24 @@ export default function TeamsPage() {
     return () => controller.abort();
   }, [page, keyword, retryCount]);
 
-  function onSearch(value: string) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value) params.set("q", value);
-    else params.delete("q");
-    params.delete("page");
-    router.push(`?${params.toString()}`);
+  useEffect(() => {
+    return () => {
+      if (searchTimer) clearTimeout(searchTimer);
+    };
+  }, [searchTimer]);
+
+  function onSearchChange(value: string) {
+    setSearchInput(value);
+    if (searchTimer) clearTimeout(searchTimer);
+    setSearchTimer(
+      setTimeout(() => {
+        const params = new URLSearchParams(searchParams.toString());
+        if (value) params.set("q", value);
+        else params.delete("q");
+        params.delete("page");
+        router.push(`?${params.toString()}`);
+      }, 200),
+    );
   }
 
   function goToPage(n: number) {
@@ -105,10 +121,10 @@ export default function TeamsPage() {
           <div className="relative w-full max-w-[300px] flex-none">
             <input
               type="search"
-              defaultValue={keyword}
+              value={searchInput}
               placeholder="搜索球队名称或简称，如 巴西 / BRA"
               aria-label="搜索球队"
-              onChange={(e) => onSearch(e.target.value)}
+              onChange={(e) => onSearchChange(e.target.value)}
               className={`h-11 w-full rounded-full border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-900 placeholder-slate-400 transition-colors focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder-slate-500 ${focusRing}`}
             />
             <svg
@@ -147,7 +163,7 @@ export default function TeamsPage() {
         )}
         {state.status === "success" && state.data.length > 0 && (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-            {state.data.map((team, idx) => (
+            {state.data.map((team) => (
               <Link
                 key={team.id}
                 href={`/teams/${team.id}`}
@@ -160,7 +176,7 @@ export default function TeamsPage() {
                 <div className="flex items-center gap-3.5 px-5 py-5">
                   <span
                     className="flex h-[52px] w-[52px] flex-none items-center justify-center rounded-full text-[22px] font-semibold text-white shadow-[inset_0_-2px_6px_rgba(0,0,0,0.14)] select-none"
-                    style={{ background: crestStyle(idx) }}
+                    style={{ background: crestStyle(team.id - 1) }}
                     aria-hidden="true"
                   >
                     {team.name.charAt(0)}
