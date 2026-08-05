@@ -95,6 +95,19 @@ export class DatabaseService {
       CREATE INDEX IF NOT EXISTS idx_match_result_log_created_at ON match_result_log(created_at);
     `);
 
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS favorites (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        target_type TEXT NOT NULL CHECK(target_type IN ('match','team')),
+        target_id INTEGER NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(user_id, target_type, target_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_favorites_user_type_created
+        ON favorites(user_id, target_type, created_at DESC, target_id);
+    `);
+
     db.exec(`DELETE FROM sessions WHERE expires_at < CURRENT_TIMESTAMP`);
 
     const total =
