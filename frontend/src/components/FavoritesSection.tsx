@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams, useRouter } from "next/navigation";
 import { apiGet, apiDelete } from "@/lib/api.client";
 import type { FavoriteItem, FavoriteTarget, PagedFavorites } from "@/lib/types";
 import { ErrorState } from "./ErrorState";
@@ -23,54 +24,88 @@ type ListState =
       pagination: { page: number; pageSize: number; total: number };
     };
 
-export function FavoritesSection({
-  initialPage = 1,
-}: {
-  initialPage?: number;
-}) {
-  const [tab, setTab] = useState<FavoriteTarget>("match");
-  const [page, setPage] = useState(initialPage);
-  const [state, setState] = useState<ListState>({ status: "loading" });
-  const [retryCount, setRetryCount] = useState(0);
+type Action =
+  | { type: "load" }
+  | { type: "error"; message: string }
+  | {
+      type: "success";
+      data: FavoriteItem[];
+      pagination: { page: number; pageSize: number; total: number };
+    };
 
-  const load = useCallback((target: FavoriteTarget, p: number) => {
-    setState({ status: "loading" });
-    apiGet<PagedFavorites>(
-      `/api/me/favorites?type=${target}&page=${p}&pageSize=${PAGE_SIZE}`,
-    )
+function reducer(state: ListState, action: Action): ListState {
+  switch (action.type) {
+    case "load":
+      return { status: "loading" };
+    case "error":
+      return { status: "error", message: action.message };
+    case "success":
+      return { status: "success", data: action.data, pagination: action.pagination };
+  }
+}
+
+export function FavoritesSection() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const routerRef = useRef(router);
+  const tab = (searchParams.get("tab") === "team" ? "team" : "match") as FavoriteTarget;
+  const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
+  const [state, dispatch] = useReducer(reducer, { status: "loading" });
+  const [retryCount, setRetryCount] = useState(0);
+  const [removeError, setRemoveError] = useState("");
+
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    dispatch({ type: "load" });
+    fetch(`/api/me/favorites?type=${tab}&page=${page}&pageSize=${PAGE_SIZE}`, {
+      signal: controller.signal,
+    })
       .then((res) => {
-        if (res.data.length === 0 && p > 1) {
-          setPage(p - 1);
+        if (!res.ok) throw new Error("加载失败");
+        return res.json() as Promise<PagedFavorites>;
+      })
+      .then((body) => {
+        if (body.data.length === 0 && page > 1) {
+          routerRef.current.push(`?tab=${tab}&page=${page - 1}`);
           return;
         }
-        setState({
-          status: "success",
-          data: res.data,
-          pagination: res.pagination,
+        dispatch({
+          type: "success",
+          data: body.data,
+          pagination: body.pagination,
         });
       })
-      .catch((err) => {
-        setState({
-          status: "error",
+      .catch((err: unknown) => {
+        if (err instanceof Error && err.name === "AbortError") return;
+        dispatch({
+          type: "error",
           message: err instanceof Error ? err.message : "加载失败",
         });
       });
-  }, []);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    load(tab, page);
-  }, [tab, page, retryCount, load]);
+    return () => controller.abort();
+  }, [tab, page, retryCount]);
 
   function switchTab(next: FavoriteTarget) {
     if (next === tab) return;
-    setTab(next);
-    setPage(1);
+    router.push(`?tab=${next}&page=1`);
   }
 
   async function handleRemove(item: FavoriteItem) {
-    await apiDelete(`/api/me/favorites/${item.targetType}/${item.targetId}`);
-    setRetryCount((c) => c + 1);
+    setRemoveError("");
+    try {
+      await apiDelete(`/api/me/favorites/${item.targetType}/${item.targetId}`);
+      if (state.status === "success" && state.data.length === 1 && page > 1) {
+        router.push(`?tab=${tab}&page=${page - 1}`);
+      } else {
+        setRetryCount((c) => c + 1);
+      }
+    } catch {
+      setRemoveError("取消收藏失败，请重试");
+    }
   }
 
   const tabClass = (active: boolean) =>
@@ -184,6 +219,14 @@ export function FavoritesSection({
                 total={state.pagination.total}
               />
             </>
+          )}
+          {removeError && (
+            <p
+              role="alert"
+              className="mt-3 text-sm font-medium text-rose-600 dark:text-rose-400"
+            >
+              {removeError}
+            </p>
           )}
         </div>
       </div>
