@@ -206,6 +206,108 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
+  /api/matches/{matchId}/comments:
+    get:
+      summary: 按比赛分页查询评论（公开）
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: matchId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: 评论列表（含分页信封）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentListResponse"
+        "404":
+          description: 比赛不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+    post:
+      summary: 发布评论（需登录）
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommentInput"
+      responses:
+        "201":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/CommentItem"
+        "400":
+          description: 请求体/参数非法
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: 比赛不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+  /api/comments/{commentId}:
+    delete:
+      summary: 删除评论（本人或管理员，软删除）
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "204":
+          description: 删除成功（幂等）
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "403":
+          description: 无权删除（非作者/非管理员）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: 评论不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
   /api/admin/matches/{id}:
     patch:
       operationId: updateMatchResult
@@ -1245,6 +1347,7 @@ components:
           type: integer
     ErrorBody:
       type: object
+      description: 统一错误结构；错误码含 MATCH_NOT_FOUND、FAVORITE_TARGET_NOT_FOUND、PREDICTION_LOCKED、COMMENT_NOT_FOUND（404，评论不存在）等
       required: [error]
       properties:
         error:
@@ -1588,3 +1691,41 @@ components:
       properties:
         homeScore: { type: integer, minimum: 0, maximum: 99 }
         awayScore: { type: integer, minimum: 0, maximum: 99 }
+    CommentInput:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 500
+      description: 评论内容（服务端 trim 后校验 1-500 字）
+    CommentAuthor:
+      type: object
+      required: [id, nickname]
+      properties:
+        id: { type: integer }
+        nickname: { type: string }
+    CommentItem:
+      type: object
+      required: [id, matchId, content, isDeleted, createdAt, author]
+      properties:
+        id: { type: integer }
+        matchId: { type: integer }
+        content:
+          type: [string, "null"]
+          description: 已删除评论为 null（原文不返回）
+        isDeleted: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        author:
+          $ref: "#/components/schemas/CommentAuthor"
+    CommentListResponse:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/CommentItem"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
