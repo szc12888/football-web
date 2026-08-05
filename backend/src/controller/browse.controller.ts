@@ -26,6 +26,20 @@ export class BrowseController {
     };
   }
 
+  @Get("/tournaments/:id/teams")
+  async listTournamentTeams(
+    @Param() params: { id: string },
+    @Query() query: Record<string, string | string[] | undefined>,
+  ) {
+    const id = parseId(params.id, "赛事");
+    const filters = parseTeamFilters(query);
+    return this.tournamentService.findTeamsByTournament(
+      id,
+      filters.page,
+      filters.pageSize,
+    );
+  }
+
   @Get("/teams")
   async listTeams(
     @Query() query: Record<string, string | string[] | undefined>,
@@ -35,7 +49,20 @@ export class BrowseController {
 
   @Get("/teams/:id")
   async getTeam(@Param() params: { id: string }) {
-    return { data: this.teamService.findById(parseId(params.id, "球队")) };
+    return { data: this.teamService.findDetail(parseId(params.id, "球队")) };
+  }
+
+  @Get("/players")
+  async listPlayers(
+    @Query() query: Record<string, string | string[] | undefined>,
+  ) {
+    const teamIdRaw = single(query, "teamId");
+    if (teamIdRaw === undefined) throw invalidQuery("teamId 必填");
+    const teamId = Number(teamIdRaw);
+    if (!Number.isInteger(teamId) || teamId < 1) {
+      throw invalidQuery("teamId 必须为正整数");
+    }
+    return { data: this.teamService.listPlayers(teamId) };
   }
 
   @Get("/matches")

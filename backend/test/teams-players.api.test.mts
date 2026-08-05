@@ -1,0 +1,167 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { spawn, type ChildProcess } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { mkdtempSync, rmSync } from "node:fs";
+
+const BACKEND_DIR = join(import.meta.dirname, "..");
+let server: ChildProcess | null = null;
+let baseUrl = "";
+let dbPath = "";
+
+async function startServer(): Promise<void> {
+  const port = String(7900 + Math.floor(Math.random() * 999));
+  const dbDir = mkdtempSync(join(tmpdir(), "006b-"));
+  dbPath = join(dbDir, "test.sqlite");
+  baseUrl = `http://127.0.0.1:${port}`;
+  server = spawn(process.execPath, [join(BACKEND_DIR, "bootstrap.js")], {
+    cwd: BACKEND_DIR,
+    env: {
+      ...process.env,
+      NODE_ENV: "production",
+      COOKIE_SECURE: "false",
+      BACKEND_PORT: port,
+      DATABASE_PATH: dbPath,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  server.stdout?.on("data", () => {});
+  server.stderr?.on("data", () => {});
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    try {
+      const r = await fetch(`${baseUrl}/api/health`);
+      if (r.ok) return;
+    } catch {}
+    await new Promise((res) => setTimeout(res, 150));
+  }
+  throw new Error("backend did not become healthy");
+}
+
+function stopServer(): void {
+  if (server) {
+    server.kill("SIGTERM");
+    server = null;
+  }
+  if (dbPath) {
+    try {
+      rmSync(dbPath, { force: true });
+    } catch {}
+    dbPath = "";
+  }
+}
+
+test("AC-01/AC-02: GET /api/teams/:id returns TeamDetail with tournaments and players", async () => {
+  await startServer();
+  try {
+    const r1 = await fetch(`${baseUrl}/api/teams/1`);
+    assert.equal(r1.status, 200);
+    const t1 = (await r1.json()).data;
+    assert.equal(t1.name, "红狼");
+    assert.equal(t1.shortName, "RED");
+    assert.ok(Array.isArray(t1.tournaments));
+    assert.ok(t1.tournaments.some((t: { id: number }) => t.id === 1));
+    assert.ok(Array.isArray(t1.players));
+    assert.equal(t1.players.length, 11);
+    assert.equal(t1.players[0].position, "GK");
+    assert.equal(t1.players[1].position, "DF");
+    const r5 = await fetch(`${baseUrl}/api/teams/5`);
+    const t5 = (await r5.json()).data;
+    assert.ok(t5.tournaments.some((t: { id: number }) => t.id === 2));
+    assert.equal(t5.players.length, 11);
+    const r6 = await fetch(`${baseUrl}/api/teams/6`);
+    const t6 = (await r6.json()).data;
+    assert.deepEqual(t6.players, []);
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-03: GET /api/teams/999 returns 404", async () => {
+  await startServer();
+  try {
+    const r = await fetch(`${baseUrl}/api/teams/999`);
+    assert.equal(r.status, 404);
+    assert.equal((await r.json()).error.code, "TEAM_NOT_FOUND");
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-04: GET /api/tournaments/:id/teams paginates", async () => {
+  await startServer();
+  try {
+    const r1 = await fetch(`${baseUrl}/api/tournaments/1/teams`);
+    assert.equal(r1.status, 200);
+    const b1 = await r1.json();
+    assert.equal(b1.pagination.total, 4);
+    assert.equal(b1.data.length, 4);
+    assert.equal(b1.data[0].name, "红狼");
+    const r2 = await fetch(
+      `${baseUrl}/api/tournaments/2/teams?page=1&pageSize=12`,
+    );
+    const b2 = await r2.json();
+    assert.equal(b2.pagination.total, 48);
+    assert.equal(b2.data.length, 12);
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-05: tournament teams 404 and 400", async () => {
+  await startServer();
+  try {
+    const notFound = await fetch(`${baseUrl}/api/tournaments/999/teams`);
+    assert.equal(notFound.status, 404);
+    assert.equal((await notFound.json()).error.code, "TOURNAMENT_NOT_FOUND");
+    const bad = await fetch(`${baseUrl}/api/tournaments/abc/teams`);
+    assert.equal(bad.status, 400);
+    assert.equal((await bad.json()).error.code, "INVALID_QUERY");
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-06: GET /api/players?teamId= sorted by position", async () => {
+  await startServer();
+  try {
+    const ok = await fetch(`${baseUrl}/api/players?teamId=1`);
+    assert.equal(ok.status, 200);
+    const body = await ok.json();
+    assert.equal(body.data.length, 11);
+    assert.equal(body.data[0].position, "GK");
+    assert.deepEqual(
+      body.data.slice(1, 5).map((p: { position: string }) => p.position),
+      ["DF", "DF", "DF", "DF"],
+    );
+    const empty = await fetch(`${baseUrl}/api/players?teamId=6`);
+    assert.equal((await empty.json()).data.length, 0);
+    const missing = await fetch(`${baseUrl}/api/players`);
+    assert.equal(missing.status, 400);
+    const bad = await fetch(`${baseUrl}/api/players?teamId=abc`);
+    assert.equal(bad.status, 400);
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-07: seed idempotent across two starts", async () => {
+  await startServer();
+  const p1 = server;
+  const r1 = await fetch(`${baseUrl}/api/teams/1`).then((r) => r.json());
+  const players1 = r1.data.players.length;
+  p1?.kill("SIGTERM");
+  await new Promise((res) => setTimeout(res, 500));
+  await startServer();
+  try {
+    const r2 = await fetch(`${baseUrl}/api/teams/1`).then((r) => r.json());
+    assert.equal(r2.data.players.length, players1);
+    const tt = await fetch(`${baseUrl}/api/tournaments/1/teams`).then((r) =>
+      r.json(),
+    );
+    assert.equal(tt.pagination.total, 4);
+  } finally {
+    stopServer();
+  }
+});

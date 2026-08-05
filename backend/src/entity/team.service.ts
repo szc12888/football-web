@@ -126,6 +126,17 @@ export class TeamService {
       pagination: { page, pageSize: pSize, total },
     };
   }
+
+  listPlayers(teamId: number): Player[] {
+    const rows = this.database.database
+      .prepare(
+        `SELECT id, team_id, name, position, number, created_at
+         FROM players WHERE team_id = ?
+         ORDER BY CASE position WHEN 'GK' THEN 0 WHEN 'DF' THEN 1 WHEN 'MF' THEN 2 WHEN 'FW' THEN 3 END, number`,
+      )
+      .all(teamId) as PlayerRow[];
+    return rows.map(mapPlayer);
+  }
 }
 
 function mapPlayer(row: PlayerRow): Player {
