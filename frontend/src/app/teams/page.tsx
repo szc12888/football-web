@@ -38,12 +38,33 @@ export default function TeamsPage() {
   const pageRaw = Number(searchParams.get("page") ?? "1");
   const page = Number.isInteger(pageRaw) && pageRaw >= 1 ? pageRaw : 1;
   const keyword = searchParams.get("q") ?? "";
+  const tournamentIdRaw = searchParams.get("tournamentId");
+  const tournamentId =
+    tournamentIdRaw && Number.isInteger(Number(tournamentIdRaw))
+      ? tournamentIdRaw
+      : undefined;
   const [state, setState] = useState<ListState>({ status: "loading" });
   const [retryCount, setRetryCount] = useState(0);
   const [searchInput, setSearchInput] = useState(keyword);
   const [searchTimer, setSearchTimer] = useState<ReturnType<
     typeof setTimeout
   > | null>(null);
+  const [tournaments, setTournaments] = useState<Array<{
+    id: number;
+    name: string;
+    year: string;
+  }>>([]);
+  const tournamentName =
+    tournaments.find((t) => String(t.id) === tournamentId)?.name ?? "";
+
+  useEffect(() => {
+    fetch("/api/tournaments")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((b: { data: Array<{ id: number; name: string; year: string }> } | null) => {
+        if (b) setTournaments(b.data);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -54,7 +75,10 @@ export default function TeamsPage() {
       pageSize: String(PAGE_SIZE),
     });
     if (keyword) qs.set("q", keyword);
-    fetch(`/api/teams?${qs.toString()}`, { signal: controller.signal })
+    const endpoint = tournamentId
+      ? `/api/tournaments/${tournamentId}/teams?${qs.toString()}`
+      : `/api/teams?${qs.toString()}`;
+    fetch(endpoint, { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw new Error("加载失败");
         return res.json() as Promise<{
@@ -74,7 +98,7 @@ export default function TeamsPage() {
         setState({ status: "error", message: "暂时无法加载球队列表" });
       });
     return () => controller.abort();
-  }, [page, keyword, retryCount]);
+  }, [page, keyword, tournamentId, retryCount]);
 
   useEffect(() => {
     return () => {
@@ -94,6 +118,14 @@ export default function TeamsPage() {
         router.push(`?${params.toString()}`);
       }, 200),
     );
+  }
+
+  function onTournamentChange(value: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (value) params.set("tournamentId", value);
+    else params.delete("tournamentId");
+    params.delete("page");
+    router.push(`?${params.toString()}`);
   }
 
   function goToPage(n: number) {
@@ -129,32 +161,72 @@ export default function TeamsPage() {
               {state.status === "success"
                 ? keyword
                   ? `找到 ${state.pagination.total} 支球队`
-                  : `共 ${state.pagination.total} 支球队`
+                  : tournamentId
+                    ? `${tournamentName} · 共 ${state.pagination.total} 支球队`
+                    : `共 ${state.pagination.total} 支球队`
                 : "共 52 支球队"}
             </p>
           </div>
-          <div className="relative w-full max-w-[300px] flex-none">
-            <input
-              type="search"
-              value={searchInput}
-              placeholder="搜索球队名称或简称，如 巴西 / BRA"
-              aria-label="搜索球队"
-              onChange={(e) => onSearchChange(e.target.value)}
-              className={`h-11 w-full rounded-full border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-900 placeholder-slate-400 transition-colors focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder-slate-500 ${focusRing}`}
-            />
-            <svg
-              className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="11" cy="11" r="7" />
-              <path d="M21 21l-4.3-4.3" />
-            </svg>
+          <div className="flex flex-none flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="tournamentFilter"
+                className="text-xs text-slate-500 dark:text-slate-400"
+              >
+                选择赛事
+              </label>
+              <div className="relative">
+                <select
+                  id="tournamentFilter"
+                  aria-label="选择赛事"
+                  value={tournamentId ?? ""}
+                  onChange={(e) => onTournamentChange(e.target.value)}
+                  className={`h-11 appearance-none rounded-full border border-slate-200 bg-white pl-4 pr-10 text-sm text-slate-900 transition-colors focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white ${focusRing}`}
+                >
+                  <option value="">全部赛事</option>
+                  {tournaments.map((t) => (
+                    <option key={t.id} value={String(t.id)}>
+                      {t.name} · {t.year}
+                    </option>
+                  ))}
+                </select>
+                <svg
+                  className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </div>
+            </div>
+            <div className="relative w-[240px]">
+              <input
+                type="search"
+                value={searchInput}
+                placeholder="搜索球队名称或简称，如 巴西 / BRA"
+                aria-label="搜索球队"
+                onChange={(e) => onSearchChange(e.target.value)}
+                className={`h-11 w-full rounded-full border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-900 placeholder-slate-400 transition-colors focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder-slate-500 ${focusRing}`}
+              />
+              <svg
+                className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="M21 21l-4.3-4.3" />
+              </svg>
+            </div>
           </div>
         </div>
       </header>

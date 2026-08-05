@@ -51,6 +51,18 @@ function mockList(impl: (url: string) => unknown) {
   vi.spyOn(globalThis, "fetch").mockImplementation(
     (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url.includes("/api/tournaments") && !url.includes("/teams")) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: [
+              { id: 1, name: "示例超级杯", year: "2026", country: "CN", createdAt: "" },
+              { id: 2, name: "2026 世界杯", year: "2026", country: "US", createdAt: "" },
+            ],
+          }),
+        } as unknown as Response);
+      }
       return Promise.resolve({
         ok: true,
         status: 200,
@@ -143,5 +155,48 @@ describe("TeamsPage", () => {
     await waitFor(() =>
       expect(calls.some((c) => c.includes("page=2"))).toBe(true),
     );
+  });
+
+  test("赛事下拉筛选调用 /api/tournaments/{id}/teams", async () => {
+    const calls: string[] = [];
+    mockList((url: string) => {
+      calls.push(url);
+      if (url.includes("/api/tournaments/1/teams")) {
+        return pageResponse(
+          [{ id: 1, name: "红狼", shortName: "RED", logoUrl: null, createdAt: "" }],
+          1,
+          1,
+        );
+      }
+      return pageResponse(makeTeams(12), 1, 52);
+    });
+    render(wrap(<TeamsPage />));
+    await screen.findByText("球队1");
+    await userEvent.selectOptions(
+      screen.getByLabelText("选择赛事"),
+      "1",
+    );
+    await waitFor(() =>
+      expect(
+        calls.some((c) => c.includes("/api/tournaments/1/teams")),
+      ).toBe(true),
+    );
+    expect(await screen.findByText("红狼")).toBeInTheDocument();
+  });
+
+  test("赛事筛选 URL 参数同步", async () => {
+    mockList((url: string) => {
+      if (url.includes("/api/tournaments/1/teams")) {
+        return pageResponse(
+          [{ id: 1, name: "红狼", shortName: "RED", logoUrl: null, createdAt: "" }],
+          1,
+          1,
+        );
+      }
+      return pageResponse(makeTeams(12), 1, 52);
+    });
+    render(wrap(<TeamsPage />, "/teams?tournamentId=1"));
+    expect(await screen.findByText("红狼")).toBeInTheDocument();
+    expect(screen.getByLabelText("选择赛事")).toHaveValue("1");
   });
 });
