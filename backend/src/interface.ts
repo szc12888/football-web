@@ -198,3 +198,17 @@ export interface PredictionItem extends Prediction {
   awayTeam: Team;
   result: PredictionResultValue;
 }
+
+export interface CommentItem {
+  id: number;
+  matchId: number;
+  content: string | null;
+  isDeleted: boolean;
+  createdAt: string;
+  author: { id: number; nickname: string };
+}
+
+export interface PagedComments {
+  data: CommentItem[];
+  pagination: { page: number; pageSize: number; total: number };
+}

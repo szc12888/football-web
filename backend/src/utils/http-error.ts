@@ -32,6 +32,7 @@ export const ERROR_CODES = {
   FAVORITE_TARGET_NOT_FOUND: "FAVORITE_TARGET_NOT_FOUND",
   FAVORITE_NOT_FOUND: "FAVORITE_NOT_FOUND",
   PREDICTION_LOCKED: "PREDICTION_LOCKED",
+  COMMENT_NOT_FOUND: "COMMENT_NOT_FOUND",
 } as const;
 
 export function notFound(code: string, label: string): AppError {
@@ -128,4 +129,8 @@ export function predictionLocked(): AppError {
     409,
     "比赛已开始，预测已锁定",
   );
+}
+
+export function commentNotFound(): AppError {
+  return new AppError(ERROR_CODES.COMMENT_NOT_FOUND, 404, "评论不存在");
 }
