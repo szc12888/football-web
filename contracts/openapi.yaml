@@ -799,6 +799,141 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
+  /api/me/predictions:
+    get:
+      operationId: listMyPredictions
+      summary: 我的预测列表（分页 + result 过滤）
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: result
+          in: query
+          schema:
+            $ref: "#/components/schemas/PredictionResultValue"
+      responses:
+        "200":
+          description: 预测列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PredictionItem"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+        "400":
+          description: 分页/result 非法
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+  /api/me/predictions/{matchId}:
+    put:
+      operationId: upsertPrediction
+      summary: 提交/修改预测（开赛前）
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PredictionInput"
+      responses:
+        "200":
+          description: 预测成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Prediction"
+        "400":
+          description: 比分/参数非法
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: 比赛不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "409":
+          description: 比赛已开始
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+    get:
+      operationId: getPredictionResult
+      summary: 我的预测 + 命中结果
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: matchId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: 预测与命中结果
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PredictionResult"
+        "400":
+          description: 参数非法
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: 比赛不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
   /api/admin/users:
     get:
       operationId: listUsers
@@ -1401,3 +1536,55 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/Player"
+    Prediction:
+      type: object
+      required:
+        [id, userId, matchId, homeScore, awayScore, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        userId: { type: integer }
+        matchId: { type: integer }
+        homeScore: { type: integer, minimum: 0, maximum: 99 }
+        awayScore: { type: integer, minimum: 0, maximum: 99 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    PredictionResultValue:
+      type: string
+      enum: [hit, miss, pending]
+    PredictionResult:
+      type: object
+      required: [prediction, matchStatus, result, directionHit]
+      properties:
+        prediction:
+          anyOf:
+            - $ref: "#/components/schemas/Prediction"
+            - type: "null"
+        matchStatus:
+          $ref: "#/components/schemas/MatchStatus"
+        result:
+          anyOf:
+            - $ref: "#/components/schemas/PredictionResultValue"
+            - type: "null"
+        directionHit:
+          type: boolean
+          nullable: true
+    PredictionItem:
+      allOf:
+        - $ref: "#/components/schemas/Prediction"
+        - type: object
+          required: [match, homeTeam, awayTeam, result]
+          properties:
+            match:
+              $ref: "#/components/schemas/Match"
+            homeTeam:
+              $ref: "#/components/schemas/Team"
+            awayTeam:
+              $ref: "#/components/schemas/Team"
+            result:
+              $ref: "#/components/schemas/PredictionResultValue"
+    PredictionInput:
+      type: object
+      required: [homeScore, awayScore]
+      properties:
+        homeScore: { type: integer, minimum: 0, maximum: 99 }
+        awayScore: { type: integer, minimum: 0, maximum: 99 }
