@@ -9,9 +9,13 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 vi.mock("next/link", () => ({
-  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
-    <a href={href}>{children}</a>
-  ),
+  default: ({
+    href,
+    children,
+  }: {
+    href: string;
+    children: React.ReactNode;
+  }) => <a href={href}>{children}</a>,
 }));
 
 import { useUser } from "@/lib/auth-context";
@@ -33,7 +37,10 @@ const loggedIn = {
 
 function mockFetch(
   mountBody: unknown,
-  submitImpl?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
+  submitImpl?: (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ) => Promise<Response>,
 ) {
   vi.spyOn(globalThis, "fetch").mockImplementation(
     (input: RequestInfo | URL, init?: RequestInit) => {
@@ -141,10 +148,14 @@ describe("PredictSection", () => {
       refetch: vi.fn(),
     });
     mockFetch(scheduled);
-    render(<PredictSection matchId={1} actualHomeScore={null} actualAwayScore={null} />);
-    expect(
-      await screen.findByText(/登录后参与比分预测/),
-    ).toBeInTheDocument();
+    render(
+      <PredictSection
+        matchId={1}
+        actualHomeScore={null}
+        actualAwayScore={null}
+      />,
+    );
+    expect(await screen.findByText(/登录后参与比分预测/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /登录/ })).toHaveAttribute(
       "href",
       "/login",
@@ -154,8 +165,9 @@ describe("PredictSection", () => {
   test("AC-F2: scheduled shows form, submit disables button and sends body", async () => {
     mockedUseUser.mockReturnValue(loggedIn);
     let putBody: string | undefined;
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(
-      (input: RequestInfo | URL, init?: RequestInit) => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
         if (init?.method === "PUT") {
           putBody = init.body as string | undefined;
           return Promise.resolve({
@@ -179,9 +191,14 @@ describe("PredictSection", () => {
           status: 200,
           json: async () => ({ data: scheduled }),
         } as unknown as Response);
-      },
+      });
+    render(
+      <PredictSection
+        matchId={1}
+        actualHomeScore={null}
+        actualAwayScore={null}
+      />,
     );
-    render(<PredictSection matchId={1} actualHomeScore={null} actualAwayScore={null} />);
     const home = await screen.findByLabelText(/主队比分/);
     const away = screen.getByLabelText(/客队比分/);
     await userEvent.type(home, "2");
@@ -216,7 +233,13 @@ describe("PredictSection", () => {
         } as unknown as Response);
       },
     );
-    render(<PredictSection matchId={1} actualHomeScore={null} actualAwayScore={null} />);
+    render(
+      <PredictSection
+        matchId={1}
+        actualHomeScore={null}
+        actualAwayScore={null}
+      />,
+    );
     const home = await screen.findByLabelText(/主队比分/);
     await userEvent.type(home, "2");
     await userEvent.type(screen.getByLabelText(/客队比分/), "1");
@@ -232,17 +255,31 @@ describe("PredictSection", () => {
   test("AC-F2: existing prediction prefills and shows 修改预测", async () => {
     mockedUseUser.mockReturnValue(loggedIn);
     mockFetch(scheduledWithPred);
-    render(<PredictSection matchId={1} actualHomeScore={null} actualAwayScore={null} />);
+    render(
+      <PredictSection
+        matchId={1}
+        actualHomeScore={null}
+        actualAwayScore={null}
+      />,
+    );
     const home = await screen.findByLabelText(/主队比分/);
     expect(home).toHaveValue(2);
     expect(screen.getByLabelText(/客队比分/)).toHaveValue(1);
-    expect(screen.getByRole("button", { name: /修改预测/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /修改预测/ }),
+    ).toBeInTheDocument();
   });
 
   test("AC-F3: locked match shows locked message not form", async () => {
     mockedUseUser.mockReturnValue(loggedIn);
     mockFetch(locked);
-    render(<PredictSection matchId={1} actualHomeScore={null} actualAwayScore={null} />);
+    render(
+      <PredictSection
+        matchId={1}
+        actualHomeScore={null}
+        actualAwayScore={null}
+      />,
+    );
     expect(
       await screen.findByText(/比赛进行中，预测已锁定/),
     ).toBeInTheDocument();
@@ -255,14 +292,26 @@ describe("PredictSection", () => {
   test("AC-F4: finished hit shows 命中 badge", async () => {
     mockedUseUser.mockReturnValue(loggedIn);
     mockFetch(finishedHit);
-    render(<PredictSection matchId={1} actualHomeScore={null} actualAwayScore={null} />);
+    render(
+      <PredictSection
+        matchId={1}
+        actualHomeScore={null}
+        actualAwayScore={null}
+      />,
+    );
     expect(await screen.findByText("命中")).toBeInTheDocument();
   });
 
   test("AC-F4: finished miss shows 未中 and 方向猜对", async () => {
     mockedUseUser.mockReturnValue(loggedIn);
     mockFetch(finishedMiss);
-    render(<PredictSection matchId={1} actualHomeScore={null} actualAwayScore={null} />);
+    render(
+      <PredictSection
+        matchId={1}
+        actualHomeScore={null}
+        actualAwayScore={null}
+      />,
+    );
     expect(await screen.findByText("未中")).toBeInTheDocument();
     expect(screen.getByText(/方向猜对/)).toBeInTheDocument();
   });
@@ -276,7 +325,13 @@ describe("PredictSection", () => {
         json: async () => ({}),
       } as unknown as Response),
     );
-    render(<PredictSection matchId={1} actualHomeScore={null} actualAwayScore={null} />);
+    render(
+      <PredictSection
+        matchId={1}
+        actualHomeScore={null}
+        actualAwayScore={null}
+      />,
+    );
     const home = await screen.findByLabelText(/主队比分/);
     await userEvent.type(home, "2");
     await userEvent.type(screen.getByLabelText(/客队比分/), "1");

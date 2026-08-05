@@ -123,5 +123,9 @@ export function favoriteTargetNotFound(): AppError {
 }
 
 export function predictionLocked(): AppError {
-  return new AppError(ERROR_CODES.PREDICTION_LOCKED, 409, "比赛已开始，预测已锁定");
+  return new AppError(
+    ERROR_CODES.PREDICTION_LOCKED,
+    409,
+    "比赛已开始，预测已锁定",
+  );
 }

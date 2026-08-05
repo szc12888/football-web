@@ -3,7 +3,11 @@
 import { useEffect, useReducer, useState } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
-import type { Pagination as PaginationInfo, PredictionItem, PredictionResultValue } from "@/lib/types";
+import type {
+  Pagination as PaginationInfo,
+  PredictionItem,
+  PredictionResultValue,
+} from "@/lib/types";
 import { ErrorState } from "./ErrorState";
 import { EmptyState } from "./EmptyState";
 import { Skeleton } from "./Skeleton";
@@ -30,7 +34,11 @@ function reducer(state: ListState, action: Action): ListState {
     case "error":
       return { status: "error", message: action.message };
     case "success":
-      return { status: "success", data: action.data, pagination: action.pagination };
+      return {
+        status: "success",
+        data: action.data,
+        pagination: action.pagination,
+      };
   }
 }
 
@@ -57,7 +65,10 @@ export function PredictionsSection() {
   useEffect(() => {
     const controller = new AbortController();
     dispatch({ type: "load" });
-    const qs = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+    const qs = new URLSearchParams({
+      page: String(page),
+      pageSize: String(PAGE_SIZE),
+    });
     if (result) qs.set("result", result);
     fetch(`/api/me/predictions?${qs.toString()}`, { signal: controller.signal })
       .then((res) => {
@@ -68,7 +79,11 @@ export function PredictionsSection() {
         }>;
       })
       .then((body) => {
-        dispatch({ type: "success", data: body.data, pagination: body.pagination });
+        dispatch({
+          type: "success",
+          data: body.data,
+          pagination: body.pagination,
+        });
       })
       .catch((err: unknown) => {
         if (err instanceof Error && err.name === "AbortError") return;

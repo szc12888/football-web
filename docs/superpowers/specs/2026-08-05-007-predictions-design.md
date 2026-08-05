@@ -49,19 +49,25 @@ CREATE INDEX IF NOT EXISTS idx_predictions_user_updated
 
 ```ts
 interface Prediction {
-  id: number; userId: number; matchId: number;
-  homeScore: number; awayScore: number;
-  createdAt: string; updatedAt: string;
+  id: number;
+  userId: number;
+  matchId: number;
+  homeScore: number;
+  awayScore: number;
+  createdAt: string;
+  updatedAt: string;
 }
 type PredictionResultValue = "hit" | "miss" | "pending";
 interface PredictionResult {
   prediction: Prediction | null;
   matchStatus: MatchStatus;
-  result: PredictionResultValue | null;      // null = 未预测
+  result: PredictionResultValue | null; // null = 未预测
   directionHit: boolean | null;
 }
 interface PredictionItem extends Prediction {
-  match: Match; homeTeam: Team; awayTeam: Team;
+  match: Match;
+  homeTeam: Team;
+  awayTeam: Team;
   result: PredictionResultValue;
 }
 ```
@@ -70,13 +76,14 @@ interface PredictionItem extends Prediction {
 
 全部需登录（requireUser，未登录 401 UNAUTHORIZED）；只操作 ctx.user.id 数据（无越权面）。
 
-| 方法 | 路径 | 说明 | 成功 | 错误 |
-|---|---|---|---|---|
-| PUT | `/api/me/predictions/{matchId}` | upsert 预测 | 200 `{ data: Prediction }` | 400 比分非法 / 404 比赛不存在 / 409 PREDICTION_LOCKED |
-| GET | `/api/me/predictions/{matchId}` | 我的预测 + 命中结果 | 200 `{ data: PredictionResult }` | 404 比赛不存在 |
-| GET | `/api/me/predictions?page=&pageSize=&result=` | 我的预测列表（分页+过滤） | 200 `{ data: PredictionItem[]; pagination }` | 400 分页/result 非法 |
+| 方法 | 路径                                          | 说明                      | 成功                                         | 错误                                                  |
+| ---- | --------------------------------------------- | ------------------------- | -------------------------------------------- | ----------------------------------------------------- |
+| PUT  | `/api/me/predictions/{matchId}`               | upsert 预测               | 200 `{ data: Prediction }`                   | 400 比分非法 / 404 比赛不存在 / 409 PREDICTION_LOCKED |
+| GET  | `/api/me/predictions/{matchId}`               | 我的预测 + 命中结果       | 200 `{ data: PredictionResult }`             | 404 比赛不存在                                        |
+| GET  | `/api/me/predictions?page=&pageSize=&result=` | 我的预测列表（分页+过滤） | 200 `{ data: PredictionItem[]; pagination }` | 400 分页/result 非法                                  |
 
 细节：
+
 - PUT：homeScore/awayScore 0-99 整数（400 INVALID_QUERY）；matchId 404 MATCH_NOT_FOUND；开赛 409 PREDICTION_LOCKED（message "比赛已开始，预测已锁定"）
 - 事务：BEGIN IMMEDIATE → 读 match（404/开赛校验）→ ON CONFLICT upsert → COMMIT
 - GET 单个：result 判定见决策 3；directionHit = 完赛时 主队进球>客队=胜/相等=平/少=负 与预测方向比较
@@ -86,6 +93,7 @@ interface PredictionItem extends Prediction {
 ## 5. 前端
 
 ### 比赛详情页 PredictSection（client，插在比分 header 与 TeamCard 之间）
+
 - 挂载 `GET /api/me/predictions/{matchId}`（AbortController）
 - 未登录：提示"登录后参与比分预测"→ 跳 /login
 - matchStatus 驱动（决策 9）：
@@ -96,6 +104,7 @@ interface PredictionItem extends Prediction {
 - pending 锁 + AbortController（防双击/卸载竞态）
 
 ### /me 个人中心 PredictionsSection（与 FavoritesSection 并列）
+
 - Tab：全部 / 命中 / 未中 / 待定（`?result=` URL 参数，SQL 过滤）
 - 待定 Tab 内按 matchStatus 细分徽章"未开始"/"进行中"（决策 11）
 - 列表行：对阵（队名链接）+ 我的预测 vs 实际比分 + 结果徽章 + 点击跳比赛详情
@@ -104,6 +113,7 @@ interface PredictionItem extends Prediction {
 ## 6. 测试
 
 ### 后端（HTTP 契约 + 独立并发脚本）
+
 - 401：未登录调 3 端点
 - 400：比分 -1/100/1.5/"abc"；result 非法值；分页参数
 - 404：比赛不存在（PUT/GET 单个）
@@ -115,6 +125,7 @@ interface PredictionItem extends Prediction {
 - **并发脚本**（独立 `scripts/concurrency-prediction.mjs`）：10 并发 PUT 同用户同场 → 断言 DB 仅 1 条 + 全部 200 + 无 500；开赛后并发 → 全 409 无新增。输出运行结果（可截图）
 
 ### 前端
+
 - PredictSection：未登录跳转 / 可预测表单提交成功禁用 / 409 切锁定 / in_progress 锁定展示 / finished 命中徽章 + directionHit / 网络错误恢复
 - PredictionsSection：Tab 过滤（result URL 参数）、分页、四态、"未开始/进行中"细分徽章
 

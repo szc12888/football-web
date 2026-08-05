@@ -108,7 +108,9 @@ export function PredictSection({
         setError("");
       } else {
         setError(
-          err instanceof Error && err.message ? err.message : "提交失败，请重试",
+          err instanceof Error && err.message
+            ? err.message
+            : "提交失败，请重试",
         );
       }
     } finally {
@@ -249,46 +251,47 @@ export function PredictSection({
           ) : matchStatus === "finished" ? (
             data?.prediction ? (
               <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 dark:border-slate-700 dark:bg-slate-800">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="flex flex-col">
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
-                      我的预测
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 dark:border-slate-700 dark:bg-slate-800">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="flex flex-col">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        我的预测
+                      </span>
+                      <b className="text-lg font-bold tabular-nums text-slate-900 dark:text-white">
+                        {data.prediction.homeScore} :{" "}
+                        {data.prediction.awayScore}
+                      </b>
                     </span>
-                    <b className="text-lg font-bold tabular-nums text-slate-900 dark:text-white">
-                      {data.prediction.homeScore} : {data.prediction.awayScore}
-                    </b>
-                  </span>
-                  <span aria-hidden="true" className="text-slate-400">
-                    →
-                  </span>
-                  <span className="flex flex-col">
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
-                      实际比分
+                    <span aria-hidden="true" className="text-slate-400">
+                      →
                     </span>
-                    <b className="text-lg font-bold tabular-nums text-slate-900 dark:text-white">
-                      {actualHomeScore !== null && actualAwayScore !== null
-                        ? `${actualHomeScore} : ${actualAwayScore}`
-                        : "vs"}
-                    </b>
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`rounded-full px-3 py-1 text-xs font-semibold text-white ${
-                      data.result === "hit" ? "bg-emerald-600" : "bg-rose-600"
-                    }`}
-                  >
-                    {data.result === "hit" ? "命中" : "未中"}
-                  </span>
-                  {data.result === "miss" && data.directionHit && (
-                    <span className="rounded-full border border-emerald-600 px-3 py-1 text-xs font-semibold text-emerald-600 dark:border-emerald-500 dark:text-emerald-400">
-                      方向猜对
+                    <span className="flex flex-col">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">
+                        实际比分
+                      </span>
+                      <b className="text-lg font-bold tabular-nums text-slate-900 dark:text-white">
+                        {actualHomeScore !== null && actualAwayScore !== null
+                          ? `${actualHomeScore} : ${actualAwayScore}`
+                          : "vs"}
+                      </b>
                     </span>
-                  )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs font-semibold text-white ${
+                        data.result === "hit" ? "bg-emerald-600" : "bg-rose-600"
+                      }`}
+                    >
+                      {data.result === "hit" ? "命中" : "未中"}
+                    </span>
+                    {data.result === "miss" && data.directionHit && (
+                      <span className="rounded-full border border-emerald-600 px-3 py-1 text-xs font-semibold text-emerald-600 dark:border-emerald-500 dark:text-emerald-400">
+                        方向猜对
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
             ) : (
               <div className="flex flex-col items-center gap-3 py-5 text-center">
                 <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">

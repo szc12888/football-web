@@ -59,7 +59,9 @@ async function login(baseUrl, username, password) {
 
 function countRows(dbPath, matchId) {
   const db = new DatabaseSync(dbPath);
-  const n = db.prepare("SELECT COUNT(*) AS n FROM predictions WHERE match_id = ?").get(matchId).n;
+  const n = db
+    .prepare("SELECT COUNT(*) AS n FROM predictions WHERE match_id = ?")
+    .get(matchId).n;
   db.close();
   return n;
 }
@@ -91,7 +93,9 @@ async function runScenario(baseUrl, cookie, matchId, body, expectStatus) {
     ),
   );
   const statuses = results.map((r) => r.status);
-  const bodies = await Promise.all(results.map((r) => r.json().catch(() => ({}))));
+  const bodies = await Promise.all(
+    results.map((r) => r.json().catch(() => ({}))),
+  );
   return { statuses, bodies };
 }
 
@@ -104,7 +108,13 @@ async function main() {
 
     // 场景1：scheduled 可预测，10 并发
     makePredictable(dbPath, 5);
-    const s1 = await runScenario(baseUrl, cookie, 5, { homeScore: 2, awayScore: 1 }, 200);
+    const s1 = await runScenario(
+      baseUrl,
+      cookie,
+      5,
+      { homeScore: 2, awayScore: 1 },
+      200,
+    );
     const rows1 = countRows(dbPath, 5);
     const s1All200 = s1.statuses.every((s) => s === 200);
     const s1No500 = s1.statuses.every((s) => s < 500);
@@ -119,7 +129,13 @@ async function main() {
 
     // 场景2：开赛锁定，10 并发
     makeLocked(dbPath, 6);
-    const s2 = await runScenario(baseUrl, cookie, 6, { homeScore: 1, awayScore: 0 }, 409);
+    const s2 = await runScenario(
+      baseUrl,
+      cookie,
+      6,
+      { homeScore: 1, awayScore: 0 },
+      409,
+    );
     const rows2 = countRows(dbPath, 6);
     const s2All409 = s2.statuses.every((s) => s === 409);
     const s2Codes = s2.bodies.map((b) => b.error?.code);
