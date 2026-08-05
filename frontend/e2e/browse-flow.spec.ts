@@ -46,15 +46,16 @@ test("AC-22: match detail shows teams, badge, and score aria-label", async ({
   page,
 }) => {
   await page.goto("/matches/1");
-  await expect(page.getByText("红狼")).toBeVisible();
-  await expect(page.getByText("蓝鹰")).toBeVisible();
-  await expect(page.getByText("已结束")).toBeVisible();
-  await expect(page.getByLabel("2 比 1")).toBeVisible();
+  // 头部与球队卡均含队名链接，取第一个（RSC flight payload 可能含重复文本）
+  await expect(page.getByText("红狼").first()).toBeVisible();
+  await expect(page.getByText("蓝鹰").first()).toBeVisible();
+  await expect(page.getByText("已结束").first()).toBeVisible();
+  await expect(page.getByLabel("2 比 1").first()).toBeVisible();
 });
 
 test("AC-22: scheduled match shows status without score", async ({ page }) => {
   await page.goto("/matches/4");
-  await expect(page.getByText("未开始")).toBeVisible();
+  await expect(page.getByText("未开始").first()).toBeVisible();
   await expect(page.locator('[aria-label$="比"]')).toHaveCount(0);
 });
 
