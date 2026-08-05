@@ -20,6 +20,9 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/FavoritesSection", () => ({
   FavoritesSection: () => null,
 }));
+vi.mock("@/components/PredictionsSection", () => ({
+  PredictionsSection: () => null,
+}));
 
 import { apiPatch } from "@/lib/api.client";
 import { ApiError } from "@/lib/api-error";

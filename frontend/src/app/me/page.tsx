@@ -7,6 +7,7 @@ import { apiPatch } from "@/lib/api.client";
 import { ApiError } from "@/lib/api-error";
 import type { UserProfile } from "@/lib/types";
 import { FavoritesSection } from "@/components/FavoritesSection";
+import { PredictionsSection } from "@/components/PredictionsSection";
 import { focusRing } from "@/lib/focus-ring";
 
 const inputClass = `w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition-colors focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500 ${focusRing}`;
@@ -223,6 +224,10 @@ export default function MePage() {
 
         <section className="mt-6">
           <FavoritesSection />
+        </section>
+
+        <section className="mt-6">
+          <PredictionsSection />
         </section>
       </main>
     </div>
