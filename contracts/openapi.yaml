@@ -527,6 +527,154 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
+  /api/me/favorites:
+    get:
+      summary: 我的收藏列表（分页）
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: type
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/FavoriteType"
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: 收藏列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PagedFavorites"
+        "400":
+          description: 缺 type / 非法 type / 分页参数非法
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+  /api/me/favorites/{type}/{id}:
+    get:
+      summary: 查询是否已收藏
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/FavoriteType"
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: 是否已收藏
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FavoriteStatus"
+        "400":
+          description: 非法 type / id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: 目标不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+    put:
+      summary: 收藏（幂等）
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/FavoriteType"
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: 收藏成功（已存在也 200）
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/FavoriteItem"
+        "400":
+          description: 非法 type / id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: 目标不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+    delete:
+      summary: 取消收藏（幂等）
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/FavoriteType"
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "204":
+          description: 已取消（未收藏也 204）
+        "400":
+          description: 非法 type / id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
   /api/admin/users:
     get:
       operationId: listUsers
@@ -1054,3 +1202,51 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BracketMatch"
+    FavoriteType:
+      type: string
+      enum: [match, team]
+    FavoriteMatchItem:
+      type: object
+      required: [id, userId, targetType, targetId, createdAt, match]
+      properties:
+        id: { type: integer }
+        userId: { type: integer }
+        targetType: { type: string, enum: [match] }
+        targetId: { type: integer }
+        createdAt: { type: string, format: date-time }
+        match:
+          $ref: "#/components/schemas/Match"
+    FavoriteTeamItem:
+      type: object
+      required: [id, userId, targetType, targetId, createdAt, team]
+      properties:
+        id: { type: integer }
+        userId: { type: integer }
+        targetType: { type: string, enum: [team] }
+        targetId: { type: integer }
+        createdAt: { type: string, format: date-time }
+        team:
+          $ref: "#/components/schemas/Team"
+    FavoriteItem:
+      oneOf:
+        - $ref: "#/components/schemas/FavoriteMatchItem"
+        - $ref: "#/components/schemas/FavoriteTeamItem"
+    PagedFavorites:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/FavoriteItem"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+    FavoriteStatus:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [isFavorite]
+          properties:
+            isFavorite: { type: boolean }
