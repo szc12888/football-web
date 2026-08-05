@@ -1,11 +1,170 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { apiGet } from "@/lib/api.server";
 import { ApiError } from "@/lib/api-error";
-import type { Match, Team } from "@/lib/types";
+import type { Match, MatchListResponse, TeamDetail } from "@/lib/types";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ScoreBoard } from "@/components/ScoreBoard";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { formatKickoffAt } from "@/lib/format";
+import { focusRing } from "@/lib/focus-ring";
+
+type FormResult = "胜" | "平" | "负";
+
+function computeForm(teamId: number, matches: Match[]): FormResult[] {
+  return matches
+    .filter((m) => m.status === "finished")
+    .map((m) => {
+      const isHome = m.homeTeamId === teamId;
+      const forGoals = isHome ? m.homeScore : m.awayScore;
+      const againstGoals = isHome ? m.awayScore : m.homeScore;
+      if (forGoals === null || againstGoals === null) return "平" as const;
+      if (forGoals > againstGoals) return "胜" as const;
+      if (forGoals < againstGoals) return "负" as const;
+      return "平" as const;
+    });
+}
+
+function TeamCard({
+  team,
+  form,
+  role,
+}: {
+  team: TeamDetail;
+  form: FormResult[];
+  role: "主队" | "客队";
+}) {
+  const formClass: Record<FormResult, string> = {
+    胜: "bg-emerald-600 text-white",
+    平: "bg-slate-500 text-white",
+    负: "bg-rose-600 text-white",
+  };
+  return (
+    <article className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="h-1 bg-gradient-to-r from-emerald-600 to-emerald-500" />
+      <div className="flex min-w-0 flex-1 flex-col p-5 sm:p-6">
+        <div className="mb-4 flex items-center gap-3">
+          <div
+            className="flex h-[50px] w-[50px] flex-none items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-[21px] font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_3px_8px_rgba(15,107,46,0.3)]"
+            aria-hidden="true"
+          >
+            {team.name.charAt(0)}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/teams/${team.id}`}
+                className={`truncate text-lg font-bold text-slate-900 hover:text-emerald-600 dark:text-white dark:hover:text-emerald-400 ${focusRing} rounded`}
+              >
+                {team.name}
+              </Link>
+              <span className="flex-none rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold tracking-wide text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+                {team.shortName}
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              {role} · {team.players.length} 名球员
+            </p>
+          </div>
+        </div>
+
+        <section className="border-t border-slate-200 pt-3.5 dark:border-slate-700">
+          <div className="mb-2">
+            <span className="text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400">
+              所属赛事
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {team.tournaments.length === 0 ? (
+              <span className="text-xs text-slate-400 dark:text-slate-500">
+                暂无
+              </span>
+            ) : (
+              team.tournaments.map((t) => (
+                <Link
+                  key={t.id}
+                  href={`/tournaments/${t.id}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-emerald-500 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-400 ${focusRing}`}
+                >
+                  <span
+                    className="h-1.5 w-1.5 rounded-full bg-emerald-600"
+                    aria-hidden="true"
+                  />
+                  {t.name} · {t.year}
+                </Link>
+              ))
+            )}
+          </div>
+        </section>
+
+        <section className="border-t border-slate-200 pt-3.5 dark:border-slate-700">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400">
+              近期战绩
+            </span>
+            <span className="text-xs text-slate-400 dark:text-slate-500">
+              最近 {form.length} 场
+            </span>
+          </div>
+          <div className="flex gap-2">
+            {form.length === 0 ? (
+              <span className="text-xs text-slate-400 dark:text-slate-500">
+                暂无完赛记录
+              </span>
+            ) : (
+              form.slice(0, 3).map((r, i) => (
+                <span
+                  key={i}
+                  className={`flex h-[26px] w-[42px] items-center justify-center rounded-lg text-[13px] font-bold ${formClass[r]}`}
+                >
+                  {r}
+                </span>
+              ))
+            )}
+          </div>
+        </section>
+
+        <section className="flex-1 border-t border-slate-200 pt-3.5 dark:border-slate-700">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400">
+              球员名单
+            </span>
+            <span className="text-xs text-slate-400 dark:text-slate-500">
+              {team.players.length} 人
+            </span>
+          </div>
+          {team.players.length === 0 ? (
+            <div className="rounded-xl border-1.5 border-dashed border-slate-300 px-3 py-5 text-center text-[13px] text-slate-400 dark:border-slate-600 dark:text-slate-500">
+              暂无球员数据
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+              {team.players.map((p) => (
+                <div
+                  key={p.id}
+                  className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  <span
+                    className={`flex h-7 w-7 flex-none items-center justify-center rounded-lg font-mono text-xs font-bold tabular-nums ${
+                      p.position === "GK"
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                        : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                    }`}
+                  >
+                    {p.number}
+                  </span>
+                  <span className="truncate text-[13.5px] text-slate-900 dark:text-white">
+                    {p.name}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </article>
+  );
+}
 
 export default async function MatchDetailPage({
   params,
@@ -23,64 +182,112 @@ export default async function MatchDetailPage({
     if (err instanceof ApiError && err.status === 404) notFound();
     throw err;
   }
-  const [homeRes, awayRes] = await Promise.all([
-    apiGet<{ data: Team }>(`/api/teams/${match.homeTeamId}`, {
+  const [homeRes, awayRes, homeFormRes, awayFormRes] = await Promise.all([
+    apiGet<{ data: TeamDetail }>(`/api/teams/${match.homeTeamId}`, {
       revalidate: 30,
     }),
-    apiGet<{ data: Team }>(`/api/teams/${match.awayTeamId}`, {
+    apiGet<{ data: TeamDetail }>(`/api/teams/${match.awayTeamId}`, {
       revalidate: 30,
     }),
+    apiGet<MatchListResponse>(
+      `/api/matches?teamId=${match.homeTeamId}&status=finished&pageSize=3`,
+      { revalidate: 30 },
+    ),
+    apiGet<MatchListResponse>(
+      `/api/matches?teamId=${match.awayTeamId}&status=finished&pageSize=3`,
+      { revalidate: 30 },
+    ),
   ]);
   const home = homeRes.data;
   const away = awayRes.data;
+  const homeForm = computeForm(match.homeTeamId, homeFormRes.data);
+  const awayForm = computeForm(match.awayTeamId, awayFormRes.data);
   const showScore =
     match.status === "finished" || match.status === "in_progress";
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10 sm:px-10 sm:py-16">
-      <header className="mb-8 flex items-center justify-between border-b border-slate-200 pb-8 dark:border-slate-800">
-        <div className="flex items-center gap-4">
-          <span className="text-2xl font-bold text-slate-900 dark:text-white">
-            {home.name}
-          </span>
-          {showScore && match.homeScore !== null && match.awayScore !== null ? (
-            <ScoreBoard
-              homeScore={match.homeScore}
-              awayScore={match.awayScore}
-            />
-          ) : (
-            <span className="text-slate-400">vs</span>
-          )}
-          <span className="text-2xl font-bold text-slate-900 dark:text-white">
-            {away.name}
-          </span>
-        </div>
-        <div className="flex items-center gap-3">
+    <main className="mx-auto max-w-[1080px] px-5 pb-12 pt-7 sm:px-6">
+      <section className="relative mb-7 overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-7">
+        <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-600 to-emerald-500" />
+        <div className="mb-4 flex items-center justify-between">
           <StatusBadge status={match.status} />
           <FavoriteButton type="match" targetId={match.id} />
         </div>
-      </header>
-      <dl className="grid grid-cols-2 gap-4 text-sm">
-        <div>
-          <dt className="text-slate-500 dark:text-slate-400">开球时间</dt>
-          <dd>
-            <time dateTime={match.kickoffAt}>
-              {formatKickoffAt(match.kickoffAt)}
-            </time>
-          </dd>
+        <div className="flex items-center justify-center gap-6 py-1 sm:gap-10">
+          <Link
+            href={`/teams/${match.homeTeamId}`}
+            className={`flex min-w-0 max-w-[300px] flex-1 items-center gap-3 ${focusRing} rounded`}
+          >
+            <span
+              className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-[17px] font-bold text-white shadow-sm"
+              aria-hidden="true"
+            >
+              {home.name.charAt(0)}
+            </span>
+            <span className="truncate text-lg font-semibold text-slate-900 hover:text-emerald-600 dark:text-white dark:hover:text-emerald-400">
+              {home.name}
+            </span>
+          </Link>
+          <div
+            className="flex items-center gap-3.5 text-[46px] font-extrabold tabular-nums text-slate-400 dark:text-slate-500"
+            aria-label={
+              showScore &&
+              match.homeScore !== null &&
+              match.awayScore !== null
+                ? `${match.homeScore} 比 ${match.awayScore}`
+                : undefined
+            }
+          >
+            {showScore && match.homeScore !== null && match.awayScore !== null ? (
+              <>
+                <span className="text-slate-900 dark:text-white">
+                  {match.homeScore}
+                </span>
+                <span aria-hidden="true">:</span>
+                <span className="text-slate-900 dark:text-white">
+                  {match.awayScore}
+                </span>
+              </>
+            ) : (
+              <span className="text-2xl font-semibold text-slate-400">
+                vs
+              </span>
+            )}
+          </div>
+          <Link
+            href={`/teams/${match.awayTeamId}`}
+            className={`flex min-w-0 max-w-[300px] flex-1 items-center justify-end gap-3 text-right ${focusRing} rounded`}
+          >
+            <span className="truncate text-lg font-semibold text-slate-900 hover:text-emerald-600 dark:text-white dark:hover:text-emerald-400">
+              {away.name}
+            </span>
+            <span
+              className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-[17px] font-bold text-white shadow-sm"
+              aria-hidden="true"
+            >
+              {away.name.charAt(0)}
+            </span>
+          </Link>
         </div>
-        {match.stage && (
-          <div>
-            <dt className="text-slate-500 dark:text-slate-400">阶段</dt>
-            <dd>{match.stage}</dd>
-          </div>
-        )}
-        {match.round && (
-          <div>
-            <dt className="text-slate-500 dark:text-slate-400">轮次</dt>
-            <dd>{match.round}</dd>
-          </div>
-        )}
-      </dl>
+        <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 border-t border-dashed border-slate-200 pt-3.5 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+          <span>{formatKickoffAt(match.kickoffAt)}</span>
+          {match.stage && (
+            <>
+              <span aria-hidden="true" className="opacity-55">
+                |
+              </span>
+              <span>
+                {match.stage}
+                {match.round ? ` · 第 ${match.round} 轮` : ""}
+              </span>
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="grid gap-5 sm:gap-7 lg:grid-cols-2">
+        <TeamCard team={home} form={homeForm} role="主队" />
+        <TeamCard team={away} form={awayForm} role="客队" />
+      </section>
     </main>
   );
 }
