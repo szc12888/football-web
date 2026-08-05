@@ -4,6 +4,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mkdtempSync, rmSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 
 const BACKEND_DIR = join(import.meta.dirname, "..");
 let server: ChildProcess | null = null;
@@ -146,22 +147,58 @@ test("AC-06: GET /api/players?teamId= sorted by position", async () => {
   }
 });
 
-test("AC-07: seed idempotent across two starts", async () => {
-  await startServer();
-  const p1 = server;
-  const r1 = await fetch(`${baseUrl}/api/teams/1`).then((r) => r.json());
-  const players1 = r1.data.players.length;
-  p1?.kill("SIGTERM");
+async function startAndStop(dbPath: string): Promise<void> {
+  const port = String(7900 + Math.floor(Math.random() * 999));
+  const proc = spawn(process.execPath, [join(BACKEND_DIR, "bootstrap.js")], {
+    cwd: BACKEND_DIR,
+    env: {
+      ...process.env,
+      NODE_ENV: "production",
+      COOKIE_SECURE: "false",
+      BACKEND_PORT: port,
+      DATABASE_PATH: dbPath,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  proc.stdout?.on("data", () => {});
+  proc.stderr?.on("data", () => {});
+  const deadline = Date.now() + 15000;
+  const url = `http://127.0.0.1:${port}/api/health`;
+  while (Date.now() < deadline) {
+    try {
+      const r = await fetch(url);
+      if (r.ok) break;
+    } catch {}
+    await new Promise((res) => setTimeout(res, 150));
+  }
+  proc.kill("SIGTERM");
   await new Promise((res) => setTimeout(res, 500));
-  await startServer();
+}
+
+function countRows(dbPath: string, table: string): number {
+  const db = new DatabaseSync(dbPath);
+  const n = (
+    db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }
+  ).n;
+  db.close();
+  return n;
+}
+
+test("AC-07: seed idempotent across two starts", async () => {
+  const dbDir = mkdtempSync(join(tmpdir(), "006b-seed-"));
+  const dbPath = join(dbDir, "seed.sqlite");
   try {
-    const r2 = await fetch(`${baseUrl}/api/teams/1`).then((r) => r.json());
-    assert.equal(r2.data.players.length, players1);
-    const tt = await fetch(`${baseUrl}/api/tournaments/1/teams`).then((r) =>
-      r.json(),
-    );
-    assert.equal(tt.pagination.total, 4);
+    await startAndStop(dbPath);
+    const players1 = countRows(dbPath, "players");
+    const tt1 = countRows(dbPath, "tournament_teams");
+    assert.equal(players1, 22);
+    assert.equal(tt1, 52);
+    await startAndStop(dbPath);
+    assert.equal(countRows(dbPath, "players"), players1);
+    assert.equal(countRows(dbPath, "tournament_teams"), tt1);
   } finally {
-    stopServer();
+    try {
+      rmSync(dbDir, { force: true, recursive: true });
+    } catch {}
   }
 });
