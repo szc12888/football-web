@@ -29,8 +29,10 @@ export default function LoginPage() {
         username: username.trim(),
         password,
       });
-      refetch();
+      // 先发起导航再刷新登录态：避免 refetch 的 setState 与 push 的
+      // 导航 transition 竞争导致偶发不跳转（真实 bug：登录成功但停留本页）
       router.push("/");
+      refetch();
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);

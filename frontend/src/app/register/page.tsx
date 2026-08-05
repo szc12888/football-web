@@ -39,8 +39,9 @@ export default function RegisterPage() {
         password,
         nickname: nickname.trim() || undefined,
       });
-      refetch();
+      // 先导航再刷新登录态（与 login 页同：避免 transition 竞争偶发不跳转）
       router.push("/");
+      refetch();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "网络错误，请重试");
     } finally {
