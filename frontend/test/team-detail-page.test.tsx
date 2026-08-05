@@ -1,5 +1,5 @@
 import { describe, test, expect, vi } from "vitest";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 
 vi.mock("@/lib/api.server", () => ({
   apiGet: vi.fn(),
@@ -11,27 +11,83 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
+vi.mock("@/components/FavoriteButton", () => ({
+  FavoriteButton: () => null,
+}));
+vi.mock("@/components/MatchListSection", () => ({
+  MatchListSection: () => <div>比赛列表</div>,
+}));
+vi.mock("next/link", () => ({
+  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
+
 import { apiGet } from "@/lib/api.server";
 import { notFound } from "next/navigation";
 import { ApiError } from "@/lib/api-error";
 
+const detail = {
+  id: 1,
+  name: "红狼",
+  shortName: "RED",
+  logoUrl: null,
+  createdAt: "2026-07-01T00:00:00Z",
+  tournaments: [
+    {
+      id: 1,
+      name: "示例超级杯",
+      year: "2026",
+      country: "CN",
+      createdAt: "2026-07-01T00:00:00Z",
+    },
+  ],
+  players: [
+    { id: 1, teamId: 1, name: "阿力", position: "GK", number: 1, createdAt: "" },
+    { id: 2, teamId: 1, name: "赵盾", position: "DF", number: 2, createdAt: "" },
+  ],
+};
+
 describe("teams/[id] page", () => {
   test("AC-21: SSR renders name/shortName + match section", async () => {
-    vi.mocked(apiGet).mockResolvedValueOnce({
-      data: {
-        id: 1,
-        name: "红狼",
-        shortName: "RED",
-        logoUrl: null,
-        createdAt: "2026-07-01T00:00:00Z",
-      },
-    });
+    vi.mocked(apiGet).mockResolvedValueOnce({ data: detail });
     const Page = (await import("@/app/teams/[id]/page")).default;
     const { container } = render(
       await Page({ params: Promise.resolve({ id: "1" }) }),
     );
     expect(container.textContent).toContain("红狼");
     expect(container.textContent).toContain("RED");
+  });
+
+  test("AC-F1: shows player list grouped by position", async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce({ data: detail });
+    const Page = (await import("@/app/teams/[id]/page")).default;
+    render(await Page({ params: Promise.resolve({ id: "1" }) }));
+    expect(screen.getByText("球员名单")).toBeInTheDocument();
+    expect(screen.getByText("门将")).toBeInTheDocument();
+    expect(screen.getByText("后卫")).toBeInTheDocument();
+    expect(screen.getByText("阿力")).toBeInTheDocument();
+    expect(screen.getByText("赵盾")).toBeInTheDocument();
+    expect(screen.getByText("共 2 人")).toBeInTheDocument();
+  });
+
+  test("AC-F2: shows tournament chips linking to tournament page", async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce({ data: detail });
+    const Page = (await import("@/app/teams/[id]/page")).default;
+    render(await Page({ params: Promise.resolve({ id: "1" }) }));
+    expect(screen.getByRole("link", { name: /示例超级杯/ })).toHaveAttribute(
+      "href",
+      "/tournaments/1",
+    );
+  });
+
+  test("AC-F1: empty players shows placeholder", async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce({
+      data: { ...detail, players: [] },
+    });
+    const Page = (await import("@/app/teams/[id]/page")).default;
+    render(await Page({ params: Promise.resolve({ id: "6" }) }));
+    expect(screen.getByText("暂无球员数据")).toBeInTheDocument();
   });
 
   test("AC-23: 404 response triggers notFound", async () => {
