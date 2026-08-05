@@ -394,15 +394,16 @@ export class DatabaseService {
     ).n;
     if (commentCount === 0) {
       db.exec(`
-        INSERT INTO comments (match_id, user_id, content)
-        SELECT v.match_id, u.id, v.content
-        FROM (VALUES
+        WITH v(match_id, username, content) AS (VALUES
           (1, 'alice', '红狼这防守滴水不漏，2:1 赢得漂亮！'),
           (1, 'bob', '蓝鹰可惜了，下半场机会不少'),
           (2, 'carol', '0:0 闷平，金狮需要调整锋线'),
           (11, 'alice', '阿根廷这届状态绝了！'),
           (11, 'bob', '梅西状态在线，决赛见分晓')
-        ) AS v(match_id, username, content)
+        )
+        INSERT INTO comments (match_id, user_id, content)
+        SELECT v.match_id, u.id, v.content
+        FROM v
         JOIN users u ON u.username = v.username
         WHERE EXISTS (SELECT 1 FROM matches WHERE id = v.match_id);
       `);
