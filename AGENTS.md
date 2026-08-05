@@ -155,8 +155,10 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
 - **003 后端**：**完成并 CI 绿，已 holistic review 打磨**。实现计划 `docs/superpowers/plans/2026-07-23-003-user-identity-backend.md`（20 任务全完）。提交区间 `45b1df6..a54b2c2`（dev）。40/40 测试通过（17 旧 + 23 新）。AC-01..18（后端）均有 HTTP 契约测试证据。
 - **004 后端**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-23-004-match-result-entry-backend.md`（10 任务全完）。提交区间 `c6a0847..bdd8574`（dev）。后端测试全绿（002/003 既有 + 004 新增 15 条 AC）。AC-01..15（后端）均有 HTTP 契约测试证据。004 前端 admin 录入页留待后续前端块。
 - **003b 前端 UI**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-23-003b-frontend-ui.md`（10 任务全完）。登录页 `/login`、注册页 `/register`、个人中心 `/me`（改昵称+改密码）、全局 Header（登录态）。组件测试覆盖 Header + 3 页面。E2E 1 条核心路径。登录页 + 注册页由 **Open Design** 生成 UI（足球绿 #1B8C3E 设计语言，11/11+12/12 anti-slop 检查通过）。全站支持亮色/暗色/跟随系统三态切换（`ThemeToggle` + Tailwind v4 class-based dark mode）。004b 前端 admin 录入页留待后续。
-- **005a 积分榜**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-26-005a-standings.md`（7 任务全完）。后端 `StandingsService` 积分计算+三级排序+并列排名；`StandingsController` `GET /api/standings` 公开端点；OpenAPI 新增 standings 路径。前端 `/standings` 页面 SSR，筛选器客户端交互（URL 同步），暗色模式适配。后端 6/6 测试通过，前端 7/7 测试通过。AC-01..AC-06 全部验收。
-- **005b 淘汰赛对阵图**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-27-005b-bracket.md`（8 任务全完）。提交区间 `713a477..04b5fe6`（dev）。后端 `BracketService` 从 matches 读淘汰赛按 stage 分组；`BracketController` `GET /api/bracket` 公开端点；OpenAPI 新增 bracket 路径；种子数据新增 4 场淘汰赛。前端 `/bracket` 页面树形对阵图（SVG 连接线），SSR/四态/暗色模式适配；Header 新增"对阵图"链接。后端 4/4 测试通过，前端 6/6 测试通过。AC-01..AC-07 全部验收。
+- **005a 积分榜**：**完成并 CI 绿，UI 已 OD 重设计**。后端 `StandingsService` 积分计算+三级排序+并列排名；`GET /api/standings` + `GET /api/tournaments/stages` 公开端点；OpenAPI 完整。前端 `/standings` 由 **Open Design** 重设计：赛事名称下拉 + 小组下拉（URL 同步）+ 品牌绿表头（中英双语列标）+ 前三名绿色徽章 + 斑马纹 + 四态（骨架/空/错误/成功）。AC-01..AC-06 全部验收。
+- **005b 淘汰赛对阵图**：**完成并 CI 绿，UI 已 OD 重设计**。后端 `BracketService` 按 stage 读淘汰赛；`GET /api/bracket` 公开端点；种子数据含 4 场淘汰赛。前端 `/bracket` 由 **Open Design** 重设计为**数据驱动树状结构**：左→右流动（32强→16强→1/4→半决赛→决赛，三四名分支），SVG 连线（绿色胜者/灰色败者），赢家高亮▶，轮次动态渲染（8/16/32 队自适应），赛事名称下拉，工具栏统计，空状态/暗色/响应式。Header 有"对阵图"链接。
+- **seed**：**48 队世界杯完整数据**（`scripts/gen-worldcup-sql.mjs` 生成）：tournament_id=2 "2026 世界杯"，48 队（ID 5-52），12 组 72 场小组赛 + 32 场淘汰赛（R32→R16→QF→SF→Final，巴西 2-1 阿根廷夺冠），全部 finished 带比分。
+- **最近修复**：赛事详情页赛程区新增"阶段"筛选器（`/api/matches` 新增 `stage` 参数，OpenAPI 已更新）；空结果时筛选器保持可见（不再消失无法切换）；赛事详情页"查看积分榜/查看对阵图"两个按钮统一实心绿 + `gap-3`。
 - **002 前端关键决策（勿重复讨论）**：
   - **Next.js 16 `params: Promise<...>`**：所有动态路由页面（`tournaments/[id]`、`teams/[id]`、`matches/[id]`）必须用 `params: Promise<{ id: string }>` + `const { id } = await params;`，sync params 形状 `next build` 会 TS 失败。
   - **`app/page.tsx` 用 `force-dynamic`**：首页含 async RSC `<TournamentsSection>` 调用 `/api/tournaments`，build 预渲染时 backend 未运行会 ECONNREFUSED。`export const dynamic = "force-dynamic"` 跳过预渲染，请求时 SSR。**副作用**：抵消 `TournamentsSection` 的 `revalidate: 60` ISR 配置（首页不再 ISR 缓存）。如需切回 ISR，需为 async RSC 套 `<Suspense>` + 处理 build-time fetch 失败。
@@ -194,6 +196,13 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
   - **globals.css CSS 变量**：`:root` 存亮色值（`--background`/`--foreground`/`--gradient-color`），`.dark` 存暗色值，body `background`+`color` 引用变量；`transition` 平滑切换。
   - **layout.tsx 内联脚本**：hydrate 前读取 localStorage + 系统偏好，给 `<html>` 加 `.dark` class，防白屏闪烁。
   - **课程模板已删除**：001 course-catalog spec + course.service.ts + course-dashboard.tsx + course-input.ts + OpenAPI courses 端点全部清理，项目完全转向足球赛事平台。
+- **005a/005b 前端关键决策（勿重复讨论）**：
+  - **UI 必须用 Open Design 设计**：积分榜与对阵图均经 `open-design_start_run` 生成设计稿后再实现（用户多次强调，禁止手写 UI）。OD MCP 工具在 subagent 中不可用——UI 任务在主 agent 做，后端任务委派 subagent。
+  - **对阵图是数据驱动树状结构**：OD 设计为绝对定位卡片 + SVG 连线（绿色=晋级路径、灰色虚线=出局/三四名），布局算法 `leaves=1<<R` + 递归求 centers，轮次数自适应（8/16/32 队）。Third Place 从树轮次中拆出，单独渲染在决赛下方分支。
+  - **赛事选择器用名称下拉**：积分榜/对阵图顶部下拉从 `/api/tournaments` 读取显示"赛事名 (年份)"，不要求用户记 ID；切换时 `router.push` 同步 URL query。
+  - **`/api/matches` 支持 `stage` 过滤**：`MatchListFilters.stage?: string` + `BrowseController` 透传 + OpenAPI 声明，赛事详情页赛程区据此提供"阶段"下拉。
+  - **筛选器四态常驻**：`MatchListSection` 的加载/错误/空结果分支也渲染筛选器（`filters` JSX 变量复用），避免空结果时筛选器消失无法切换的 bug。
+  - **48 队世界杯 seed**：`scripts/gen-worldcup-sql.mjs` 生成 tournament_id=2 完整数据（48 队 + 104 场），幂等插入（仅当 tournament 2 不存在）。
 - **关键决策（勿重复讨论）**：
   - 分页响应嵌套信封 `{ data, pagination: { page, pageSize, total } }`，`pageSize` 上限 100、默认 20（遵循 `contracts/README.md` 约定，非 spec 初版的扁平结构）。
   - 比赛状态三态 `scheduled`/`in_progress`/`finished`（含 `in_progress`）。
