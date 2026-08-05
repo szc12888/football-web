@@ -172,3 +172,29 @@ export interface TeamDetail extends Team {
   tournaments: Tournament[];
   players: Player[];
 }
+
+export interface Prediction {
+  id: number;
+  userId: number;
+  matchId: number;
+  homeScore: number;
+  awayScore: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type PredictionResultValue = "hit" | "miss" | "pending";
+
+export interface PredictionResult {
+  prediction: Prediction | null;
+  matchStatus: MatchStatus;
+  result: PredictionResultValue | null;
+  directionHit: boolean | null;
+}
+
+export interface PredictionItem extends Prediction {
+  match: Match;
+  homeTeam: Team;
+  awayTeam: Team;
+  result: PredictionResultValue;
+}

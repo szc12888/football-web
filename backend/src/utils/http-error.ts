@@ -31,6 +31,7 @@ export const ERROR_CODES = {
   MATCH_STATE_CONFLICT: "MATCH_STATE_CONFLICT",
   FAVORITE_TARGET_NOT_FOUND: "FAVORITE_TARGET_NOT_FOUND",
   FAVORITE_NOT_FOUND: "FAVORITE_NOT_FOUND",
+  PREDICTION_LOCKED: "PREDICTION_LOCKED",
 } as const;
 
 export function notFound(code: string, label: string): AppError {
@@ -119,4 +120,8 @@ export function favoriteTargetNotFound(): AppError {
     404,
     "收藏目标不存在",
   );
+}
+
+export function predictionLocked(): AppError {
+  return new AppError(ERROR_CODES.PREDICTION_LOCKED, 409, "比赛已开始，预测已锁定");
 }

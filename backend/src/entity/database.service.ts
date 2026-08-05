@@ -109,6 +109,21 @@ export class DatabaseService {
     `);
 
     db.exec(`
+      CREATE TABLE IF NOT EXISTS predictions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        match_id INTEGER NOT NULL REFERENCES matches(id),
+        home_score INTEGER NOT NULL CHECK(home_score BETWEEN 0 AND 99),
+        away_score INTEGER NOT NULL CHECK(away_score BETWEEN 0 AND 99),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(user_id, match_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_predictions_user_updated
+        ON predictions(user_id, updated_at DESC, id DESC);
+    `);
+
+    db.exec(`
       CREATE TABLE IF NOT EXISTS tournament_teams (
         tournament_id INTEGER NOT NULL REFERENCES tournaments(id),
         team_id INTEGER NOT NULL REFERENCES teams(id),
