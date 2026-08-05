@@ -189,6 +189,24 @@ describe("matches/[id] page", () => {
     expect(screen.getAllByText("暂无完赛记录").length).toBe(1);
   });
 
+  test("BOUNDARY: team response missing players/tournaments does not crash", async () => {
+    const { players: _p, tournaments: _t, ...legacyHome } = redWolf;
+    const { players: _p2, tournaments: _t2, ...legacyAway } = blueEagle;
+    vi.mocked(apiGet)
+      .mockResolvedValueOnce(matchData())
+      .mockResolvedValueOnce({ data: legacyHome })
+      .mockResolvedValueOnce({ data: legacyAway })
+      .mockResolvedValueOnce(formResponse(1))
+      .mockResolvedValueOnce(formResponse(2));
+    const Page = (await import("@/app/matches/[id]/page")).default;
+    const { container } = render(
+      await Page({ params: Promise.resolve({ id: "1" }) }),
+    );
+    expect(container.textContent).toContain("红狼");
+    expect(screen.getAllByText("暂无球员数据").length).toBe(2);
+    expect(screen.getAllByText("暂无完赛记录").length).toBe(1);
+  });
+
   test("AC-F3: empty players shows placeholder", async () => {
     mockDetailFlow([{}, {}]);
     const Page = (await import("@/app/matches/[id]/page")).default;

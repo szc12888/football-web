@@ -108,6 +108,20 @@ describe("teams/[id] page", () => {
     expect(screen.getByText("暂无球员数据")).toBeInTheDocument();
   });
 
+  test("BOUNDARY: missing players/tournaments fields degrades gracefully", async () => {
+    const { players: _p, tournaments: _t, ...legacy } = detail;
+    vi.mocked(apiGet).mockResolvedValueOnce({
+      data: legacy as typeof detail,
+    });
+    const Page = (await import("@/app/teams/[id]/page")).default;
+    const { container } = render(
+      await Page({ params: Promise.resolve({ id: "1" }) }),
+    );
+    expect(container.textContent).toContain("红狼");
+    expect(screen.getByText("暂无球员数据")).toBeInTheDocument();
+    expect(screen.queryByText("示例超级杯 · 2026")).not.toBeInTheDocument();
+  });
+
   test("AC-23: 404 response triggers notFound", async () => {
     vi.mocked(apiGet).mockRejectedValueOnce(
       new ApiError(404, "TEAM_NOT_FOUND", "球队不存在"),
