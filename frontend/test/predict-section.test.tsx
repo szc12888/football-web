@@ -153,9 +153,9 @@ describe("PredictSection", () => {
         matchId={1}
         actualHomeScore={null}
         actualAwayScore={null}
-      homeTeamName={"红狼"}
-      awayTeamName={"蓝鹰"}
-    />,
+        homeTeamName={"红狼"}
+        awayTeamName={"蓝鹰"}
+      />,
     );
     expect(await screen.findByText(/登录后参与比分预测/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /登录/ })).toHaveAttribute(
@@ -199,9 +199,9 @@ describe("PredictSection", () => {
         matchId={1}
         actualHomeScore={null}
         actualAwayScore={null}
-      homeTeamName={"红狼"}
-      awayTeamName={"蓝鹰"}
-    />,
+        homeTeamName={"红狼"}
+        awayTeamName={"蓝鹰"}
+      />,
     );
     const home = await screen.findByLabelText(/红狼比分/);
     const away = screen.getByLabelText(/蓝鹰比分/);
@@ -242,9 +242,9 @@ describe("PredictSection", () => {
         matchId={1}
         actualHomeScore={null}
         actualAwayScore={null}
-      homeTeamName={"红狼"}
-      awayTeamName={"蓝鹰"}
-    />,
+        homeTeamName={"红狼"}
+        awayTeamName={"蓝鹰"}
+      />,
     );
     const home = await screen.findByLabelText(/红狼比分/);
     await userEvent.type(home, "2");
@@ -266,9 +266,9 @@ describe("PredictSection", () => {
         matchId={1}
         actualHomeScore={null}
         actualAwayScore={null}
-      homeTeamName={"红狼"}
-      awayTeamName={"蓝鹰"}
-    />,
+        homeTeamName={"红狼"}
+        awayTeamName={"蓝鹰"}
+      />,
     );
     const home = await screen.findByLabelText(/红狼比分/);
     expect(home).toHaveValue(2);
@@ -285,9 +285,9 @@ describe("PredictSection", () => {
         matchId={1}
         actualHomeScore={null}
         actualAwayScore={null}
-      homeTeamName={"红狼"}
-      awayTeamName={"蓝鹰"}
-    />,
+        homeTeamName={"红狼"}
+        awayTeamName={"蓝鹰"}
+      />,
     );
     expect(
       await screen.findByText(/比赛进行中，预测已锁定/),
@@ -306,9 +306,9 @@ describe("PredictSection", () => {
         matchId={1}
         actualHomeScore={null}
         actualAwayScore={null}
-      homeTeamName={"红狼"}
-      awayTeamName={"蓝鹰"}
-    />,
+        homeTeamName={"红狼"}
+        awayTeamName={"蓝鹰"}
+      />,
     );
     expect(await screen.findByText("命中")).toBeInTheDocument();
   });
@@ -321,9 +321,9 @@ describe("PredictSection", () => {
         matchId={1}
         actualHomeScore={null}
         actualAwayScore={null}
-      homeTeamName={"红狼"}
-      awayTeamName={"蓝鹰"}
-    />,
+        homeTeamName={"红狼"}
+        awayTeamName={"蓝鹰"}
+      />,
     );
     expect(await screen.findByText("未中")).toBeInTheDocument();
     expect(screen.getByText(/方向猜对/)).toBeInTheDocument();
@@ -343,9 +343,9 @@ describe("PredictSection", () => {
         matchId={1}
         actualHomeScore={null}
         actualAwayScore={null}
-      homeTeamName={"红狼"}
-      awayTeamName={"蓝鹰"}
-    />,
+        homeTeamName={"红狼"}
+        awayTeamName={"蓝鹰"}
+      />,
     );
     const home = await screen.findByLabelText(/红狼比分/);
     await userEvent.type(home, "2");
