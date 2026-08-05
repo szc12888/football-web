@@ -29,10 +29,12 @@ type FavoriteJoinedRow = FavoriteRow & {
   away_score: number | null;
   stage: string | null;
   round: string | null;
+  match_created_at: string | null;
   team_id: number | null;
   name: string | null;
   short_name: string | null;
   logo_url: string | null;
+  team_created_at: string | null;
 };
 
 @Provide()
@@ -102,7 +104,9 @@ export class FavoriteService {
         `SELECT f.id, f.user_id, f.target_type, f.target_id, f.created_at,
                 m.id AS match_id, m.tournament_id, m.home_team_id, m.away_team_id,
                 m.kickoff_at, m.status, m.home_score, m.away_score, m.stage, m.round,
-                t.id AS team_id, t.name, t.short_name, t.logo_url
+                m.created_at AS match_created_at,
+                t.id AS team_id, t.name, t.short_name, t.logo_url,
+                t.created_at AS team_created_at
          FROM favorites f
          LEFT JOIN matches m ON f.target_type = 'match' AND f.target_id = m.id
          LEFT JOIN teams t ON f.target_type = 'team' AND f.target_id = t.id
@@ -123,7 +127,9 @@ export class FavoriteService {
         `SELECT f.id, f.user_id, f.target_type, f.target_id, f.created_at,
                 m.id AS match_id, m.tournament_id, m.home_team_id, m.away_team_id,
                 m.kickoff_at, m.status, m.home_score, m.away_score, m.stage, m.round,
-                t.id AS team_id, t.name, t.short_name, t.logo_url
+                m.created_at AS match_created_at,
+                t.id AS team_id, t.name, t.short_name, t.logo_url,
+                t.created_at AS team_created_at
          FROM favorites f
          LEFT JOIN matches m ON f.target_type = 'match' AND f.target_id = m.id
          LEFT JOIN teams t ON f.target_type = 'team' AND f.target_id = t.id
@@ -160,7 +166,7 @@ function mapJoined(
       awayScore: row.away_score,
       stage: row.stage,
       round: row.round,
-      createdAt: base.createdAt,
+      createdAt: new Date(`${row.match_created_at!.replace(" ", "T")}Z`).toISOString(),
     };
     return { ...base, match };
   }
@@ -169,7 +175,7 @@ function mapJoined(
     name: row.name!,
     shortName: row.short_name!,
     logoUrl: row.logo_url,
-    createdAt: base.createdAt,
+    createdAt: new Date(`${row.team_created_at!.replace(" ", "T")}Z`).toISOString(),
   };
   return { ...base, team };
 }
