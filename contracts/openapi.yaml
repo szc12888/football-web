@@ -72,6 +72,56 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
+  /api/tournaments/{id}/teams:
+    get:
+      operationId: listTournamentTeams
+      summary: 赛事球队列表（分页）
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: 赛事球队列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Team"
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+        "400":
+          description: 非法 id / 分页参数
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: 赛事不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
   /api/matches:
     get:
       operationId: listMatches
@@ -327,6 +377,36 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
+  /api/players:
+    get:
+      operationId: listPlayers
+      summary: 球队球员列表
+      parameters:
+        - name: teamId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: 球员列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Player"
+        "400":
+          description: 缺 teamId / 非法
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
   /api/teams:
     get:
       operationId: listTeams
@@ -391,7 +471,7 @@ paths:
                 required: [data]
                 properties:
                   data:
-                    $ref: "#/components/schemas/Team"
+                    $ref: "#/components/schemas/TeamDetail"
         "404":
           description: 球队不存在
           content:
@@ -1294,3 +1374,30 @@ components:
           required: [isFavorite]
           properties:
             isFavorite: { type: boolean }
+    PlayerPosition:
+      type: string
+      enum: [GK, DF, MF, FW]
+    Player:
+      type: object
+      required: [id, teamId, name, position, number, createdAt]
+      properties:
+        id: { type: integer }
+        teamId: { type: integer }
+        name: { type: string }
+        position: { $ref: "#/components/schemas/PlayerPosition" }
+        number: { type: integer }
+        createdAt: { type: string, format: date-time }
+    TeamDetail:
+      allOf:
+        - $ref: "#/components/schemas/Team"
+        - type: object
+          required: [tournaments, players]
+          properties:
+            tournaments:
+              type: array
+              items:
+                $ref: "#/components/schemas/Tournament"
+            players:
+              type: array
+              items:
+                $ref: "#/components/schemas/Player"
