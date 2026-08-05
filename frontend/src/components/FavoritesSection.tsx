@@ -3,7 +3,7 @@
 import { useEffect, useReducer, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
-import { apiGet, apiDelete } from "@/lib/api.client";
+import { apiDelete } from "@/lib/api.client";
 import type { FavoriteItem, FavoriteTarget, PagedFavorites } from "@/lib/types";
 import { ErrorState } from "./ErrorState";
 import { EmptyState } from "./EmptyState";
@@ -49,7 +49,9 @@ export function FavoritesSection() {
   const router = useRouter();
   const routerRef = useRef(router);
   const tab = (searchParams.get("tab") === "team" ? "team" : "match") as FavoriteTarget;
-  const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
+  const pageRaw = Number(searchParams.get("page") ?? "1");
+  const page =
+    Number.isInteger(pageRaw) && pageRaw >= 1 ? pageRaw : 1;
   const [state, dispatch] = useReducer(reducer, { status: "loading" });
   const [retryCount, setRetryCount] = useState(0);
   const [removeError, setRemoveError] = useState("");
