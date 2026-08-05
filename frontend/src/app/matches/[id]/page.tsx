@@ -5,6 +5,7 @@ import { ApiError } from "@/lib/api-error";
 import type { Match, MatchListResponse, TeamDetail } from "@/lib/types";
 import { StatusBadge } from "@/components/StatusBadge";
 import { FavoriteButton } from "@/components/FavoriteButton";
+import { PredictSection } from "@/components/PredictSection";
 import { formatKickoffAt } from "@/lib/format";
 import { focusRing } from "@/lib/focus-ring";
 
@@ -289,6 +290,14 @@ export default async function MatchDetailPage({
             </>
           )}
         </div>
+      </section>
+
+      <section className="mb-7">
+        <PredictSection
+          matchId={match.id}
+          actualHomeScore={match.homeScore}
+          actualAwayScore={match.awayScore}
+        />
       </section>
 
       <section className="grid gap-5 sm:gap-7 lg:grid-cols-2">

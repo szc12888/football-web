@@ -8,6 +8,9 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/FavoriteButton", () => ({
   FavoriteButton: () => null,
 }));
+vi.mock("@/components/PredictSection", () => ({
+  PredictSection: () => null,
+}));
 vi.mock("next/link", () => ({
   default: ({
     href,
