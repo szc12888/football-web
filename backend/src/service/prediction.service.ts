@@ -128,7 +128,10 @@ export class PredictionService {
     if (resultFilter.params) params.push(resultFilter.params);
     const total = (
       this.database.database
-        .prepare(`SELECT COUNT(*) AS n FROM predictions p ${where}`)
+        .prepare(
+          `SELECT COUNT(*) AS n FROM predictions p
+           JOIN matches m ON m.id = p.match_id ${where}`,
+        )
         .get(...params) as { n: number }
     ).n;
     const rows = this.database.database
@@ -240,14 +243,18 @@ function mapItem(row: ListRow): PredictionItem {
     name: row.t1_name,
     shortName: row.t1_short_name,
     logoUrl: row.t1_logo_url,
-    createdAt: new Date(`${row.t1_created_at.replace(" ", "T")}Z`).toISOString(),
+    createdAt: new Date(
+      `${row.t1_created_at.replace(" ", "T")}Z`,
+    ).toISOString(),
   };
   const awayTeam: Team = {
     id: row.m_away_team_id,
     name: row.t2_name,
     shortName: row.t2_short_name,
     logoUrl: row.t2_logo_url,
-    createdAt: new Date(`${row.t2_created_at.replace(" ", "T")}Z`).toISOString(),
+    createdAt: new Date(
+      `${row.t2_created_at.replace(" ", "T")}Z`,
+    ).toISOString(),
   };
   const prediction = mapPrediction(row);
   return {
