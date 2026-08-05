@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/lib/auth-context";
 import { apiPut } from "@/lib/api.client";
+import { ApiError } from "@/lib/api-error";
 import type { Prediction, PredictionResult } from "@/lib/types";
 import { focusRing } from "@/lib/focus-ring";
 
@@ -73,7 +74,10 @@ export function PredictSection({
     setPending(true);
     setError("");
     try {
-      await apiPut<{ data: Prediction }>(path);
+      await apiPut<{ data: Prediction }>(path, {
+        homeScore: h,
+        awayScore: a,
+      });
       setSubmitted(true);
       const res = await fetch(path);
       if (res.ok) {
@@ -81,17 +85,31 @@ export function PredictSection({
         setData(body.data);
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "提交失败";
-      if (msg.includes("已开始")) {
-        // 409 比赛已开始：重新拉取切到锁定态
-        const res = await fetch(path);
-        if (res.ok) {
-          const body = (await res.json()) as { data: PredictionResult };
-          setData(body.data);
-        }
+      const locked =
+        err instanceof ApiError && err.code === "PREDICTION_LOCKED";
+      if (locked) {
+        // 409 比赛已开始：显式切锁定态（不依赖重新 fetch 的 matchStatus，避免
+        // kickoff 已到但 status 未更新的窗口内死循环）
+        setData((prev) =>
+          prev
+            ? {
+                ...prev,
+                matchStatus: "in_progress",
+                result: "pending",
+                directionHit: null,
+              }
+            : {
+                prediction: null,
+                matchStatus: "in_progress",
+                result: "pending",
+                directionHit: null,
+              },
+        );
         setError("");
       } else {
-        setError(msg || "提交失败，请重试");
+        setError(
+          err instanceof Error && err.message ? err.message : "提交失败，请重试",
+        );
       }
     } finally {
       setPending(false);
@@ -228,8 +246,9 @@ export function PredictSection({
                 )}
               </div>
             </form>
-          ) : matchStatus === "finished" && data?.prediction ? (
-            <div className="space-y-3">
+          ) : matchStatus === "finished" ? (
+            data?.prediction ? (
+              <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 dark:border-slate-700 dark:bg-slate-800">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="flex flex-col">
@@ -270,6 +289,16 @@ export function PredictSection({
                 </div>
               </div>
             </div>
+            ) : (
+              <div className="flex flex-col items-center gap-3 py-5 text-center">
+                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+                  已结束
+                </span>
+                <p className="text-[15px] text-slate-600 dark:text-slate-300">
+                  本场比赛未参与预测
+                </p>
+              </div>
+            )
           ) : (
             <div className="flex flex-col items-center gap-3 py-5 text-center">
               <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">

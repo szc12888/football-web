@@ -151,9 +151,36 @@ describe("PredictSection", () => {
     );
   });
 
-  test("AC-F2: scheduled shows form, submit disables button", async () => {
+  test("AC-F2: scheduled shows form, submit disables button and sends body", async () => {
     mockedUseUser.mockReturnValue(loggedIn);
-    mockFetch(scheduled);
+    let putBody: string | undefined;
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(
+      (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          putBody = init.body as string | undefined;
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              data: {
+                id: 1,
+                userId: 1,
+                matchId: 1,
+                homeScore: 2,
+                awayScore: 1,
+                createdAt: "",
+                updatedAt: "",
+              },
+            }),
+          } as unknown as Response);
+        }
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ data: scheduled }),
+        } as unknown as Response);
+      },
+    );
     render(<PredictSection matchId={1} actualHomeScore={null} actualAwayScore={null} />);
     const home = await screen.findByLabelText(/主队比分/);
     const away = screen.getByLabelText(/客队比分/);
@@ -163,6 +190,43 @@ describe("PredictSection", () => {
     await userEvent.click(btn);
     await waitFor(() => expect(btn).toBeDisabled());
     expect(btn.textContent).toContain("已预测");
+    expect(JSON.parse(putBody ?? "{}")).toEqual({ homeScore: 2, awayScore: 1 });
+  });
+
+  test("AC-F3: 409 PREDICTION_LOCKED switches to locked state", async () => {
+    mockedUseUser.mockReturnValue(loggedIn);
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === "PUT") {
+          return Promise.resolve({
+            ok: false,
+            status: 409,
+            json: async () => ({
+              error: {
+                code: "PREDICTION_LOCKED",
+                message: "比赛已开始，预测已锁定",
+              },
+            }),
+          } as unknown as Response);
+        }
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ data: scheduled }),
+        } as unknown as Response);
+      },
+    );
+    render(<PredictSection matchId={1} actualHomeScore={null} actualAwayScore={null} />);
+    const home = await screen.findByLabelText(/主队比分/);
+    await userEvent.type(home, "2");
+    await userEvent.type(screen.getByLabelText(/客队比分/), "1");
+    await userEvent.click(screen.getByRole("button", { name: /提交预测/ }));
+    expect(
+      await screen.findByText(/比赛进行中，预测已锁定/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /提交预测/ }),
+    ).not.toBeInTheDocument();
   });
 
   test("AC-F2: existing prediction prefills and shows 修改预测", async () => {
