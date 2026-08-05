@@ -88,3 +88,24 @@ export interface BracketRound {
   label: string;
   matches: BracketMatch[];
 }
+
+export type FavoriteTarget = "match" | "team";
+
+export interface FavoriteItem {
+  id: number;
+  userId: number;
+  targetType: FavoriteTarget;
+  targetId: number;
+  createdAt: string;
+  match?: Match;
+  team?: Team;
+}
+
+export interface PagedFavorites {
+  data: FavoriteItem[];
+  pagination: Pagination;
+}
+
+export interface FavoriteStatus {
+  isFavorite: boolean;
+}

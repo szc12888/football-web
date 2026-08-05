@@ -47,3 +47,30 @@ export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
   }
   return (await res.json()) as T;
 }
+
+export async function apiPut<T>(path: string): Promise<T> {
+  const res = await fetch(path, { method: "PUT" });
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new ApiError(
+      res.status,
+      errBody?.error?.code,
+      errBody?.error?.message ?? "请求失败",
+    );
+  }
+  return (await res.json()) as T;
+}
+
+export async function apiDelete<T>(path: string): Promise<T> {
+  const res = await fetch(path, { method: "DELETE" });
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new ApiError(
+      res.status,
+      errBody?.error?.code,
+      errBody?.error?.message ?? "请求失败",
+    );
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
