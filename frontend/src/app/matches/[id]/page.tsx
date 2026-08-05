@@ -4,6 +4,7 @@ import { ApiError } from "@/lib/api-error";
 import type { Match, Team } from "@/lib/types";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ScoreBoard } from "@/components/ScoreBoard";
+import { FavoriteButton } from "@/components/FavoriteButton";
 import { formatKickoffAt } from "@/lib/format";
 
 export default async function MatchDetailPage({
@@ -53,7 +54,10 @@ export default async function MatchDetailPage({
             {away.name}
           </span>
         </div>
-        <StatusBadge status={match.status} />
+        <div className="flex items-center gap-3">
+          <StatusBadge status={match.status} />
+          <FavoriteButton type="match" targetId={match.id} />
+        </div>
       </header>
       <dl className="grid grid-cols-2 gap-4 text-sm">
         <div>
