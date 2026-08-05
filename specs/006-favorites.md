@@ -70,22 +70,22 @@
 
 ## 验证映射
 
-| AC  | 验证方式            | 命令或可复现步骤                                 | 结果 / 证据 |
-| --- | ------------------- | ------------------------------------------------ | ----------- |
-| AC-01 | API / Contract Test | 未登录调 4 端点 401 断言                        | 待验证 |
-| AC-02 | API / Contract Test | type=foo 400 `INVALID_QUERY` 断言               | 待验证 |
-| AC-03 | API / Contract Test | 不存在的目标 404 `FAVORITE_TARGET_NOT_FOUND`    | 待验证 |
-| AC-04 | API / Contract Test | 同目标 PUT 两次，两次 200 + 表 1 行             | 待验证 |
-| AC-05 | API / Contract Test | 收藏/未收藏 isFavorite true/false 断言          | 待验证 |
-| AC-06 | API / Contract Test | DELETE 两次均 204 + 表无残留 + 未收藏 204       | 待验证 |
-| AC-07 | API / Contract Test | 3 场收藏列表 total=3 + 最新在前 + 分页信封      | 待验证 |
-| AC-08 | API / Contract Test | 列表元素含 match 嵌套对象断言                   | 待验证 |
-| AC-09 | API / Contract Test | match/team 两类型互不混入断言                   | 待验证 |
-| AC-10 | API / Contract Test | 缺 type 400 `INVALID_QUERY`                     | 待验证 |
-| AC-11 | API / Contract Test | DELETE 非法 type 400 `INVALID_QUERY`            | 待验证 |
-| AC-12 | API / Contract Test | alice/bob 收藏隔离断言（列表互不可见）          | 待验证 |
-| AC-13 | API / Contract Test | 取消后 total-1 + isFavorite false               | 待验证 |
-| AC-14 | Service Test        | 首次启动表存在 0 行 + 二次启动幂等              | 待验证 |
+| AC    | 验证方式            | 命令或可复现步骤                             | 结果 / 证据 |
+| ----- | ------------------- | -------------------------------------------- | ----------- |
+| AC-01 | API / Contract Test | 未登录调 4 端点 401 断言                     | 通过        |
+| AC-02 | API / Contract Test | type=foo 400 `INVALID_QUERY` 断言            | 通过        |
+| AC-03 | API / Contract Test | 不存在的目标 404 `FAVORITE_TARGET_NOT_FOUND` | 通过        |
+| AC-04 | API / Contract Test | 同目标 PUT 两次，两次 200 + 表 1 行          | 通过        |
+| AC-05 | API / Contract Test | 收藏/未收藏 isFavorite true/false 断言       | 通过        |
+| AC-06 | API / Contract Test | DELETE 两次均 204 + 表无残留 + 未收藏 204    | 通过        |
+| AC-07 | API / Contract Test | 3 场收藏列表 total=3 + 最新在前 + 分页信封   | 通过        |
+| AC-08 | API / Contract Test | 列表元素含 match 嵌套对象断言                | 通过        |
+| AC-09 | API / Contract Test | match/team 两类型互不混入断言                | 通过        |
+| AC-10 | API / Contract Test | 缺 type 400 `INVALID_QUERY`                  | 通过        |
+| AC-11 | API / Contract Test | DELETE 非法 type 400 `INVALID_QUERY`         | 通过        |
+| AC-12 | API / Contract Test | alice/bob 收藏隔离断言（列表互不可见）       | 通过        |
+| AC-13 | API / Contract Test | 取消后 total-1 + isFavorite false            | 通过        |
+| AC-14 | Service Test        | 首次启动表存在 0 行 + 二次启动幂等           | 通过        |
 
 ## 前端验收（补充 UI 验收标准）
 
@@ -97,6 +97,7 @@
 
 ## 验收记录
 
-- 实现计划：待编写。
-- `npm run check`：待运行。
-- 人工验收：待执行。
+- 实现计划：`docs/superpowers/plans/2026-08-05-006-favorites.md`（7 任务全部完成）。提交区间（dev 分支）：Task 1-4 `b419004..1e32f33`，Task 5-6 `4512ff7..da2f3a5`（含 C-1 修复）。
+- `npm run check`：通过（lint + test + build + format:check）。后端 73 契约测试（favorite.api.test.mts 12 条覆盖 AC-01..14）+ 前端 86（favorite-button 5 + favorites-section 7 覆盖 AC-F1..F5）。
+- 人工验收：`/login` 用 alice 登录 → 收藏比赛/球队 → `/me` 收藏区可见 → 取消收藏 → 空态。
+- 已知限制：isFavorite 挂载查询用原生 fetch（401/404 静默降级）；DELETE 无 pending 态；pageSize 上限 100（后端静默 clamp）。

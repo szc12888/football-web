@@ -159,6 +159,7 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
 - **005a 积分榜**：**完成并 CI 绿，UI 已 OD 重设计**。后端 `StandingsService` 积分计算+三级排序+并列排名；`GET /api/standings` + `GET /api/tournaments/stages` 公开端点；OpenAPI 完整。前端 `/standings` 由 **Open Design** 重设计：赛事名称下拉 + 小组下拉（URL 同步）+ 品牌绿表头（中英双语列标）+ 前三名绿色徽章 + 斑马纹 + 四态（骨架/空/错误/成功）。AC-01..AC-06 全部验收。
 - **005b 淘汰赛对阵图**：**完成并 CI 绿，UI 已 OD 重设计**。后端 `BracketService` 按 stage 读淘汰赛；`GET /api/bracket` 公开端点；种子数据含 4 场淘汰赛。前端 `/bracket` 由 **Open Design** 重设计为**数据驱动树状结构**：左→右流动（32强→16强→1/4→半决赛→决赛，三四名分支），SVG 连线（绿色胜者/灰色败者），赢家高亮▶，轮次动态渲染（8/16/32 队自适应），赛事名称下拉，工具栏统计，空状态/暗色/响应式。Header 有"对阵图"链接。
 - **seed**：**48 队世界杯完整数据**（`scripts/gen-worldcup-sql.mjs` 生成）：tournament_id=2 "2026 世界杯"，48 队（ID 5-52），12 组 72 场小组赛 + 32 场淘汰赛（R32→R16→QF→SF→Final，巴西 2-1 阿根廷夺冠），全部 finished 带比分。
+- **006 用户收藏**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-08-05-006-favorites.md`（7 任务全完）。后端 `favorites` 表（UNIQUE(user_id,target_type,target_id) + 覆盖索引）+ `FavoriteService`（INSERT OR IGNORE 幂等）+ `FavoriteController` 4 端点（requireUser）；OpenAPI 新增 4 paths + FavoriteItem oneOf schemas。前端 `FavoriteButton`（比赛/球队详情页）+ `FavoritesSection`（/me 收藏区，Tab+URL 分页+四态）均由 **Open Design** 设计（006-favorites-0489）。测试：后端 73（+12 favorite.api）+ 前端 86（+5 favorite-button +7 favorites-section）。AC-01..14 + AC-F1..F5 全部验收。
 - **最近修复**：赛事详情页赛程区新增"阶段"筛选器（`/api/matches` 新增 `stage` 参数，OpenAPI 已更新）；空结果时筛选器保持可见（不再消失无法切换）；赛事详情页"查看积分榜/查看对阵图"两个按钮统一实心绿 + `gap-3`。
 - **002 前端关键决策（勿重复讨论）**：
   - **Next.js 16 `params: Promise<...>`**：所有动态路由页面（`tournaments/[id]`、`teams/[id]`、`matches/[id]`）必须用 `params: Promise<{ id: string }>` + `const { id } = await params;`，sync params 形状 `next build` 会 TS 失败。
@@ -204,6 +205,14 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
   - **`/api/matches` 支持 `stage` 过滤**：`MatchListFilters.stage?: string` + `BrowseController` 透传 + OpenAPI 声明，赛事详情页赛程区据此提供"阶段"下拉。
   - **筛选器四态常驻**：`MatchListSection` 的加载/错误/空结果分支也渲染筛选器（`filters` JSX 变量复用），避免空结果时筛选器消失无法切换的 bug。
   - **48 队世界杯 seed**：`scripts/gen-worldcup-sql.mjs` 生成 tournament_id=2 完整数据（48 队 + 104 场），幂等插入（仅当 tournament 2 不存在）。
+- **006 收藏关键决策（勿重复讨论）**：
+  - **单表多态 + 无跨表外键**：`favorites` 表 `target_type IN ('match','team')` + `target_id`，多态列无法同时 REFERENCES matches/teams，故只保留 `user_id` 外键；目标存在性靠应用层校验（404 `FAVORITE_TARGET_NOT_FOUND`，Service 捕获底层 404 转换）。系统无删除 match/team 端点，悬空引用风险趋近零。
+  - **幂等写入 INSERT OR IGNORE**：无先查后写（杜绝 SQLITE_CONSTRAINT_UNIQUE 500），`changes===0` 判定已存在幂等成功；DELETE 不校验目标（目标消失也 204）。
+  - **列表 JOIN 返回嵌套对象**：LEFT JOIN matches/teams 带 `match`/`team` 全字段（含真实 `created_at`，review 修复过伪造 createdAt 问题）；前端零 N+1。
+  - **API 语义**：`GET /api/me/favorites?type=` 必填（避免混类型）；isFavorite 独立端点 `{ data: { isFavorite } }`；PUT/DELETE 均幂等。
+  - **FavoritesSection 分页用 URL 驱动**：`tab`/`page` 从 useSearchParams 派生（与 MatchListSection 一致），effect 依赖只用原始值 + router 经 ref 持有——**测试 mock 的 router 每次渲染新建对象，若直接进依赖会无限循环 OOM**（真实 bug，review 抓出）。
+  - **原生 fetch + AbortController**：FavoriteButton 挂载查询与 FavoritesSection 列表查询均用原生 fetch（支持 signal abort + 401/404 静默降级），写入走 apiPut/apiDelete；测试用 `vi.spyOn(globalThis, "fetch")` mock。
+  - **翻页回退**：删除后该页唯一一条且 page>1 → push page-1（URL 驱动重拉）；响应空 && page>1 → 自动回退（有终止条件 page>=1）。
 - **关键决策（勿重复讨论）**：
   - 分页响应嵌套信封 `{ data, pagination: { page, pageSize, total } }`，`pageSize` 上限 100、默认 20（遵循 `contracts/README.md` 约定，非 spec 初版的扁平结构）。
   - 比赛状态三态 `scheduled`/`in_progress`/`finished`（含 `in_progress`）。
