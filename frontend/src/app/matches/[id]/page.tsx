@@ -303,13 +303,13 @@ export default async function MatchDetailPage({
         />
       </section>
 
-      <section className="mb-7">
-        <CommentSection matchId={match.id} />
-      </section>
-
       <section className="grid gap-5 sm:gap-7 lg:grid-cols-2">
         <TeamCard team={home} form={homeForm} role="主队" />
         <TeamCard team={away} form={awayForm} role="客队" />
+      </section>
+
+      <section className="mt-7">
+        <CommentSection matchId={match.id} />
       </section>
     </main>
   );
