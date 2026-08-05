@@ -1,6 +1,12 @@
 import { Inject, Provide } from "@midwayjs/core";
 import { DatabaseService } from "./database.service";
-import { Player, PlayerPosition, Team, TeamDetail, Tournament } from "../interface";
+import {
+  Player,
+  PlayerPosition,
+  Team,
+  TeamDetail,
+  Tournament,
+} from "../interface";
 import { ERROR_CODES, notFound } from "../utils/http-error";
 
 type TeamRow = {
@@ -103,7 +109,10 @@ export class TeamService {
     tournamentId: number,
     page: number,
     pageSize: number,
-  ): { data: Team[]; pagination: { page: number; pageSize: number; total: number } } {
+  ): {
+    data: Team[];
+    pagination: { page: number; pageSize: number; total: number };
+  } {
     const pSize = Math.min(pageSize, 100);
     const total = (
       this.database.database

@@ -44,7 +44,10 @@ export default async function TeamDetailPage({
         aria-label="面包屑"
         className="flex flex-wrap items-center gap-2 py-4 text-[13px] text-slate-500 dark:text-slate-400"
       >
-        <Link href="/" className={`hover:text-emerald-600 ${focusRing} rounded`}>
+        <Link
+          href="/"
+          className={`hover:text-emerald-600 ${focusRing} rounded`}
+        >
           首页
         </Link>
         <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">
@@ -59,7 +62,10 @@ export default async function TeamDetailPage({
         <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">
           /
         </span>
-        <span aria-current="page" className="font-medium text-slate-900 dark:text-white">
+        <span
+          aria-current="page"
+          className="font-medium text-slate-900 dark:text-white"
+        >
           {team.name}
         </span>
       </nav>

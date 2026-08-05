@@ -27,12 +27,14 @@
 ### Task 1: 数据模型（tournament_teams + players 表 + seed + 类型 + TeamService.findDetail）
 
 **Files:**
+
 - Modify: `backend/src/entity/database.service.ts`（建表段追加 2 表 + seed 段追加关联与球员）
 - Modify: `backend/src/interface.ts`（追加 PlayerPosition/Player/TeamDetail）
 - Modify: `backend/src/entity/team.service.ts`（新增 findDetail + findByTournament）
 - Modify: `backend/src/entity/tournament.service.ts`（新增 findTeamsByTournament）
 
 **Interfaces:**
+
 - Consumes: `DatabaseService.database`；`Tournament`/`Team`/`Player` 类型。
 - Produces:
   - `type PlayerPosition = "GK" | "DF" | "MF" | "FW"`
@@ -71,7 +73,9 @@ seed 追加（在世界杯 tournament 2 插入块之后，文件末尾 `db.exec`
 
 ```ts
 const ttCount = (
-  db.prepare("SELECT COUNT(*) AS n FROM tournament_teams").get() as { n: number }
+  db.prepare("SELECT COUNT(*) AS n FROM tournament_teams").get() as {
+    n: number;
+  }
 ).n;
 if (ttCount === 0) {
   db.exec(`
@@ -254,11 +258,13 @@ git commit -m "feat(backend): add tournament_teams and players tables with seed"
 ### Task 2: 后端端点（Controller + HTTP 契约测试）
 
 **Files:**
+
 - Modify: `backend/src/controller/browse.controller.ts`（/api/teams/:id 增强 + 2 新端点）
 - Modify: `backend/test/browse.api.test.mts`（TeamDetail 断言）
 - Create: `backend/test/teams-players.api.test.mts`（tournament teams + players 契约测试）
 
 **Interfaces:**
+
 - Consumes: `TeamService.findDetail`、`TournamentService.findTeamsByTournament`（Task 1）；`parseId`/`invalidQuery`。
 - Produces: 3 个 HTTP 行为：
   - `GET /api/teams/:id` → `{ data: TeamDetail }`
@@ -517,9 +523,11 @@ git commit -m "feat(backend): add tournament teams and players endpoints"
 ### Task 3: OpenAPI 契约更新
 
 **Files:**
+
 - Modify: `contracts/openapi.yaml`
 
 **Interfaces:**
+
 - Consumes: 既有 `Tournament`/`Team`/`Pagination`/`ErrorBody` schemas。
 - Produces: `PlayerPosition`、`Player`、`TeamDetail` schemas + 2 个新 paths + `/api/teams/{id}` 响应改 TeamDetail。
 
@@ -528,33 +536,33 @@ git commit -m "feat(backend): add tournament teams and players endpoints"
 `components/schemas` 末尾（`FavoriteStatus` 之后）追加：
 
 ```yaml
-    PlayerPosition:
-      type: string
-      enum: [GK, DF, MF, FW]
-    Player:
-      type: object
-      required: [id, teamId, name, position, number, createdAt]
+PlayerPosition:
+  type: string
+  enum: [GK, DF, MF, FW]
+Player:
+  type: object
+  required: [id, teamId, name, position, number, createdAt]
+  properties:
+    id: { type: integer }
+    teamId: { type: integer }
+    name: { type: string }
+    position: { $ref: "#/components/schemas/PlayerPosition" }
+    number: { type: integer }
+    createdAt: { type: string, format: date-time }
+TeamDetail:
+  allOf:
+    - $ref: "#/components/schemas/Team"
+    - type: object
+      required: [tournaments, players]
       properties:
-        id: { type: integer }
-        teamId: { type: integer }
-        name: { type: string }
-        position: { $ref: '#/components/schemas/PlayerPosition' }
-        number: { type: integer }
-        createdAt: { type: string, format: date-time }
-    TeamDetail:
-      allOf:
-        - $ref: '#/components/schemas/Team'
-        - type: object
-          required: [tournaments, players]
-          properties:
-            tournaments:
-              type: array
-              items:
-                $ref: '#/components/schemas/Tournament'
-            players:
-              type: array
-              items:
-                $ref: '#/components/schemas/Player'
+        tournaments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Tournament"
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/Player"
 ```
 
 - [ ] **Step 2: 追加 2 个 paths + 改 /api/teams/{id}**
@@ -562,81 +570,81 @@ git commit -m "feat(backend): add tournament teams and players endpoints"
 `/api/tournaments/{id}` 之后追加：
 
 ```yaml
-  /api/tournaments/{id}/teams:
-    get:
-      operationId: listTournamentTeams
-      summary: 赛事球队列表（分页）
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: integer }
-        - name: page
-          in: query
-          schema: { type: integer, minimum: 1, default: 1 }
-        - name: pageSize
-          in: query
-          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
-      responses:
-        '200':
-          description: 赛事球队列表
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data, pagination]
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Team'
-                  pagination:
-                    $ref: '#/components/schemas/Pagination'
-        '400':
-          description: 非法 id / 分页参数
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorBody'
-        '404':
-          description: 赛事不存在
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorBody'
+/api/tournaments/{id}/teams:
+  get:
+    operationId: listTournamentTeams
+    summary: 赛事球队列表（分页）
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer }
+      - name: page
+        in: query
+        schema: { type: integer, minimum: 1, default: 1 }
+      - name: pageSize
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    responses:
+      "200":
+        description: 赛事球队列表
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data, pagination]
+              properties:
+                data:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/Team"
+                pagination:
+                  $ref: "#/components/schemas/Pagination"
+      "400":
+        description: 非法 id / 分页参数
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ErrorBody"
+      "404":
+        description: 赛事不存在
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ErrorBody"
 ```
 
 `/api/players` 路径（加在 `/api/teams` 之前）：
 
 ```yaml
-  /api/players:
-    get:
-      operationId: listPlayers
-      summary: 球队球员列表
-      parameters:
-        - name: teamId
-          in: query
-          required: true
-          schema: { type: integer, minimum: 1 }
-      responses:
-        '200':
-          description: 球员列表
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data]
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Player'
-        '400':
-          description: 缺 teamId / 非法
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorBody'
+/api/players:
+  get:
+    operationId: listPlayers
+    summary: 球队球员列表
+    parameters:
+      - name: teamId
+        in: query
+        required: true
+        schema: { type: integer, minimum: 1 }
+    responses:
+      "200":
+        description: 球员列表
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/Player"
+      "400":
+        description: 缺 teamId / 非法
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ErrorBody"
 ```
 
 `/api/teams/{id}` 响应 200 的 `data` 从 `$ref: Team` 改为 `$ref: TeamDetail`。
@@ -658,11 +666,13 @@ git commit -m "docs(openapi): declare TeamDetail, players and tournament teams e
 ### Task 4: 前端类型 + 球队详情页球员区（OD 设计，Inline）
 
 **Files:**
+
 - Modify: `frontend/src/lib/types.ts`（PlayerPosition/Player/TeamDetail）
 - Create: `frontend/test/team-detail-page.test.tsx`（更新既有）
 - Modify: `frontend/src/app/teams/[id]/page.tsx`（球员区 + 赛事 chips）
 
 **Interfaces:**
+
 - Consumes: `apiGet`（api.server）；`TeamDetail` 类型。
 - Produces: 球队详情页渲染 `TeamDetail`（球员名单按位置分组 + 所属赛事 chips）。
 
@@ -705,9 +715,13 @@ vi.mock("@/components/MatchListSection", () => ({
   MatchListSection: () => <div>比赛列表</div>,
 }));
 vi.mock("next/link", () => ({
-  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
-    <a href={href}>{children}</a>
-  ),
+  default: ({
+    href,
+    children,
+  }: {
+    href: string;
+    children: React.ReactNode;
+  }) => <a href={href}>{children}</a>,
 }));
 
 import { apiGet } from "@/lib/api.server";
@@ -719,11 +733,31 @@ const detail = {
   logoUrl: null,
   createdAt: "2026-07-01T00:00:00.000Z",
   tournaments: [
-    { id: 1, name: "示例超级杯", year: "2026", country: "CN", createdAt: "2026-07-01T00:00:00.000Z" },
+    {
+      id: 1,
+      name: "示例超级杯",
+      year: "2026",
+      country: "CN",
+      createdAt: "2026-07-01T00:00:00.000Z",
+    },
   ],
   players: [
-    { id: 1, teamId: 1, name: "阿力", position: "GK", number: 1, createdAt: "2026-07-01T00:00:00.000Z" },
-    { id: 2, teamId: 1, name: "赵盾", position: "DF", number: 2, createdAt: "2026-07-01T00:00:00.000Z" },
+    {
+      id: 1,
+      teamId: 1,
+      name: "阿力",
+      position: "GK",
+      number: 1,
+      createdAt: "2026-07-01T00:00:00.000Z",
+    },
+    {
+      id: 2,
+      teamId: 1,
+      name: "赵盾",
+      position: "DF",
+      number: 2,
+      createdAt: "2026-07-01T00:00:00.000Z",
+    },
   ],
 };
 
@@ -925,10 +959,12 @@ git commit -m "feat(frontend): add OD-designed player roster to team detail page
 ### Task 5: 比赛详情页球队卡（OD 设计，Inline）
 
 **Files:**
+
 - Modify: `frontend/src/app/matches/[id]/page.tsx`（球队卡 + 球员 + 战绩）
 - Modify: `frontend/test/match-detail-page.test.tsx`（球队卡断言）
 
 **Interfaces:**
+
 - Consumes: `TeamDetail`（Task 4 类型）；`apiGet`；`Match`。
 - Produces: 比赛详情页两队信息卡（队名链接 + 赛事 chips + 近期 3 场战绩 W/D/L + 球员名单）。
 
@@ -963,8 +999,25 @@ test("AC-F3: shows team cards with tournaments, form and players", async () => {
         shortName: "RED",
         logoUrl: null,
         createdAt: "2026-07-01T00:00:00.000Z",
-        tournaments: [{ id: 1, name: "示例超级杯", year: "2026", country: "CN", createdAt: "" }],
-        players: [{ id: 1, teamId: 1, name: "阿力", position: "GK", number: 1, createdAt: "" }],
+        tournaments: [
+          {
+            id: 1,
+            name: "示例超级杯",
+            year: "2026",
+            country: "CN",
+            createdAt: "",
+          },
+        ],
+        players: [
+          {
+            id: 1,
+            teamId: 1,
+            name: "阿力",
+            position: "GK",
+            number: 1,
+            createdAt: "",
+          },
+        ],
       },
     })
     .mockResolvedValueOnce({
@@ -974,14 +1027,34 @@ test("AC-F3: shows team cards with tournaments, form and players", async () => {
         shortName: "BLU",
         logoUrl: null,
         createdAt: "2026-07-01T00:00:00.000Z",
-        tournaments: [{ id: 1, name: "示例超级杯", year: "2026", country: "CN", createdAt: "" }],
+        tournaments: [
+          {
+            id: 1,
+            name: "示例超级杯",
+            year: "2026",
+            country: "CN",
+            createdAt: "",
+          },
+        ],
         players: [],
       },
     });
   // 战绩：两队各 3 场 finished
   vi.mocked(apiGet).mockResolvedValueOnce({
     data: [
-      { id: 3, tournamentId: 1, homeTeamId: 1, awayTeamId: 3, kickoffAt: "", status: "finished", homeScore: 2, awayScore: 0, stage: null, round: null, createdAt: "" },
+      {
+        id: 3,
+        tournamentId: 1,
+        homeTeamId: 1,
+        awayTeamId: 3,
+        kickoffAt: "",
+        status: "finished",
+        homeScore: 2,
+        awayScore: 0,
+        stage: null,
+        round: null,
+        createdAt: "",
+      },
     ],
     pagination: { page: 1, pageSize: 3, total: 3 },
   });
@@ -1013,12 +1086,22 @@ Expected: FAIL — 页面无球队卡。
 ```tsx
 // matches/[id]/page.tsx 改造要点
 const [homeRes, awayRes] = await Promise.all([
-  apiGet<{ data: TeamDetail }>(`/api/teams/${match.homeTeamId}`, { revalidate: 30 }),
-  apiGet<{ data: TeamDetail }>(`/api/teams/${match.awayTeamId}`, { revalidate: 30 }),
+  apiGet<{ data: TeamDetail }>(`/api/teams/${match.homeTeamId}`, {
+    revalidate: 30,
+  }),
+  apiGet<{ data: TeamDetail }>(`/api/teams/${match.awayTeamId}`, {
+    revalidate: 30,
+  }),
 ]);
 const [homeFormRes, awayFormRes] = await Promise.all([
-  apiGet<MatchListResponse>(`/api/matches?teamId=${match.homeTeamId}&status=finished&pageSize=3`, { revalidate: 30 }),
-  apiGet<MatchListResponse>(`/api/matches?teamId=${match.awayTeamId}&status=finished&pageSize=3`, { revalidate: 30 }),
+  apiGet<MatchListResponse>(
+    `/api/matches?teamId=${match.homeTeamId}&status=finished&pageSize=3`,
+    { revalidate: 30 },
+  ),
+  apiGet<MatchListResponse>(
+    `/api/matches?teamId=${match.awayTeamId}&status=finished&pageSize=3`,
+    { revalidate: 30 },
+  ),
 ]);
 // form: 每场 homeTeamId===teamId ? homeScore-awayScore 计算 W/D/L
 ```
@@ -1040,10 +1123,12 @@ git commit -m "feat(frontend): add OD-designed team cards to match detail page"
 ### Task 6: /teams 列表赛事筛选（OD 设计，Inline）
 
 **Files:**
+
 - Modify: `frontend/src/app/teams/page.tsx`（赛事下拉 + tournamentId URL 参数）
 - Modify: `frontend/test/teams-page.test.tsx`（筛选断言）
 
 **Interfaces:**
+
 - Consumes: `Tournament` 类型；`/api/tournaments` 与 `/api/tournaments/{id}/teams`。
 - Produces: /teams 列表页赛事筛选（下拉 + URL `tournamentId` 同步；未选显示全部）。
 
@@ -1056,45 +1141,77 @@ git commit -m "feat(frontend): add OD-designed team cards to match detail page"
 ```tsx
 test("赛事下拉筛选调用 /api/tournaments/{id}/teams", async () => {
   const calls: string[] = [];
-  vi.spyOn(globalThis, "fetch").mockImplementation((input: RequestInfo | URL) => {
-    const url = String(input);
-    calls.push(url);
-    if (url.includes("/api/tournaments")) {
+  vi.spyOn(globalThis, "fetch").mockImplementation(
+    (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.includes("/api/tournaments")) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: [
+              {
+                id: 1,
+                name: "示例超级杯",
+                year: "2026",
+                country: "CN",
+                createdAt: "",
+              },
+              {
+                id: 2,
+                name: "2026 世界杯",
+                year: "2026",
+                country: "US",
+                createdAt: "",
+              },
+            ],
+          }),
+        } as unknown as Response);
+      }
+      if (url.includes("tournamentId=1")) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: [
+              {
+                id: 1,
+                name: "红狼",
+                shortName: "RED",
+                logoUrl: null,
+                createdAt: "",
+              },
+            ],
+            pagination: { page: 1, pageSize: 12, total: 1 },
+          }),
+        } as unknown as Response);
+      }
       return Promise.resolve({
         ok: true,
         status: 200,
         json: async () => ({
           data: [
-            { id: 1, name: "示例超级杯", year: "2026", country: "CN", createdAt: "" },
-            { id: 2, name: "2026 世界杯", year: "2026", country: "US", createdAt: "" },
+            {
+              id: 5,
+              name: "Brazil",
+              shortName: "BRA",
+              logoUrl: null,
+              createdAt: "",
+            },
           ],
-        }),
-      } as unknown as Response);
-    }
-    if (url.includes("tournamentId=1")) {
-      return Promise.resolve({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          data: [{ id: 1, name: "红狼", shortName: "RED", logoUrl: null, createdAt: "" }],
           pagination: { page: 1, pageSize: 12, total: 1 },
         }),
       } as unknown as Response);
-    }
-    return Promise.resolve({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        data: [{ id: 5, name: "Brazil", shortName: "BRA", logoUrl: null, createdAt: "" }],
-        pagination: { page: 1, pageSize: 12, total: 1 },
-      }),
-    } as unknown as Response);
-  });
+    },
+  );
   render(wrap(<TeamsPage />));
   await screen.findByText("Brazil");
   await userEvent.selectOptions(screen.getByLabelText("选择赛事"), "1");
   await waitFor(() =>
-    expect(calls.some((c) => c.includes("/api/tournaments/1/teams"))).toBe(true),
+    expect(calls.some((c) => c.includes("/api/tournaments/1/teams"))).toBe(
+      true,
+    ),
   );
   expect(await screen.findByText("红狼")).toBeInTheDocument();
 });
@@ -1116,7 +1233,10 @@ const tournamentId = searchParams.get("tournamentId") ?? undefined;
 const [tournaments, setTournaments] = useState<Tournament[]>([]);
 // effect：加载赛事列表（仅一次）
 useEffect(() => {
-  fetch("/api/tournaments").then((r) => r.json()).then((b: { data: Tournament[] }) => setTournaments(b.data)).catch(() => {});
+  fetch("/api/tournaments")
+    .then((r) => r.json())
+    .then((b: { data: Tournament[] }) => setTournaments(b.data))
+    .catch(() => {});
 }, []);
 // 数据端点切换
 const endpoint = tournamentId
@@ -1143,6 +1263,7 @@ git commit -m "feat(frontend): add OD-designed tournament filter to teams page"
 ### Task 7: 全量验证 + 收尾
 
 **Files:**
+
 - Modify: `specs/006b-teams-players.md`（验证映射更新）
 - Modify: `AGENTS.md`（handoff 更新）
 

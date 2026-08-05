@@ -50,20 +50,26 @@ export default function TeamsPage() {
   const [searchTimer, setSearchTimer] = useState<ReturnType<
     typeof setTimeout
   > | null>(null);
-  const [tournaments, setTournaments] = useState<Array<{
-    id: number;
-    name: string;
-    year: string;
-  }>>([]);
+  const [tournaments, setTournaments] = useState<
+    Array<{
+      id: number;
+      name: string;
+      year: string;
+    }>
+  >([]);
   const tournamentName =
     tournaments.find((t) => String(t.id) === tournamentId)?.name ?? "";
 
   useEffect(() => {
     fetch("/api/tournaments")
       .then((res) => (res.ok ? res.json() : null))
-      .then((b: { data: Array<{ id: number; name: string; year: string }> } | null) => {
-        if (b) setTournaments(b.data);
-      })
+      .then(
+        (
+          b: { data: Array<{ id: number; name: string; year: string }> } | null,
+        ) => {
+          if (b) setTournaments(b.data);
+        },
+      )
       .catch(() => {});
   }, []);
 

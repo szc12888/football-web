@@ -6,6 +6,7 @@
 ## 1. 范围
 
 三项变更：
+
 1. **球队按赛事归属**：多对多 `tournament_teams` 关联表，根治同名球队无法区分的问题；`/teams` 列表页加赛事筛选
 2. **球员数据**：新增 `players` 表，球队详情页与比赛详情页球队卡展示球员名单（2 支演示队各 11 人，其余队空）
 3. **比赛详情页球队卡**：两队信息卡（队名链接 + 简称 + 所属赛事 + 近期 3 场战绩 + 球员名单）
@@ -52,21 +53,32 @@ CREATE TABLE IF NOT EXISTS players (
 
 ```ts
 type PlayerPosition = "GK" | "DF" | "MF" | "FW";
-interface Player { id: number; teamId: number; name: string; position: PlayerPosition; number: number; createdAt: string; }
-interface TeamDetail extends Team { tournaments: Tournament[]; players: Player[]; }
+interface Player {
+  id: number;
+  teamId: number;
+  name: string;
+  position: PlayerPosition;
+  number: number;
+  createdAt: string;
+}
+interface TeamDetail extends Team {
+  tournaments: Tournament[];
+  players: Player[];
+}
 ```
 
 球员排序：`ORDER BY CASE position WHEN 'GK' THEN 0 WHEN 'DF' THEN 1 WHEN 'MF' THEN 2 WHEN 'FW' THEN 3 END, number`
 
 ## 4. API 契约
 
-| 方法 | 路径 | 说明 | 变更 |
-|---|---|---|---|
-| GET | `/api/teams/{id}` | 响应扩展为 TeamDetail（含 tournaments + players） | 增强 |
-| GET | `/api/tournaments/{id}/teams` | 赛事球队列表（分页，`?page=&pageSize=`） | 新增 |
-| GET | `/api/players?teamId=` | 球队球员（全量 `{ data: Player[] }`） | 新增 |
+| 方法 | 路径                          | 说明                                              | 变更 |
+| ---- | ----------------------------- | ------------------------------------------------- | ---- |
+| GET  | `/api/teams/{id}`             | 响应扩展为 TeamDetail（含 tournaments + players） | 增强 |
+| GET  | `/api/tournaments/{id}/teams` | 赛事球队列表（分页，`?page=&pageSize=`）          | 新增 |
+| GET  | `/api/players?teamId=`        | 球队球员（全量 `{ data: Player[] }`）             | 新增 |
 
 细节：
+
 - `/api/teams/{id}`：404 TEAM_NOT_FOUND 不变；TeamDetail extends Team（全字段保留 + tournaments/players）
 - `/api/tournaments/{id}/teams`：分页信封 `{ data: Team[]; pagination }`，数据来自 tournament_teams JOIN teams ORDER BY team_id；400 非法 id、404 TOURNAMENT_NOT_FOUND
 - `/api/players?teamId=`：teamId 必填正整数；无分页（11 人小表）；400 缺/非法 teamId；无球员队返回 `{ data: [] }`；不做 404（队不存在由调用方先拉 TeamDetail 得知，简单起见 players 端点只校验参数）
@@ -75,29 +87,34 @@ interface TeamDetail extends Team { tournaments: Tournament[]; players: Player[]
 ## 5. 前端
 
 ### 球队详情页 `/teams/[id]`（扩展）
+
 - SSR 拉 `TeamDetail`（一次含球员+赛事）
 - "球员名单"区：按位置分组（门将/后卫/中场/前锋），号码 + 姓名 + 位置徽章；空态"暂无球员数据"
 - "所属赛事"区：赛事 chips 点击跳赛事页
 - 保留：比赛列表（Suspense + MatchListSection）、收藏按钮
 
 ### 比赛详情页 `/matches/[id]` 球队卡
+
 - header 下方两队信息卡并排
 - 每卡：队名链接进球队页 + 简称 + 所属赛事 chips + 近期 3 场战绩（W/D/L 徽章，`/api/matches?teamId=&status=finished&pageSize=3`）+ 球员名单（11 人紧凑列表）
 - 数据：SSR 两队 TeamDetail（Promise.all）+ 两队战绩（Promise.all）
 
 ### `/teams` 列表页赛事筛选
+
 - 顶部"赛事"下拉（/api/tournaments），选择后调 `/api/tournaments/{id}/teams?page=`
 - URL 参数 tournamentId 同步（与积分榜/对阵图一致）
 - 未选 → 显示全部（现有行为）
 - 卡片标所属赛事名
 
 ### 不变
+
 - MatchCard/MatchListSection 继续轻量 Team（避免 N+1 加重）
 - 收藏（FavoriteButton/FavoritesSection）无感知
 
 ## 6. 测试
 
 ### 后端（HTTP 契约）
+
 - TeamDetail：`/api/teams/1` 含 tournaments（赛事 1）+ players（11 人）；`/api/teams/5` 含赛事 2 + players；`/api/teams/6`（未 seed 球员）players 空数组
 - tournament_teams：`/api/tournaments/1/teams` 返回 4 队；`/api/tournaments/2/teams` 返回 48 队分页；404 赛事不存在；400 非法 id
 - players：`/api/players?teamId=1` 11 人按 GK/DF/MF/FW 排序；缺 teamId 400；非法 400
@@ -105,12 +122,14 @@ interface TeamDetail extends Team { tournaments: Tournament[]; players: Player[]
 - 兼容回归：全部既有测试通过
 
 ### 前端
+
 - teams/[id]：球员区渲染 + 位置分组 + 空态；赛事 chips
 - matches/[id]：球队卡（队名链接/赛事/战绩徽章/球员名单）
 - /teams：赛事下拉筛选（URL 同步 + 端点切换）
 - 既有测试更新：match-detail-page / team-detail-page / teams-page
 
 ### E2E
+
 1 条核心路径：赛事列表 → 比赛详情 → 球队卡 → 进球队页 → 球员名单
 
 ## 7. OpenAPI 变更

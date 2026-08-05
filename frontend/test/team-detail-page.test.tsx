@@ -18,9 +18,13 @@ vi.mock("@/components/MatchListSection", () => ({
   MatchListSection: () => <div>比赛列表</div>,
 }));
 vi.mock("next/link", () => ({
-  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
-    <a href={href}>{children}</a>
-  ),
+  default: ({
+    href,
+    children,
+  }: {
+    href: string;
+    children: React.ReactNode;
+  }) => <a href={href}>{children}</a>,
 }));
 
 import { apiGet } from "@/lib/api.server";
@@ -43,8 +47,22 @@ const detail = {
     },
   ],
   players: [
-    { id: 1, teamId: 1, name: "阿力", position: "GK", number: 1, createdAt: "" },
-    { id: 2, teamId: 1, name: "赵盾", position: "DF", number: 2, createdAt: "" },
+    {
+      id: 1,
+      teamId: 1,
+      name: "阿力",
+      position: "GK",
+      number: 1,
+      createdAt: "",
+    },
+    {
+      id: 2,
+      teamId: 1,
+      name: "赵盾",
+      position: "DF",
+      number: 2,
+      createdAt: "",
+    },
   ],
 };
 

@@ -43,7 +43,10 @@ export class TournamentService {
     tournamentId: number,
     page: number,
     pageSize: number,
-  ): { data: Team[]; pagination: { page: number; pageSize: number; total: number } } {
+  ): {
+    data: Team[];
+    pagination: { page: number; pageSize: number; total: number };
+  } {
     this.findById(tournamentId); // 404 校验赛事存在
     return this.teamService.findByTournament(tournamentId, page, pageSize);
   }

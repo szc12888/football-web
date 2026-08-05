@@ -234,14 +234,14 @@ export default async function MatchDetailPage({
           <div
             className="flex items-center gap-3.5 text-[46px] font-extrabold tabular-nums text-slate-400 dark:text-slate-500"
             aria-label={
-              showScore &&
-              match.homeScore !== null &&
-              match.awayScore !== null
+              showScore && match.homeScore !== null && match.awayScore !== null
                 ? `${match.homeScore} 比 ${match.awayScore}`
                 : undefined
             }
           >
-            {showScore && match.homeScore !== null && match.awayScore !== null ? (
+            {showScore &&
+            match.homeScore !== null &&
+            match.awayScore !== null ? (
               <>
                 <span className="text-slate-900 dark:text-white">
                   {match.homeScore}
@@ -252,9 +252,7 @@ export default async function MatchDetailPage({
                 </span>
               </>
             ) : (
-              <span className="text-2xl font-semibold text-slate-400">
-                vs
-              </span>
+              <span className="text-2xl font-semibold text-slate-400">vs</span>
             )}
           </div>
           <Link

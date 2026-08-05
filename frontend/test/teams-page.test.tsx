@@ -57,8 +57,20 @@ function mockList(impl: (url: string) => unknown) {
           status: 200,
           json: async () => ({
             data: [
-              { id: 1, name: "示例超级杯", year: "2026", country: "CN", createdAt: "" },
-              { id: 2, name: "2026 世界杯", year: "2026", country: "US", createdAt: "" },
+              {
+                id: 1,
+                name: "示例超级杯",
+                year: "2026",
+                country: "CN",
+                createdAt: "",
+              },
+              {
+                id: 2,
+                name: "2026 世界杯",
+                year: "2026",
+                country: "US",
+                createdAt: "",
+              },
             ],
           }),
         } as unknown as Response);
@@ -163,7 +175,15 @@ describe("TeamsPage", () => {
       calls.push(url);
       if (url.includes("/api/tournaments/1/teams")) {
         return pageResponse(
-          [{ id: 1, name: "红狼", shortName: "RED", logoUrl: null, createdAt: "" }],
+          [
+            {
+              id: 1,
+              name: "红狼",
+              shortName: "RED",
+              logoUrl: null,
+              createdAt: "",
+            },
+          ],
           1,
           1,
         );
@@ -172,14 +192,11 @@ describe("TeamsPage", () => {
     });
     render(wrap(<TeamsPage />));
     await screen.findByText("球队1");
-    await userEvent.selectOptions(
-      screen.getByLabelText("选择赛事"),
-      "1",
-    );
+    await userEvent.selectOptions(screen.getByLabelText("选择赛事"), "1");
     await waitFor(() =>
-      expect(
-        calls.some((c) => c.includes("/api/tournaments/1/teams")),
-      ).toBe(true),
+      expect(calls.some((c) => c.includes("/api/tournaments/1/teams"))).toBe(
+        true,
+      ),
     );
     expect(await screen.findByText("红狼")).toBeInTheDocument();
   });
@@ -188,7 +205,15 @@ describe("TeamsPage", () => {
     mockList((url: string) => {
       if (url.includes("/api/tournaments/1/teams")) {
         return pageResponse(
-          [{ id: 1, name: "红狼", shortName: "RED", logoUrl: null, createdAt: "" }],
+          [
+            {
+              id: 1,
+              name: "红狼",
+              shortName: "RED",
+              logoUrl: null,
+              createdAt: "",
+            },
+          ],
           1,
           1,
         );
@@ -206,7 +231,15 @@ describe("TeamsPage", () => {
       calls.push(url);
       if (url.includes("/api/tournaments/1/teams")) {
         return pageResponse(
-          [{ id: 1, name: "红狼", shortName: "RED", logoUrl: null, createdAt: "" }],
+          [
+            {
+              id: 1,
+              name: "红狼",
+              shortName: "RED",
+              logoUrl: null,
+              createdAt: "",
+            },
+          ],
           1,
           1,
         );
@@ -219,8 +252,7 @@ describe("TeamsPage", () => {
     await waitFor(() =>
       expect(
         calls.some(
-          (c) =>
-            c.includes("/api/tournaments/1/teams") && c.includes("page=1"),
+          (c) => c.includes("/api/tournaments/1/teams") && c.includes("page=1"),
         ),
       ).toBe(true),
     );

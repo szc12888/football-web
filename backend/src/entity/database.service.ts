@@ -361,7 +361,9 @@ export class DatabaseService {
     }
 
     const ttCount = (
-      db.prepare("SELECT COUNT(*) AS n FROM tournament_teams").get() as { n: number }
+      db.prepare("SELECT COUNT(*) AS n FROM tournament_teams").get() as {
+        n: number;
+      }
     ).n;
     if (ttCount === 0) {
       db.exec(`
@@ -377,7 +379,11 @@ export class DatabaseService {
     const playerCount = (
       db.prepare("SELECT COUNT(*) AS n FROM players").get() as { n: number }
     ).n;
-    if (playerCount === 0 && (db.prepare("SELECT COUNT(*) AS n FROM teams").get() as { n: number }).n >= 5) {
+    if (
+      playerCount === 0 &&
+      (db.prepare("SELECT COUNT(*) AS n FROM teams").get() as { n: number })
+        .n >= 5
+    ) {
       db.exec(`
         INSERT INTO players (team_id, name, position, number) VALUES
           (1, '阿力', 'GK', 1),

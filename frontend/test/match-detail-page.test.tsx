@@ -9,9 +9,13 @@ vi.mock("@/components/FavoriteButton", () => ({
   FavoriteButton: () => null,
 }));
 vi.mock("next/link", () => ({
-  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
-    <a href={href}>{children}</a>
-  ),
+  default: ({
+    href,
+    children,
+  }: {
+    href: string;
+    children: React.ReactNode;
+  }) => <a href={href}>{children}</a>,
 }));
 
 import { apiGet } from "@/lib/api.server";
@@ -28,8 +32,22 @@ const redWolf = {
     { id: 1, name: "示例超级杯", year: "2026", country: "CN", createdAt: "" },
   ],
   players: [
-    { id: 1, teamId: 1, name: "阿力", position: "GK", number: 1, createdAt: "" },
-    { id: 2, teamId: 1, name: "赵盾", position: "DF", number: 2, createdAt: "" },
+    {
+      id: 1,
+      teamId: 1,
+      name: "阿力",
+      position: "GK",
+      number: 1,
+      createdAt: "",
+    },
+    {
+      id: 2,
+      teamId: 1,
+      name: "赵盾",
+      position: "DF",
+      number: 2,
+      createdAt: "",
+    },
   ],
 };
 
@@ -116,7 +134,9 @@ function formResponse(teamId: number) {
   };
 }
 
-function mockDetailFlow(teamOverrides: [Record<string, unknown>, Record<string, unknown>]) {
+function mockDetailFlow(
+  teamOverrides: [Record<string, unknown>, Record<string, unknown>],
+) {
   vi.mocked(apiGet)
     .mockResolvedValueOnce(matchData())
     .mockResolvedValueOnce({ data: { ...redWolf, ...teamOverrides[0] } })
@@ -179,11 +199,26 @@ describe("matches/[id] page", () => {
   test("AC-22: scheduled match hides score", async () => {
     vi.mocked(apiGet)
       .mockResolvedValueOnce(
-        matchData({ id: 4, homeTeamId: 2, awayTeamId: 4, status: "scheduled", homeScore: null, awayScore: null }),
+        matchData({
+          id: 4,
+          homeTeamId: 2,
+          awayTeamId: 4,
+          status: "scheduled",
+          homeScore: null,
+          awayScore: null,
+        }),
       )
       .mockResolvedValueOnce({ data: blueEagle })
       .mockResolvedValueOnce({
-        data: { id: 4, name: "金狮", shortName: "GLD", logoUrl: null, createdAt: "", tournaments: [], players: [] },
+        data: {
+          id: 4,
+          name: "金狮",
+          shortName: "GLD",
+          logoUrl: null,
+          createdAt: "",
+          tournaments: [],
+          players: [],
+        },
       })
       .mockResolvedValueOnce(formResponse(2))
       .mockResolvedValueOnce(formResponse(4));
