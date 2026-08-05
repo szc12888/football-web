@@ -199,4 +199,30 @@ describe("TeamsPage", () => {
     expect(await screen.findByText("红狼")).toBeInTheDocument();
     expect(screen.getByLabelText("选择赛事")).toHaveValue("1");
   });
+
+  test("赛事切换清除 page 参数", async () => {
+    const calls: string[] = [];
+    mockList((url: string) => {
+      calls.push(url);
+      if (url.includes("/api/tournaments/1/teams")) {
+        return pageResponse(
+          [{ id: 1, name: "红狼", shortName: "RED", logoUrl: null, createdAt: "" }],
+          1,
+          1,
+        );
+      }
+      return pageResponse(makeTeams(12), 1, 52);
+    });
+    render(wrap(<TeamsPage />, "/teams?page=3"));
+    await screen.findByText("球队1");
+    await userEvent.selectOptions(screen.getByLabelText("选择赛事"), "1");
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (c) =>
+            c.includes("/api/tournaments/1/teams") && c.includes("page=1"),
+        ),
+      ).toBe(true),
+    );
+  });
 });

@@ -39,8 +39,9 @@ export default function TeamsPage() {
   const page = Number.isInteger(pageRaw) && pageRaw >= 1 ? pageRaw : 1;
   const keyword = searchParams.get("q") ?? "";
   const tournamentIdRaw = searchParams.get("tournamentId");
+  const tournamentIdNum = Number(tournamentIdRaw);
   const tournamentId =
-    tournamentIdRaw && Number.isInteger(Number(tournamentIdRaw))
+    tournamentIdRaw && Number.isInteger(tournamentIdNum) && tournamentIdNum >= 1
       ? tournamentIdRaw
       : undefined;
   const [state, setState] = useState<ListState>({ status: "loading" });

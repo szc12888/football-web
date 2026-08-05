@@ -65,16 +65,16 @@ function matchData(overrides: Record<string, unknown> = {}) {
 }
 
 function formResponse(teamId: number) {
-  // 主队：2-1 胜（vs 蓝鹰 finished）; 客队：无 finished 场次
+  // 主队：3 场完赛（逆时序返回——后端按 kickoff ASC，需前端降序取最近 3 场）
   const data =
     teamId === 1
       ? [
           {
-            id: 3,
+            id: 2,
             tournamentId: 1,
             homeTeamId: 1,
             awayTeamId: 3,
-            kickoffAt: "",
+            kickoffAt: "2026-07-01T10:00:00Z",
             status: "finished",
             homeScore: 2,
             awayScore: 0,
@@ -83,13 +83,26 @@ function formResponse(teamId: number) {
             createdAt: "",
           },
           {
-            id: 5,
+            id: 4,
             tournamentId: 1,
             homeTeamId: 4,
             awayTeamId: 1,
-            kickoffAt: "",
+            kickoffAt: "2026-07-10T10:00:00Z",
             status: "finished",
             homeScore: 1,
+            awayScore: 1,
+            stage: null,
+            round: null,
+            createdAt: "",
+          },
+          {
+            id: 6,
+            tournamentId: 1,
+            homeTeamId: 1,
+            awayTeamId: 4,
+            kickoffAt: "2026-07-20T10:00:00Z",
+            status: "finished",
+            homeScore: 0,
             awayScore: 1,
             stage: null,
             round: null,
@@ -99,7 +112,7 @@ function formResponse(teamId: number) {
       : [];
   return {
     data,
-    pagination: { page: 1, pageSize: 3, total: data.length },
+    pagination: { page: 1, pageSize: 100, total: data.length },
   };
 }
 
@@ -133,9 +146,27 @@ describe("matches/[id] page", () => {
     );
     expect(screen.getAllByText("示例超级杯 · 2026").length).toBeGreaterThan(0);
     expect(screen.getAllByText("近期战绩").length).toBeGreaterThan(0);
-    expect(screen.getByText("胜")).toBeInTheDocument();
-    expect(screen.getByText("平")).toBeInTheDocument();
     expect(screen.getByText("阿力")).toBeInTheDocument();
+  });
+
+  test("AC-F3: form shows most recent 3 matches in descending order", async () => {
+    mockDetailFlow([{}, {}]);
+    const Page = (await import("@/app/matches/[id]/page")).default;
+    render(await Page({ params: Promise.resolve({ id: "1" }) }));
+    const card = screen.getAllByText("近期战绩")[0].closest("section")!;
+    const badges = Array.from(card.querySelectorAll("span")).filter((s) =>
+      ["胜", "平", "负"].includes(s.textContent ?? ""),
+    );
+    expect(badges.map((b) => b.textContent)).toEqual(["负", "平", "胜"]);
+  });
+
+  test("AC-F3: away team shows empty form placeholder", async () => {
+    mockDetailFlow([{}, {}]);
+    const Page = (await import("@/app/matches/[id]/page")).default;
+    render(await Page({ params: Promise.resolve({ id: "1" }) }));
+    const cards = screen.getAllByText("近期战绩");
+    expect(cards.length).toBe(2);
+    expect(screen.getAllByText("暂无完赛记录").length).toBe(1);
   });
 
   test("AC-F3: empty players shows placeholder", async () => {

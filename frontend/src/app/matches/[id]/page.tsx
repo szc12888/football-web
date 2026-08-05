@@ -4,7 +4,6 @@ import { apiGet } from "@/lib/api.server";
 import { ApiError } from "@/lib/api-error";
 import type { Match, MatchListResponse, TeamDetail } from "@/lib/types";
 import { StatusBadge } from "@/components/StatusBadge";
-import { ScoreBoard } from "@/components/ScoreBoard";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { formatKickoffAt } from "@/lib/format";
 import { focusRing } from "@/lib/focus-ring";
@@ -14,6 +13,11 @@ type FormResult = "胜" | "平" | "负";
 function computeForm(teamId: number, matches: Match[]): FormResult[] {
   return matches
     .filter((m) => m.status === "finished")
+    .sort(
+      (a, b) =>
+        new Date(b.kickoffAt).getTime() - new Date(a.kickoffAt).getTime(),
+    )
+    .slice(0, 3)
     .map((m) => {
       const isHome = m.homeTeamId === teamId;
       const forGoals = isHome ? m.homeScore : m.awayScore;
@@ -190,11 +194,11 @@ export default async function MatchDetailPage({
       revalidate: 30,
     }),
     apiGet<MatchListResponse>(
-      `/api/matches?teamId=${match.homeTeamId}&status=finished&pageSize=3`,
+      `/api/matches?teamId=${match.homeTeamId}&status=finished&pageSize=100`,
       { revalidate: 30 },
     ),
     apiGet<MatchListResponse>(
-      `/api/matches?teamId=${match.awayTeamId}&status=finished&pageSize=3`,
+      `/api/matches?teamId=${match.awayTeamId}&status=finished&pageSize=100`,
       { revalidate: 30 },
     ),
   ]);
