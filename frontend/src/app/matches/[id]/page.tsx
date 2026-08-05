@@ -6,6 +6,7 @@ import type { Match, MatchListResponse, TeamDetail } from "@/lib/types";
 import { StatusBadge } from "@/components/StatusBadge";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { PredictSection } from "@/components/PredictSection";
+import { CommentSection } from "@/components/CommentSection";
 import { formatKickoffAt } from "@/lib/format";
 import { focusRing } from "@/lib/focus-ring";
 
@@ -300,6 +301,10 @@ export default async function MatchDetailPage({
           homeTeamName={home.name ?? ""}
           awayTeamName={away.name ?? ""}
         />
+      </section>
+
+      <section className="mb-7">
+        <CommentSection matchId={match.id} />
       </section>
 
       <section className="grid gap-5 sm:gap-7 lg:grid-cols-2">
