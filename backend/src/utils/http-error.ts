@@ -112,3 +112,11 @@ export function matchStateConflict(): AppError {
     "比赛状态已变更，请刷新重试",
   );
 }
+
+export function favoriteTargetNotFound(): AppError {
+  return new AppError(
+    ERROR_CODES.FAVORITE_TARGET_NOT_FOUND,
+    404,
+    "收藏目标不存在",
+  );
+}

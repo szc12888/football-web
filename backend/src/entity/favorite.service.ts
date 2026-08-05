@@ -3,7 +3,12 @@ import { DatabaseService } from "./database.service";
 import { MatchService } from "./match.service";
 import { TeamService } from "./team.service";
 import { FavoriteItem, FavoriteTarget, Match, PagedFavorites, Team } from "../interface";
-import { ERROR_CODES, notFound } from "../utils/http-error";
+import {
+  AppError,
+  ERROR_CODES,
+  favoriteTargetNotFound,
+  notFound,
+} from "../utils/http-error";
 
 type FavoriteRow = {
   id: number;
@@ -42,10 +47,17 @@ export class FavoriteService {
   teamService: TeamService;
 
   assertTargetExists(type: FavoriteTarget, targetId: number): void {
-    if (type === "match") {
-      this.matchService.findById(targetId);
-    } else {
-      this.teamService.findById(targetId);
+    try {
+      if (type === "match") {
+        this.matchService.findById(targetId);
+      } else {
+        this.teamService.findById(targetId);
+      }
+    } catch (err) {
+      if (err instanceof AppError && err.status === 404) {
+        throw favoriteTargetNotFound();
+      }
+      throw err;
     }
   }
 
