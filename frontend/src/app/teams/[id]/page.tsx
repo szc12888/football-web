@@ -93,8 +93,7 @@ export default async function TeamDetailPage({
                 </span>
               </div>
               <p className="mt-1 text-[13px] text-slate-500 dark:text-slate-400">
-                {players.length} 名球员 · 参赛 {tournaments.length}{" "}
-                项赛事
+                {players.length} 名球员 · 参赛 {tournaments.length} 项赛事
               </p>
             </div>
             <div className="flex-none">
