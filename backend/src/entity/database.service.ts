@@ -366,16 +366,18 @@ export class DatabaseService {
     if (ttCount === 0) {
       db.exec(`
         INSERT OR IGNORE INTO tournament_teams (tournament_id, team_id)
-        SELECT 1, id FROM teams WHERE id BETWEEN 1 AND 4;
+        SELECT 1, id FROM teams
+        WHERE id BETWEEN 1 AND 4 AND EXISTS (SELECT 1 FROM tournaments WHERE id = 1);
         INSERT OR IGNORE INTO tournament_teams (tournament_id, team_id)
-        SELECT 2, id FROM teams WHERE id BETWEEN 5 AND 52;
+        SELECT 2, id FROM teams
+        WHERE id BETWEEN 5 AND 52 AND EXISTS (SELECT 1 FROM tournaments WHERE id = 2);
       `);
     }
 
     const playerCount = (
       db.prepare("SELECT COUNT(*) AS n FROM players").get() as { n: number }
     ).n;
-    if (playerCount === 0) {
+    if (playerCount === 0 && (db.prepare("SELECT COUNT(*) AS n FROM teams").get() as { n: number }).n >= 5) {
       db.exec(`
         INSERT INTO players (team_id, name, position, number) VALUES
           (1, '阿力', 'GK', 1),
