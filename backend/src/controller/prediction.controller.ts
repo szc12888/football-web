@@ -17,9 +17,11 @@ const RESULT_VALUES: ReadonlySet<string> = new Set(["hit", "miss", "pending"]);
 function parseScores(body: unknown): { homeScore: number; awayScore: number } {
   if (!body || typeof body !== "object") throw invalidQuery("请求体无效");
   const b = body as Record<string, unknown>;
-  const homeScore = Number(b.homeScore);
-  const awayScore = Number(b.awayScore);
+  const homeScore = b.homeScore;
+  const awayScore = b.awayScore;
   if (
+    typeof homeScore !== "number" ||
+    typeof awayScore !== "number" ||
     !Number.isInteger(homeScore) ||
     homeScore < 0 ||
     homeScore > 99 ||

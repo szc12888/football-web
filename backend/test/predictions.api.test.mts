@@ -137,6 +137,9 @@ test("AC-02: invalid scores return 400", async () => {
       { homeScore: 100, awayScore: 1 },
       { homeScore: 1.5, awayScore: 1 },
       { homeScore: 1, awayScore: "abc" },
+      { homeScore: "2", awayScore: 1 },
+      { homeScore: null, awayScore: 1 },
+      { homeScore: true, awayScore: 1 },
     ]) {
       const r = await putPrediction(cookie, 5, body);
       assert.equal(r.status, 400);
