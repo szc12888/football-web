@@ -367,18 +367,18 @@ test("GET /api/teams?q= filters by name or shortName (006-teams)", async () => {
     assert.ok(
       byName.data.some((t: { name: string }) => t.name.includes("Brazil")),
     );
-    const byShort = await fetch(
-      `${baseUrl}/api/teams?q=ARG&pageSize=50`,
-    ).then((r) => r.json());
+    const byShort = await fetch(`${baseUrl}/api/teams?q=ARG&pageSize=50`).then(
+      (r) => r.json(),
+    );
     assert.ok(byShort.pagination.total >= 1);
     assert.ok(
       byShort.data.some((t: { shortName: string }) =>
         t.shortName.toUpperCase().includes("ARG"),
       ),
     );
-    const noHit = await fetch(
-      `${baseUrl}/api/teams?q=zzzznotexist`,
-    ).then((r) => r.json());
+    const noHit = await fetch(`${baseUrl}/api/teams?q=zzzznotexist`).then((r) =>
+      r.json(),
+    );
     assert.equal(noHit.pagination.total, 0);
     assert.equal(noHit.data.length, 0);
   } finally {

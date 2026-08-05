@@ -17,9 +17,13 @@ vi.mock("@/components/StatusBadge", () => ({
   StatusBadge: ({ status }: { status: string }) => <span>{status}</span>,
 }));
 vi.mock("next/link", () => ({
-  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
-    <a href={href}>{children}</a>
-  ),
+  default: ({
+    href,
+    children,
+  }: {
+    href: string;
+    children: React.ReactNode;
+  }) => <a href={href}>{children}</a>,
 }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => useReactSearchParams()[0],
@@ -32,9 +36,7 @@ vi.mock("next/navigation", () => ({
 const mockedApiDelete = vi.mocked(client.apiDelete);
 
 function wrap(children: React.ReactNode, initialPath = "/me") {
-  return (
-    <MemoryRouter initialEntries={[initialPath]}>{children}</MemoryRouter>
-  );
+  return <MemoryRouter initialEntries={[initialPath]}>{children}</MemoryRouter>;
 }
 
 function favMatch(id: number): FavoriteItem {
@@ -88,14 +90,16 @@ function pageResponse(
 function mockList(
   impl: (url: string) => Promise<PagedFavorites> | PagedFavorites,
 ) {
-  vi.spyOn(globalThis, "fetch").mockImplementation((input: RequestInfo | URL) => {
-    const url = String(input);
-    return Promise.resolve({
-      ok: true,
-      status: 200,
-      json: async () => impl(url),
-    } as unknown as Response);
-  });
+  vi.spyOn(globalThis, "fetch").mockImplementation(
+    (input: RequestInfo | URL) => {
+      const url = String(input);
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => impl(url),
+      } as unknown as Response);
+    },
+  );
 }
 
 beforeEach(() => {

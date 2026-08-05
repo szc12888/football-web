@@ -49,7 +49,10 @@ export default function TeamsPage() {
     const controller = new AbortController();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setState({ status: "loading" });
-    const qs = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+    const qs = new URLSearchParams({
+      page: String(page),
+      pageSize: String(PAGE_SIZE),
+    });
     if (keyword) qs.set("q", keyword);
     fetch(`/api/teams?${qs.toString()}`, { signal: controller.signal })
       .then((res) => {
@@ -60,7 +63,11 @@ export default function TeamsPage() {
         }>;
       })
       .then((body) => {
-        setState({ status: "success", data: body.data, pagination: body.pagination });
+        setState({
+          status: "success",
+          data: body.data,
+          pagination: body.pagination,
+        });
       })
       .catch((err: unknown) => {
         if (err instanceof Error && err.name === "AbortError") return;
@@ -98,11 +105,19 @@ export default function TeamsPage() {
   return (
     <main className="mx-auto max-w-[1180px] px-6 py-10 sm:px-8">
       <header className="pb-7">
-        <nav aria-label="面包屑" className="mb-3.5 flex items-center gap-2 text-[13px] text-slate-500 dark:text-slate-400">
-          <Link href="/" className={`hover:text-emerald-600 ${focusRing} rounded`}>
+        <nav
+          aria-label="面包屑"
+          className="mb-3.5 flex items-center gap-2 text-[13px] text-slate-500 dark:text-slate-400"
+        >
+          <Link
+            href="/"
+            className={`hover:text-emerald-600 ${focusRing} rounded`}
+          >
             首页
           </Link>
-          <span aria-hidden="true" className="opacity-55">/</span>
+          <span aria-hidden="true" className="opacity-55">
+            /
+          </span>
           <span aria-current="page">球队</span>
         </nav>
         <div className="flex flex-wrap items-end justify-between gap-5">
@@ -202,7 +217,12 @@ export default function TeamsPage() {
           className="mt-9 mb-14 flex flex-wrap items-center justify-center gap-2"
         >
           {Array.from(
-            { length: Math.max(1, Math.ceil(state.pagination.total / PAGE_SIZE)) },
+            {
+              length: Math.max(
+                1,
+                Math.ceil(state.pagination.total / PAGE_SIZE),
+              ),
+            },
             (_, i) => i + 1,
           ).map((n) => (
             <button

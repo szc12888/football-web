@@ -27,7 +27,9 @@ export class BrowseController {
   }
 
   @Get("/teams")
-  async listTeams(@Query() query: Record<string, string | string[] | undefined>) {
+  async listTeams(
+    @Query() query: Record<string, string | string[] | undefined>,
+  ) {
     return this.teamService.list(parseTeamFilters(query));
   }
 

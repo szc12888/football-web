@@ -4,9 +4,13 @@ import { MatchCard } from "@/components/MatchCard";
 import type { Match, Team } from "@/lib/types";
 
 vi.mock("next/link", () => ({
-  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
-    <a href={href}>{children}</a>
-  ),
+  default: ({
+    href,
+    children,
+  }: {
+    href: string;
+    children: React.ReactNode;
+  }) => <a href={href}>{children}</a>,
 }));
 
 const home: Team = {

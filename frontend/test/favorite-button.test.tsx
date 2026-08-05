@@ -2,7 +2,6 @@ import { describe, test, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FavoriteButton } from "@/components/FavoriteButton";
-import { useUser } from "@/lib/auth-context";
 import * as client from "@/lib/api.client";
 
 vi.mock("@/lib/auth-context", () => ({ useUser: vi.fn() }));
@@ -51,7 +50,11 @@ beforeEach(() => {
 
 describe("AC-F1: FavoriteButton 未登录", () => {
   test("未登录显示收藏，点击跳转 /login", async () => {
-    mockedUseUser.mockReturnValue({ user: null, loading: false, refetch: vi.fn() });
+    mockedUseUser.mockReturnValue({
+      user: null,
+      loading: false,
+      refetch: vi.fn(),
+    });
     mockMountQuery(false);
     render(<FavoriteButton type="match" targetId={1} />);
     const btn = await screen.findByRole("button", { name: /收藏/ });
@@ -72,7 +75,19 @@ describe("AC-F2: 已登录收藏/取消", () => {
         targetType: "match",
         targetId: 1,
         createdAt: "",
-        match: { id: 1, tournamentId: 1, homeTeamId: 1, awayTeamId: 2, kickoffAt: "", status: "scheduled", homeScore: null, awayScore: null, stage: null, round: null, createdAt: "" },
+        match: {
+          id: 1,
+          tournamentId: 1,
+          homeTeamId: 1,
+          awayTeamId: 2,
+          kickoffAt: "",
+          status: "scheduled",
+          homeScore: null,
+          awayScore: null,
+          stage: null,
+          round: null,
+          createdAt: "",
+        },
       },
     });
     render(<FavoriteButton type="match" targetId={1} />);
@@ -112,6 +127,8 @@ describe("AC-F2: 已登录收藏/取消", () => {
       json: async () => ({}),
     } as unknown as Response);
     render(<FavoriteButton type="match" targetId={99999} />);
-    expect(await screen.findByRole("button", { name: /收藏/ })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: /收藏/ }),
+    ).toBeInTheDocument();
   });
 });

@@ -40,7 +40,11 @@ function reducer(state: ListState, action: Action): ListState {
     case "error":
       return { status: "error", message: action.message };
     case "success":
-      return { status: "success", data: action.data, pagination: action.pagination };
+      return {
+        status: "success",
+        data: action.data,
+        pagination: action.pagination,
+      };
   }
 }
 
@@ -48,10 +52,11 @@ export function FavoritesSection() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const routerRef = useRef(router);
-  const tab = (searchParams.get("tab") === "team" ? "team" : "match") as FavoriteTarget;
+  const tab = (
+    searchParams.get("tab") === "team" ? "team" : "match"
+  ) as FavoriteTarget;
   const pageRaw = Number(searchParams.get("page") ?? "1");
-  const page =
-    Number.isInteger(pageRaw) && pageRaw >= 1 ? pageRaw : 1;
+  const page = Number.isInteger(pageRaw) && pageRaw >= 1 ? pageRaw : 1;
   const [state, dispatch] = useReducer(reducer, { status: "loading" });
   const [retryCount, setRetryCount] = useState(0);
   const [removeError, setRemoveError] = useState("");

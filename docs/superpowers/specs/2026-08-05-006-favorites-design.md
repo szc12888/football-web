@@ -44,9 +44,26 @@ CREATE INDEX IF NOT EXISTS idx_favorites_user_type_created
 ```ts
 type FavoriteTarget = "match" | "team";
 type FavoriteItem =
-  | { id: number; userId: number; targetType: "match"; targetId: number; createdAt: string; match: Match }
-  | { id: number; userId: number; targetType: "team"; targetId: number; createdAt: string; team: Team };
-type PagedFavorites = { data: FavoriteItem[]; pagination: { page: number; pageSize: number; total: number } };
+  | {
+      id: number;
+      userId: number;
+      targetType: "match";
+      targetId: number;
+      createdAt: string;
+      match: Match;
+    }
+  | {
+      id: number;
+      userId: number;
+      targetType: "team";
+      targetId: number;
+      createdAt: string;
+      team: Team;
+    };
+type PagedFavorites = {
+  data: FavoriteItem[];
+  pagination: { page: number; pageSize: number; total: number };
+};
 type FavoriteStatus = { isFavorite: boolean };
 ```
 
@@ -54,14 +71,15 @@ type FavoriteStatus = { isFavorite: boolean };
 
 全部需登录（`requireUser`），未登录 401 `UNAUTHORIZED`；只操作自己的数据（无越权面）。
 
-| 方法 | 路径 | 说明 | 成功响应 | 错误 |
-|---|---|---|---|---|
-| PUT | `/api/me/favorites/{type}/{id}` | 幂等添加收藏 | 200 `{ data: FavoriteItem }` | 400 非法 type / 404 `FAVORITE_TARGET_NOT_FOUND` |
-| DELETE | `/api/me/favorites/{type}/{id}` | 幂等取消收藏 | 204 无 body | 400 非法 type |
-| GET | `/api/me/favorites?type=match\|team&page=&pageSize=` | 收藏列表分页 | 200 `{ data: FavoriteItem[]; pagination }` | 400 缺 type / 非法 type |
-| GET | `/api/me/favorites/{type}/{id}` | 查询是否已收藏 | 200 `{ data: { isFavorite: boolean } }` | 400 非法 type / 404 目标不存在 |
+| 方法   | 路径                                                 | 说明           | 成功响应                                   | 错误                                            |
+| ------ | ---------------------------------------------------- | -------------- | ------------------------------------------ | ----------------------------------------------- |
+| PUT    | `/api/me/favorites/{type}/{id}`                      | 幂等添加收藏   | 200 `{ data: FavoriteItem }`               | 400 非法 type / 404 `FAVORITE_TARGET_NOT_FOUND` |
+| DELETE | `/api/me/favorites/{type}/{id}`                      | 幂等取消收藏   | 204 无 body                                | 400 非法 type                                   |
+| GET    | `/api/me/favorites?type=match\|team&page=&pageSize=` | 收藏列表分页   | 200 `{ data: FavoriteItem[]; pagination }` | 400 缺 type / 非法 type                         |
+| GET    | `/api/me/favorites/{type}/{id}`                      | 查询是否已收藏 | 200 `{ data: { isFavorite: boolean } }`    | 400 非法 type / 404 目标不存在                  |
 
 细节：
+
 - type 白名单 `match`/`team`，其余 400 `INVALID_QUERY`
 - 分页复用 `{ page, pageSize, total }`，pageSize 上限 100 默认 20（全库一致）
 - 列表 `type=match` LEFT JOIN matches、`type=team` LEFT JOIN teams，元素带嵌套对象

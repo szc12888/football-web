@@ -5,6 +5,9 @@ vi.mock("@/lib/api.server", () => ({ apiGet: vi.fn() }));
 vi.mock("next/navigation", () => ({
   notFound: vi.fn(),
 }));
+vi.mock("@/components/FavoriteButton", () => ({
+  FavoriteButton: () => null,
+}));
 
 import { apiGet } from "@/lib/api.server";
 import { notFound } from "next/navigation";

@@ -240,9 +240,7 @@ test("AC-07/AC-08: 列表分页信封 + 时间倒序 + match 嵌套", async () =
       "match 3 种子为 in_progress",
     );
     assert.equal(body.data[0].match.homeScore, 1, "in_progress 有实时比分");
-    const direct = await (
-      await fetch(`${baseUrl}/api/matches/3`)
-    ).json();
+    const direct = await (await fetch(`${baseUrl}/api/matches/3`)).json();
     assert.equal(
       body.data[0].match.createdAt,
       direct.data.createdAt,
@@ -280,9 +278,7 @@ test("AC-09: match/team 互不混入", async () => {
     assert.equal(teams.data.length, 1);
     assert.equal(teams.data[0].targetType, "team");
     assert.ok(teams.data[0].team, "team 元素带 team 对象");
-    const direct = await (
-      await fetch(`${baseUrl}/api/teams/1`)
-    ).json();
+    const direct = await (await fetch(`${baseUrl}/api/teams/1`)).json();
     assert.equal(
       teams.data[0].team.createdAt,
       direct.data.createdAt,

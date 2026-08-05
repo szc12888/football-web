@@ -2,7 +2,13 @@ import { Inject, Provide } from "@midwayjs/core";
 import { DatabaseService } from "./database.service";
 import { MatchService } from "./match.service";
 import { TeamService } from "./team.service";
-import { FavoriteItem, FavoriteTarget, Match, PagedFavorites, Team } from "../interface";
+import {
+  FavoriteItem,
+  FavoriteTarget,
+  Match,
+  PagedFavorites,
+  Team,
+} from "../interface";
 import {
   AppError,
   ERROR_CODES,
@@ -90,7 +96,12 @@ export class FavoriteService {
     return row !== undefined;
   }
 
-  list(userId: number, type: FavoriteTarget, page: number, pageSize: number): PagedFavorites {
+  list(
+    userId: number,
+    type: FavoriteTarget,
+    page: number,
+    pageSize: number,
+  ): PagedFavorites {
     const targetCol = type === "match" ? "match_id" : "team_id";
     const total = (
       this.database.database
@@ -114,14 +125,23 @@ export class FavoriteService {
          ORDER BY f.created_at DESC, f.id DESC
          LIMIT ? OFFSET ?`,
       )
-      .all(userId, type, pageSize, (page - 1) * pageSize) as FavoriteJoinedRow[];
+      .all(
+        userId,
+        type,
+        pageSize,
+        (page - 1) * pageSize,
+      ) as FavoriteJoinedRow[];
     return {
       data: rows.map((r) => mapJoined(r, targetCol)),
       pagination: { page, pageSize, total },
     };
   }
 
-  private getJoined(userId: number, type: FavoriteTarget, targetId: number): FavoriteItem {
+  private getJoined(
+    userId: number,
+    type: FavoriteTarget,
+    targetId: number,
+  ): FavoriteItem {
     const row = this.database.database
       .prepare(
         `SELECT f.id, f.user_id, f.target_type, f.target_id, f.created_at,
@@ -166,7 +186,9 @@ function mapJoined(
       awayScore: row.away_score,
       stage: row.stage,
       round: row.round,
-      createdAt: new Date(`${row.match_created_at!.replace(" ", "T")}Z`).toISOString(),
+      createdAt: new Date(
+        `${row.match_created_at!.replace(" ", "T")}Z`,
+      ).toISOString(),
     };
     return { ...base, match };
   }
@@ -175,7 +197,9 @@ function mapJoined(
     name: row.name!,
     shortName: row.short_name!,
     logoUrl: row.logo_url,
-    createdAt: new Date(`${row.team_created_at!.replace(" ", "T")}Z`).toISOString(),
+    createdAt: new Date(
+      `${row.team_created_at!.replace(" ", "T")}Z`,
+    ).toISOString(),
   };
   return { ...base, team };
 }

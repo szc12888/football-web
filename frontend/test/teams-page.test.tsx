@@ -10,9 +10,13 @@ import TeamsPage from "@/app/teams/page";
 import type { Team } from "@/lib/types";
 
 vi.mock("next/link", () => ({
-  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
-    <a href={href}>{children}</a>
-  ),
+  default: ({
+    href,
+    children,
+  }: {
+    href: string;
+    children: React.ReactNode;
+  }) => <a href={href}>{children}</a>,
 }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => useReactSearchParams()[0],
@@ -23,9 +27,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 function wrap(children: React.ReactNode, initialPath = "/teams") {
-  return (
-    <MemoryRouter initialEntries={[initialPath]}>{children}</MemoryRouter>
-  );
+  return <MemoryRouter initialEntries={[initialPath]}>{children}</MemoryRouter>;
 }
 
 function makeTeams(n: number): Team[] {
@@ -46,14 +48,16 @@ function pageResponse(items: Team[], page: number, total: number) {
 }
 
 function mockList(impl: (url: string) => unknown) {
-  vi.spyOn(globalThis, "fetch").mockImplementation((input: RequestInfo | URL) => {
-    const url = String(input);
-    return Promise.resolve({
-      ok: true,
-      status: 200,
-      json: async () => impl(url),
-    } as unknown as Response);
-  });
+  vi.spyOn(globalThis, "fetch").mockImplementation(
+    (input: RequestInfo | URL) => {
+      const url = String(input);
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => impl(url),
+      } as unknown as Response);
+    },
+  );
 }
 
 beforeEach(() => {
@@ -126,12 +130,16 @@ describe("TeamsPage", () => {
     const calls: string[] = [];
     mockList((url: string) => {
       calls.push(url);
-      const p = Number(new URL(url, "http://x").searchParams.get("page") ?? "1");
+      const p = Number(
+        new URL(url, "http://x").searchParams.get("page") ?? "1",
+      );
       return pageResponse(makeTeams(12), p, 52);
     });
     render(wrap(<TeamsPage />));
     await screen.findByText("球队1");
-    await userEvent.click(await screen.findByRole("button", { name: "第 2 页" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "第 2 页" }),
+    );
     await waitFor(() =>
       expect(calls.some((c) => c.includes("page=2"))).toBe(true),
     );

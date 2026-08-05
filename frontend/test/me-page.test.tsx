@@ -17,6 +17,10 @@ vi.mock("next/navigation", () => ({
   useRouter: vi.fn(() => ({ push: vi.fn() })),
 }));
 
+vi.mock("@/components/FavoritesSection", () => ({
+  FavoritesSection: () => null,
+}));
+
 import { apiPatch } from "@/lib/api.client";
 import { ApiError } from "@/lib/api-error";
 
