@@ -222,7 +222,7 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
   - **近期战绩前端降序**：`/api/matches` 固定 `ORDER BY kickoff_at ASC`，故战绩拉取用 `pageSize=100`（后端上限）取全量完赛，前端按 kickoffAt 降序 `slice(0,3)`——否则截出"最早 3 场"而非"最近 3 场"（review 抓出的真实 bug）。
   - **seed 空库守卫**：tournament_teams/players 的 seed 必须 `WHERE EXISTS (SELECT 1 FROM tournaments)` / teams 数量守卫——否则空库测试（手工建旧结构表 + 孤立队）会因 FK 违反 500（browse.api AC-02 曾回归）。
   - **OD 权限双保险**：`~/.config/opencode/opencode.json` 的 `permission.external_directory`（正反斜杠都试过）+ OD 数据目录根 `opencode.json` 项目级全 allow——OD 内层 agent 读参考项目目录时才不 auto-reject。路径分隔符是 Windows 下反复踩的坑。
-  - **OD 空闲断连 + timeout 缓解**：OD daemon 的 MCP 子进程空闲后被回收 → opencode 记 "MCP connection closed" 且**无自动重连**（今天 5 会话全发生，时间点都在空闲间隙后）。`opencode.json` 的 open-design MCP 已加 `"timeout": 30000`（工具列表拉取超时，默认 5000 太紧）只能缓解；根治需 OD 侧支持。需要 OD 工具前保持会话活跃，或接受重启。OD 内层 agent 读大参考文件会输出截断（不产出文件）——prompt 明确"禁止读文件/直接写 index.html"可规避。
+  - **OD 空闲断连 + timeout 缓解**：OD daemon 的 MCP 子进程空闲后被回收 → opencode 记 "MCP connection closed" 且**无自动重连**（今天 5 会话全发生，时间点都在空闲间隙后）。`opencode.json` 的 open-design MCP 已加 `"timeout": 30000`（工具列表拉取超时，默认 5000 太紧）只能缓解；根治需 OD 侧支持。需要 OD 工具前保持会话活跃，或接受重启。OD 内层 agent 读大参考文件（历史项目 index.html，约 20k tokens）会输出截断不产出文件——prompt 应**禁止读历史项目大文件**（"do not read other project files / list project history"），并把设计令牌/结构要求**内联进 prompt**（成功案例：007-predict-section `0fff22d9` 用完整令牌+结构描述，agent 直接构建成功）；不必绝对禁止读自己的工作区文件，措辞避免误伤必要读取。
 - **007 预测关键决策（勿重复讨论）**：
   - **原子 upsert ON CONFLICT DO UPDATE**：`INSERT ... ON CONFLICT(user_id, match_id) DO UPDATE` 一次语句完成新建/覆盖（last-write-wins）；并发 10 次全成功 + UNIQUE 兜底 1 条；不先查后写（无 TOCTOU）。
   - **BEGIN IMMEDIATE 事务**：事务一开始拿保留锁（防多实例死锁窗口）；事务包裹「读 match 校验 404+开赛 → upsert」；finally+ok 兜底 ROLLBACK。
