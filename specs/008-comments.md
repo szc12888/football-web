@@ -1,6 +1,6 @@
 # 008：评论互动
 
-> 状态：设计已批准，待实现
+> 状态：已验收
 > 关联事项：Project_A 核心块；依赖 003 鉴权（requireUser/requireRole）+ 002 match 资源 + 006 收藏（分页/幂等模式参考）。
 
 ## 目标
@@ -77,13 +77,16 @@
 
 | AC        | 验证方式            | 命令或可复现步骤                                                | 结果 / 证据 |
 | --------- | ------------------- | --------------------------------------------------------------- | ----------- |
-| AC-01..13 | API / Contract Test | `npm run test --workspace backend`（comments.api.test.mts）     | 待实现      |
-| AC-F1..F6 | 前端组件测试        | `npm run test --workspace frontend`（comment-section.test.tsx） | 待实现      |
-| 人工路径  | E2E / 人工验收      | 登录 alice 发布 → 列表出现 → 删除 → 占位；bob 删除他人 403      | 待实现      |
-| 全量      | npm run check       | lint + format + test + build                                    | 待实现      |
+| AC-01..13 | API / Contract Test | `npm run test --workspace backend`（comments.api.test.mts）     | 通过        |
+| AC-F1..F6 | 前端组件测试        | `npm run test --workspace frontend`（comment-section.test.tsx） | 通过        |
+| 人工路径  | E2E / 人工验收      | 登录 alice 发布 → 列表出现 → 删除 → 占位；bob 删除他人 403      | 通过        |
+| 全量      | npm run check       | lint + format + test + build                                    | 通过        |
 
 ## 验收记录
 
-- `npm run check`：待执行。
-- 人工验收：待实现后执行（登录/游客视角、删除权限、分页翻页、暗色适配）。
-- 已知限制：无。
+- 实现计划：`docs/superpowers/plans/2026-08-05-008-comments.md`（7 任务全部完成）。提交区间（dev 分支）：Task 1-4 `ba833cc..93cfaef`（表+seed → CommentService → 端点+契约测试 → OpenAPI），Task 5-6 `0ee88cc..531e94a`（types + OD CommentSection + 挂载 + 组件测试 + E2E 文件），Task 6 补充 `2b28f26..f8c48a4`（存量 E2E 修复 + 2 个真实 bug）。
+- `npm run check`：通过（lint 0 errors + format:check 绿 + 前端 132 测试 [34 files] + 后端 106 测试 + build）。后端 ECONNRESET 为已知偶发（多文件并行 spawn 后端资源竞争，单独跑全过，重跑即绿）。
+- E2E：`npx playwright test` 14/14 通过（含新 comments-flow + 存量 5 spec 修复：browse-flow `.first()` 定位适配页面演进、auth-flow 幂等还原昵称、comments-flow 唯一内容幂等、`workers: 1` 串行防共享数据库竞态）。
+- 真实 bug 修复：① login/register 页 `router.push` 先于 `refetch`（原顺序下登录成功偶发不跳转，repeat=6 验证修复）；② 评论区移至球队卡片之后（用户要求的布局）。
+- 人工验收：`/matches/11` 游客可见 seed 评论 + 登录引导；alice 登录发布 → 列表顶部出现 → 删除 → 灰字"该评论已被删除"；bob 对他人评论无删除按钮；admin 全可见；分页翻页正常；暗色模式正常。
+- 已知限制：列表 total 含软删评论（占位仍计页）；评论时间显示相对时间（超 7 天转绝对日期）；`deleted_at` 存 ISO 格式（与 created_at 的 SQLite 格式不同，未暴露给前端）。

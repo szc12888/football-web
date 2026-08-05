@@ -231,6 +231,15 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
   - **前端锁定由后端 matchStatus 驱动**（不做时间判断）；409 用 `err.code === "PREDICTION_LOCKED"` 判定（勿用 message 文案匹配）并**本地显式切锁定态**（不依赖重新 fetch——kickoff 已到但 status 未改的窗口内 refetch 仍是 scheduled，会死循环）。
   - **apiPut 带可选 body**：006 收藏时 apiPut 无 body（收藏 PUT 无 body），007 预测需要 body——`apiPut<T>(path, body?)` 可选参数，有 body 才设 Content-Type。
   - **finished 未预测分支**：完赛但没预测显示"本场比赛未参与预测"（勿落入"进行中锁定"分支——review 抓出的真实文案错误）。
+- **008 评论互动**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-08-05-008-comments.md`（7 任务全完）。后端 `comments` 表（CHECK 1-500 + `(match_id, id)` 索引 + 软删留痕）+ `CommentService`（create/list/remove）+ 3 端点（GET/POST `/api/matches/{id}/comments` 公开+登录、DELETE `/api/comments/{id}` 本人或 admin）+ 演示 seed（CTE VALUES + JOIN users 幂等）。前端 CommentSection（OD 设计 008-comment-section-1c2f，受控组件数据流自管理：effect 驱动 + reloadKey/retryCount）挂载详情页底部（球队卡之后）。测试：后端 106（+13）+ 前端 132（+12）+ E2E 14/14。AC-01..13 + AC-F1..F6 全部验收。**IDOR 防护顺序（钉死）**：remove = ① 查存在 404 → ② 先鉴权 403 → ③ 再判已删 204 幂等 → ④ 软删 UPDATE（权限先于幂等，防 204/404 差异枚举 ID）；列表 CASE 置空 content（违规内容不传播）；`ORDER BY id DESC` 命中索引。
+- **008 关键决策（勿重复讨论）**：
+  - **seed SQL 用 CTE VALUES 而非 derived-table 列别名**：`FROM (VALUES ...) AS v(col,...)` 在 node:sqlite 解析失败（near "(": syntax error，Task 3 实测崩溃全部契约测试后端）——必须用 `WITH v(match_id, username, content) AS (VALUES ...) SELECT ... JOIN users` 形式（Task 3 额外提交 ef2ffce 修复，review 实测验证）。
+  - **E2E 必须串行（workers: 1）**：E2E 共享同一后端数据库（昵称/评论等持久化数据），并行 worker 产生数据竞态 + dev 编译负载超时（auth-flow 全量挂/单独过之谜的根因）。已写入 playwright.config.ts。
+  - **E2E 测试自身必须幂等**：auth-flow 改昵称必须还原（否则下次跑断言失败）；comments-flow 发布内容带唯一标识（Date.now()）且用 `getByRole("listitem").filter({ hasText })` 精确定位删除——失败残留不干扰后续运行。
+  - **RSC flight payload 干扰 E2E 文本断言**：`getByText` 会匹配隐藏在 script 里的 flight 序列化文本（如 StatusBadge "未开始"）→ strict violation。详情页断言用 `.first()` 或精确 role/region（`getByRole("region", { name: "评论区" })`）定位。
+  - **登录成功偶发不跳转（真实 bug）**：login/register 页 `router.push("/")` 必须在 `refetch()` **之前**——refetch 的 setState 与 push 的导航 transition 竞争，原顺序下 ~20% 概率 push 被中断（repeat=6 验证修复）。
+  - **评论区放页面最底部**（用户硬性要求）：评论多占地方，置于球队卡片之后，不挤压预测区/球队卡。
+  - **review 价值**：Task 3 的 implementer 主动发现并修复 seed SQL 兼容性 bug（TDD RED 阶段实测暴露）；E2E 修复过程抓出 3 个存量 spec 缺陷 + 2 个真实产品 bug。
 - **subagent 派发（勿重复踩坑）**：
   - **prompt 必须写超时处理指示**：subagent 的 bash 工具默认 120s 超时，后端全量测试 `npm run test --workspace backend`（spawn 每 test 起后端）需 2-4 分钟会**卡断停住**。派发 prompt 必须写明：长时间命令用显式 `timeout` 参数（如 600000ms）；宁可拆小（单文件 `node --test backend/test/xxx.test.mts`）也不要跑会超时的全量命令；任何命令卡住/超时立即报告 DONE_WITH_CONCERNS/BLOCKED，禁止无限重试或静默等待。派发前检查 prompt 是否含超时处理说明（008 Task 3 曾因漏写导致 subagent 停住）。
   - **TDD 证据必须收集**：测试任务 prompt 要明确要求先跑 RED（记录失败输出）再实现 GREEN——否则 reviewer 无法确认测试是否先失败过（subagent-driven 模板要求 TDD Evidence）。
