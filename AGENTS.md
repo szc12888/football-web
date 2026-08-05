@@ -161,6 +161,7 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
 - **seed**：**48 队世界杯完整数据**（`scripts/gen-worldcup-sql.mjs` 生成）：tournament_id=2 "2026 世界杯"，48 队（ID 5-52），12 组 72 场小组赛 + 32 场淘汰赛（R32→R16→QF→SF→Final，巴西 2-1 阿根廷夺冠），全部 finished 带比分。
 - **006 用户收藏**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-08-05-006-favorites.md`（7 任务全完）。后端 `favorites` 表（UNIQUE(user_id,target_type,target_id) + 覆盖索引）+ `FavoriteService`（INSERT OR IGNORE 幂等）+ `FavoriteController` 4 端点（requireUser）；OpenAPI 新增 4 paths + FavoriteItem oneOf schemas。前端 `FavoriteButton`（比赛/球队详情页）+ `FavoritesSection`（/me 收藏区，Tab+URL 分页+四态）均由 **Open Design** 设计（006-favorites-0489）。测试：后端 73（+12 favorite.api）+ 前端 86（+5 favorite-button +7 favorites-section）。AC-01..14 + AC-F1..F5 全部验收。
 - **006b 球队归属与球员**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-08-05-006b-teams-players.md`（7 任务全完）。后端 `tournament_teams` 多对多关联表 + `players` 表（2 演示队各 11 人，其余队空）+ `TeamService.findDetail`（聚合 tournaments+players）+ `GET /api/tournaments/{id}/teams` + `GET /api/players?teamId=` + `/api/teams/{id}` 响应增强为 TeamDetail；OpenAPI 同步。前端三处 OD 设计：球队详情页球员区（位置分组+号码徽章+赛事 chips）、比赛详情页球队卡（队名链接+赛事+近期 3 场 W/D/L+球员）、/teams 赛事筛选下拉（URL tournamentId 同步）。测试：后端 82（+6）+ 前端 103。AC-01..08 + AC-F1..F5 全部验收。
+- **007 比分预测**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-08-05-007-predictions.md`（7 任务全完）。后端 `predictions` 表（UNIQUE(user_id,match_id) + 覆盖索引）+ `PredictionService`（BEGIN IMMEDIATE 事务 + `ON CONFLICT DO UPDATE` 原子 upsert + JS 侧 kickoff 时间校验 409 PREDICTION_LOCKED）+ 3 端点（PUT upsert / GET 单个含命中比对 / GET 列表 SQL 层 result 过滤）；OpenAPI 同步。**并发验收**：`scripts/concurrency-prediction.mjs`（10 并发同用户同场 → 1 条 + 全 200；开赛后 → 全 409 + 0 行，RESULT: PASS）。前端 PredictSection（比赛详情页：表单/锁定/命中徽章/方向猜对，OD 007-predict-section-e8e9）+ PredictionsSection（/me：Tab 全部/命中/未中/待定 + 待定细分未开始/进行中，OD 007-predictions-list-05ba）。测试：后端 93（+11）+ 前端 120。AC-01..16 + AC-F1..F5 全部验收。
 - **最近修复**：赛事详情页赛程区新增"阶段"筛选器（`/api/matches` 新增 `stage` 参数，OpenAPI 已更新）；空结果时筛选器保持可见（不再消失无法切换）；赛事详情页"查看积分榜/查看对阵图"两个按钮统一实心绿 + `gap-3`。
 - **002 前端关键决策（勿重复讨论）**：
   - **Next.js 16 `params: Promise<...>`**：所有动态路由页面（`tournaments/[id]`、`teams/[id]`、`matches/[id]`）必须用 `params: Promise<{ id: string }>` + `const { id } = await params;`，sync params 形状 `next build` 会 TS 失败。
@@ -221,6 +222,15 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
   - **近期战绩前端降序**：`/api/matches` 固定 `ORDER BY kickoff_at ASC`，故战绩拉取用 `pageSize=100`（后端上限）取全量完赛，前端按 kickoffAt 降序 `slice(0,3)`——否则截出"最早 3 场"而非"最近 3 场"（review 抓出的真实 bug）。
   - **seed 空库守卫**：tournament_teams/players 的 seed 必须 `WHERE EXISTS (SELECT 1 FROM tournaments)` / teams 数量守卫——否则空库测试（手工建旧结构表 + 孤立队）会因 FK 违反 500（browse.api AC-02 曾回归）。
   - **OD 权限双保险**：`~/.config/opencode/opencode.json` 的 `permission.external_directory`（正反斜杠都试过）+ OD 数据目录根 `opencode.json` 项目级全 allow——OD 内层 agent 读参考项目目录时才不 auto-reject。路径分隔符是 Windows 下反复踩的坑。
+  - **OD 空闲断连 + timeout 缓解**：OD daemon 的 MCP 子进程空闲后被回收 → opencode 记 "MCP connection closed" 且**无自动重连**（今天 5 会话全发生，时间点都在空闲间隙后）。`opencode.json` 的 open-design MCP 已加 `"timeout": 30000`（工具列表拉取超时，默认 5000 太紧）只能缓解；根治需 OD 侧支持。需要 OD 工具前保持会话活跃，或接受重启。OD 内层 agent 读大参考文件会输出截断（不产出文件）——prompt 明确"禁止读文件/直接写 index.html"可规避。
+- **007 预测关键决策（勿重复讨论）**：
+  - **原子 upsert ON CONFLICT DO UPDATE**：`INSERT ... ON CONFLICT(user_id, match_id) DO UPDATE` 一次语句完成新建/覆盖（last-write-wins）；并发 10 次全成功 + UNIQUE 兜底 1 条；不先查后写（无 TOCTOU）。
+  - **BEGIN IMMEDIATE 事务**：事务一开始拿保留锁（防多实例死锁窗口）；事务包裹「读 match 校验 404+开赛 → upsert」；finally+ok 兜底 ROLLBACK。
+  - **开赛判定 = kickoff_at 时间**（JS `new Date(kickoffAt).getTime() <= Date.now()`，防时区）；完赛判定 = status。result 只认 finished（一致 hit / 不一致 miss / 非 finished pending / 未预测 null）；方向猜对 directionHit 仅完赛展示。
+  - **?result= 过滤在 SQL WHERE 内联**（派生字段依赖 m.status + 比分），白名单 hit/miss/pending；禁止内存过滤破坏分页。列表 `ORDER BY p.updated_at DESC, p.id DESC`。
+  - **前端锁定由后端 matchStatus 驱动**（不做时间判断）；409 用 `err.code === "PREDICTION_LOCKED"` 判定（勿用 message 文案匹配）并**本地显式切锁定态**（不依赖重新 fetch——kickoff 已到但 status 未改的窗口内 refetch 仍是 scheduled，会死循环）。
+  - **apiPut 带可选 body**：006 收藏时 apiPut 无 body（收藏 PUT 无 body），007 预测需要 body——`apiPut<T>(path, body?)` 可选参数，有 body 才设 Content-Type。
+  - **finished 未预测分支**：完赛但没预测显示"本场比赛未参与预测"（勿落入"进行中锁定"分支——review 抓出的真实文案错误）。
 - **关键决策（勿重复讨论）**：
   - 分页响应嵌套信封 `{ data, pagination: { page, pageSize, total } }`，`pageSize` 上限 100、默认 20（遵循 `contracts/README.md` 约定，非 spec 初版的扁平结构）。
   - 比赛状态三态 `scheduled`/`in_progress`/`finished`（含 `in_progress`）。

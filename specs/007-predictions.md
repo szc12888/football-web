@@ -79,15 +79,17 @@
 
 ## 验证映射
 
-| AC | 验证方式 | 命令或可复现步骤 | 结果 / 证据 |
-| --- | --- | --- | --- |
-| AC-01..14 | API / Contract Test | `npm run test --workspace backend`（predictions.api.test.mts） | 待验证 |
-| AC-15/16 | 并发脚本 | `node scripts/concurrency-prediction.mjs`（10 并发 × 2 场景，输出断言结果） | 待验证 |
-| AC-F1..F5 | 前端组件测试 | `npm run test --workspace frontend` | 待验证 |
-| 全量 | npm run check | lint + format + test + build | 待验证 |
+| AC        | 验证方式            | 命令或可复现步骤                                                            | 结果 / 证据 |
+| --------- | ------------------- | --------------------------------------------------------------------------- | ----------- |
+| AC-01..14 | API / Contract Test | `npm run test --workspace backend`（predictions.api.test.mts）              | 通过        |
+| AC-15/16  | 并发脚本            | `node scripts/concurrency-prediction.mjs`（10 并发 × 2 场景，输出断言结果） | 通过        |
+| AC-F1..F5 | 前端组件测试        | `npm run test --workspace frontend`                                         | 通过        |
+| 全量      | npm run check       | lint + format + test + build                                                | 通过        |
 
 ## 验收记录
 
-- 实现计划：待编写。
-- `npm run check`：待运行。
-- 人工验收：待执行。
+- 实现计划：`docs/superpowers/plans/2026-08-05-007-predictions.md`（7 任务全部完成）。提交区间（dev 分支）：Task 1-4 `033276c..3f1c454`（数据模型 + 端点 + OpenAPI + 并发脚本），Task 5-6 `46fb938..c94acec`（PredictSection + PredictionsSection，OD 设计），修复 `c2860f2`（COUNT JOIN）、`eaf3c21`（比分严格 typeof）、`b28bf21`（PUT body + 409 用错误码 + finished 未预测分支）。
+- `npm run check`：通过（lint + test + build + format:check）。后端 93 契约测试（+11 predictions）+ 前端 120（predict-section 8 + predictions-section 5 覆盖 AC-F1..F5）。
+- 并发验收：`node scripts/concurrency-prediction.mjs` → RESULT: PASS（场景1 10×200 + 1 行；场景2 10×409 PREDICTION_LOCKED + 0 行），运行结果存 `.superpowers/sdd/concurrency-result.md`。
+- 人工验收：`/matches/4`（scheduled）用 alice 提交预测 → 改预测 → `/matches/3`（in_progress）验证锁定 → admin 把比赛推 finished → 查看命中结果；`/me` 我的预测列表 Tab 过滤。
+- 已知限制：前端锁定由后端 matchStatus 驱动，409 时本地显式切锁定（不依赖重新 fetch）；"进行中"细分按 match.status 判定（kickoff 已到但 status 未改的窗口内标"未开始"）。
