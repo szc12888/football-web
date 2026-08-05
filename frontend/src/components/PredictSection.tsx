@@ -47,6 +47,8 @@ export function PredictSection({
         if (body.data.prediction) {
           setHomeScore(String(body.data.prediction.homeScore));
           setAwayScore(String(body.data.prediction.awayScore));
+          // 已有预测：进入"已预测"状态（重进页面时恢复），按钮显示"已预测"+修改链接
+          setSubmitted(true);
         }
       })
       .catch((e: unknown) => {
@@ -93,22 +95,14 @@ export function PredictSection({
         err instanceof ApiError && err.code === "PREDICTION_LOCKED";
       if (locked) {
         // 409 比赛已开始：显式切锁定态（不依赖重新 fetch 的 matchStatus，避免
-        // kickoff 已到但 status 未更新的窗口内死循环）
-        setData((prev) =>
-          prev
-            ? {
-                ...prev,
-                matchStatus: "in_progress",
-                result: "pending",
-                directionHit: null,
-              }
-            : {
-                prediction: null,
-                matchStatus: "in_progress",
-                result: "pending",
-                directionHit: null,
-              },
-        );
+        // kickoff 已到但 status 未更新的窗口内死循环）。保留已有 prediction（如有），
+        // 锁定态展示用户已提交的预测值。
+        setData((prev) => ({
+          prediction: prev?.prediction ?? null,
+          matchStatus: "in_progress",
+          result: "pending",
+          directionHit: null,
+        }));
         setError("");
       } else {
         setError(

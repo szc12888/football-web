@@ -258,7 +258,7 @@ describe("PredictSection", () => {
     ).not.toBeInTheDocument();
   });
 
-  test("AC-F2: existing prediction prefills and shows 修改预测", async () => {
+  test("AC-F2: existing prediction prefills and shows 已预测 state", async () => {
     mockedUseUser.mockReturnValue(loggedIn);
     mockFetch(scheduledWithPred);
     render(
@@ -273,9 +273,8 @@ describe("PredictSection", () => {
     const home = await screen.findByLabelText(/红狼比分/);
     expect(home).toHaveValue(2);
     expect(screen.getByLabelText(/蓝鹰比分/)).toHaveValue(1);
-    expect(
-      screen.getByRole("button", { name: /修改预测/ }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /已预测/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /修改/ })).toBeInTheDocument();
   });
 
   test("AC-F3: locked match shows locked message not form", async () => {
