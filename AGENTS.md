@@ -160,6 +160,7 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
 - **005b 淘汰赛对阵图**：**完成并 CI 绿，UI 已 OD 重设计**。后端 `BracketService` 按 stage 读淘汰赛；`GET /api/bracket` 公开端点；种子数据含 4 场淘汰赛。前端 `/bracket` 由 **Open Design** 重设计为**数据驱动树状结构**：左→右流动（32强→16强→1/4→半决赛→决赛，三四名分支），SVG 连线（绿色胜者/灰色败者），赢家高亮▶，轮次动态渲染（8/16/32 队自适应），赛事名称下拉，工具栏统计，空状态/暗色/响应式。Header 有"对阵图"链接。
 - **seed**：**48 队世界杯完整数据**（`scripts/gen-worldcup-sql.mjs` 生成）：tournament_id=2 "2026 世界杯"，48 队（ID 5-52），12 组 72 场小组赛 + 32 场淘汰赛（R32→R16→QF→SF→Final，巴西 2-1 阿根廷夺冠），全部 finished 带比分。
 - **006 用户收藏**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-08-05-006-favorites.md`（7 任务全完）。后端 `favorites` 表（UNIQUE(user_id,target_type,target_id) + 覆盖索引）+ `FavoriteService`（INSERT OR IGNORE 幂等）+ `FavoriteController` 4 端点（requireUser）；OpenAPI 新增 4 paths + FavoriteItem oneOf schemas。前端 `FavoriteButton`（比赛/球队详情页）+ `FavoritesSection`（/me 收藏区，Tab+URL 分页+四态）均由 **Open Design** 设计（006-favorites-0489）。测试：后端 73（+12 favorite.api）+ 前端 86（+5 favorite-button +7 favorites-section）。AC-01..14 + AC-F1..F5 全部验收。
+- **006b 球队归属与球员**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-08-05-006b-teams-players.md`（7 任务全完）。后端 `tournament_teams` 多对多关联表 + `players` 表（2 演示队各 11 人，其余队空）+ `TeamService.findDetail`（聚合 tournaments+players）+ `GET /api/tournaments/{id}/teams` + `GET /api/players?teamId=` + `/api/teams/{id}` 响应增强为 TeamDetail；OpenAPI 同步。前端三处 OD 设计：球队详情页球员区（位置分组+号码徽章+赛事 chips）、比赛详情页球队卡（队名链接+赛事+近期 3 场 W/D/L+球员）、/teams 赛事筛选下拉（URL tournamentId 同步）。测试：后端 82（+6）+ 前端 103。AC-01..08 + AC-F1..F5 全部验收。
 - **最近修复**：赛事详情页赛程区新增"阶段"筛选器（`/api/matches` 新增 `stage` 参数，OpenAPI 已更新）；空结果时筛选器保持可见（不再消失无法切换）；赛事详情页"查看积分榜/查看对阵图"两个按钮统一实心绿 + `gap-3`。
 - **002 前端关键决策（勿重复讨论）**：
   - **Next.js 16 `params: Promise<...>`**：所有动态路由页面（`tournaments/[id]`、`teams/[id]`、`matches/[id]`）必须用 `params: Promise<{ id: string }>` + `const { id } = await params;`，sync params 形状 `next build` 会 TS 失败。
@@ -213,6 +214,13 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
   - **FavoritesSection 分页用 URL 驱动**：`tab`/`page` 从 useSearchParams 派生（与 MatchListSection 一致），effect 依赖只用原始值 + router 经 ref 持有——**测试 mock 的 router 每次渲染新建对象，若直接进依赖会无限循环 OOM**（真实 bug，review 抓出）。
   - **原生 fetch + AbortController**：FavoriteButton 挂载查询与 FavoritesSection 列表查询均用原生 fetch（支持 signal abort + 401/404 静默降级），写入走 apiPut/apiDelete；测试用 `vi.spyOn(globalThis, "fetch")` mock。
   - **翻页回退**：删除后该页唯一一条且 page>1 → push page-1（URL 驱动重拉）；响应空 && page>1 → 自动回退（有终止条件 page>=1）。
+- **006b 球队归属与球员关键决策（勿重复讨论）**：
+  - **多对多 tournament_teams**：`(tournament_id, team_id)` 联合主键，一队可属多赛事（真实世界语义），根治同名球队——`teams` 表不加 tournament_id 列。
+  - **findById 轻量 / findDetail 聚合分离**：`TeamService.findById` 保持返回轻量 `Team`（收藏校验/列表 JOIN 依赖，变重会污染轻量路径）；`findDetail` 返回 `TeamDetail extends Team { tournaments; players }`。Team schema 不动，OpenAPI 新增 TeamDetail。
+  - **players 精简**：`team_id FK + name + position(GK/DF/MF/FW) + number + UNIQUE(team_id, number)`；排序 CASE GK→DF→MF→FW→number；仅 2 演示队各 11 人 seed，其余队空态。
+  - **近期战绩前端降序**：`/api/matches` 固定 `ORDER BY kickoff_at ASC`，故战绩拉取用 `pageSize=100`（后端上限）取全量完赛，前端按 kickoffAt 降序 `slice(0,3)`——否则截出"最早 3 场"而非"最近 3 场"（review 抓出的真实 bug）。
+  - **seed 空库守卫**：tournament_teams/players 的 seed 必须 `WHERE EXISTS (SELECT 1 FROM tournaments)` / teams 数量守卫——否则空库测试（手工建旧结构表 + 孤立队）会因 FK 违反 500（browse.api AC-02 曾回归）。
+  - **OD 权限双保险**：`~/.config/opencode/opencode.json` 的 `permission.external_directory`（正反斜杠都试过）+ OD 数据目录根 `opencode.json` 项目级全 allow——OD 内层 agent 读参考项目目录时才不 auto-reject。路径分隔符是 Windows 下反复踩的坑。
 - **关键决策（勿重复讨论）**：
   - 分页响应嵌套信封 `{ data, pagination: { page, pageSize, total } }`，`pageSize` 上限 100、默认 20（遵循 `contracts/README.md` 约定，非 spec 初版的扁平结构）。
   - 比赛状态三态 `scheduled`/`in_progress`/`finished`（含 `in_progress`）。

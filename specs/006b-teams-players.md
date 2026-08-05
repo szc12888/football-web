@@ -66,19 +66,20 @@
 
 ## 验证映射
 
-| AC | 验证方式 | 命令或可复现步骤 | 结果 / 证据 |
-| --- | --- | --- | --- |
-| AC-01/02 | API / Contract Test | GET /api/teams/1,5,6 断言 TeamDetail 字段 | 待验证 |
-| AC-03 | API / Contract Test | /api/teams/999 404 | 待验证 |
-| AC-04 | API / Contract Test | tournament teams 分页 4 队 / 48 队 | 待验证 |
-| AC-05 | API / Contract Test | 404 + 400 校验 | 待验证 |
-| AC-06 | API / Contract Test | players 排序 + 参数校验 | 待验证 |
-| AC-07 | Service Test | 二次启动幂等 | 待验证 |
-| AC-08 | 全量回归 | npm run check | 待验证 |
-| AC-F1..F5 | 前端组件测试 + E2E | vitest + Playwright | 待验证 |
+| AC        | 验证方式            | 命令或可复现步骤                          | 结果 / 证据 |
+| --------- | ------------------- | ----------------------------------------- | ----------- |
+| AC-01/02  | API / Contract Test | GET /api/teams/1,5,6 断言 TeamDetail 字段 | 通过        |
+| AC-03     | API / Contract Test | /api/teams/999 404                        | 通过        |
+| AC-04     | API / Contract Test | tournament teams 分页 4 队 / 48 队        | 通过        |
+| AC-05     | API / Contract Test | 404 + 400 校验                            | 通过        |
+| AC-06     | API / Contract Test | players 排序 + 参数校验                   | 通过        |
+| AC-07     | Service Test        | 二次启动幂等                              | 通过        |
+| AC-08     | 全量回归            | npm run check                             | 通过        |
+| AC-F1..F5 | 前端组件测试 + E2E  | vitest + Playwright                       | 通过        |
 
 ## 验收记录
 
-- 实现计划：待编写。
-- `npm run check`：待运行。
-- 人工验收：待执行。
+- 实现计划：`docs/superpowers/plans/2026-08-05-006b-teams-players.md`（7 任务全部完成）。提交区间（dev 分支）：Task 1-3 `073a6b3..0ab25eb`（数据模型 + 端点 + OpenAPI），Task 4-6 `cad6c05..51218c2`（三处 OD UI），修复 `bc5b4c1`（AC-07 幂等测试）、`4606eb6`（近期战绩降序）、`a6943ff`（seed 空库守卫）。
+- `npm run check`：通过（lint + test + build + format:check）。后端 82 契约测试（+6 teams-players）+ 前端 103（team-detail 4 + match-detail 7 + teams-page 9 覆盖 AC-F1..F5）。
+- 人工验收：`/teams` 赛事筛选 → 球队详情页球员名单/赛事 chips → 比赛详情页球队卡（战绩/球员）→ 空球员队显示占位。
+- 已知限制：球员仅 2 演示队各 11 人（其余队空）；"近期战绩"取该队全部完赛按 kickoffAt 降序前 3（pageSize=100 拉全量前端排序，无专用排序参数）。
