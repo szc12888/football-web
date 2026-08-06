@@ -57,15 +57,19 @@
 
 ## 验证映射
 
-| AC        | 验证方式                       | 命令或可复现步骤                                                                 | 结果 / 证据 |
-| --------- | ------------------------------ | -------------------------------------------------------------------------------- | ----------- |
-| AC-01/07  | API / Contract Test + 数据脚本 | `npm run test --workspace backend`（lineup.api.test.mts）+ verify 脚本           | 待实现      |
-| AC-02..05 | API / Contract Test            | 同上                                                                             | 待实现      |
-| AC-06     | 前端组件测试                   | `npm run test --workspace frontend`（match-detail lineup 用例 + admin 编辑用例） | 待实现      |
-| 全量      | npm run check                  | lint + format + test + build                                                     | 待实现      |
+| AC        | 验证方式                       | 命令或可复现步骤                                                                       | 结果 / 证据 |
+| --------- | ------------------------------ | -------------------------------------------------------------------------------------- | ----------- |
+| AC-01/07  | API / Contract Test + 数据脚本 | `lineup.api.test.mts`（AC-01 真实 22 人 + 淘汰赛空数组）+ `verify-lineup-data.mjs` 7/7 | 通过        |
+| AC-02..05 | API / Contract Test            | `lineup.api.test.mts` 6/6（401/403、200 更新、409 锁定、400 越界/去重、全量替换）      | 通过        |
+| AC-06     | 前端组件测试                   | match-detail-page 12 + lineup-editor 7 + admin-match-page 1（20/20）                   | 通过        |
+| 全量      | npm run check                  | lint + format + test + build                                                           | 通过        |
 
 ## 验收记录
 
-- `npm run check`：待执行。
-- 人工验收：待实现后执行（详情页该场首发、admin 编辑、开赛后锁定）。
-- 已知限制：淘汰赛无真实首发数据（管理员可编辑补）；替补逐场管理不做。
+- 实现计划：`docs/superpowers/plans/2026-08-06-014-lineup-implementation.md`（subagent-driven：后端 + 前端并行）。提交（dev）：后端 `0947160`、前端 `8f2463e`。
+- 数据：72 场小组赛真实 lineup（维基解析，`.superpowers/sdd/lineup-data.mjs`），1584 首发；淘汰赛无数据 → 空（管理员可编辑补）。
+- 关键决策：名字→id 用 `INSERT OR IGNORE ... LIMIT 1`（巴西队两个 "Danilo" 重名，不加 LIMIT 会插 23 行破幂等）；PUT 测试目标用 match 5（match 4 两队无球员正好验证 PLAYER_NOT_IN_MATCH）；seed 快速跳过（COUNT==72*22）+ 逐场幂等 + 解析失败 warn 跳过不炸库；性能红线遵守（单例 + 计数对比，无每请求重插）。
+- 语义：match_lineups 只有 (match_id, player_id)，无 is_starter 列（本 spec 只存首发）；scheduled 限定编辑，开赛锁定（409 MATCH_LINEUP_LOCKED）；前端 409 显式切锁定态。
+- `npm run check`：通过（后端 118 + 前端全量 + build + format:check）。
+- 人工验收：待执行（详情页该场首发、admin 编辑弹窗、开赛后锁定）。
+- 已知限制：替补逐场管理不做（替补继承球队大名单）；阵型排布不做（用户确认暂不需要，保持位置分组）。
