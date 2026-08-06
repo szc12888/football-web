@@ -1,0 +1,72 @@
+# 017 修正：赛事管理闭环（新建赛事独立化 + 阶段锁定 + 阶段下拉 + 晋级过滤 + 管理球队）
+
+> 状态：设计已批准，待实现（在既有 017 基础上增量修正）
+> 关联事项：017 已实现"新建赛事/新建比赛"后端；本 spec 修正前端入口、补阶段锁定与晋级过滤；依赖 018（赛事球队/名单模型）——018 完成后实施。
+> 与 018 的关系：32 强候选 = 该赛事球队（tournament_teams，由"管理球队"入口维护）；16 强起的候选 = 上轮胜者（读 matches）。
+
+## 目标
+
+管理员完整运营一个自建赛事：新建赛事 → 管理赛事球队 → 建小组赛（阶段自由文本）→ 建淘汰赛（阶段枚举 + 候选过滤防选错队）→ 阶段开赛后锁定（防篡改赛程）；真实赛果（世界杯）天然写保护。
+
+## 用户故事
+
+作为管理员，我希望创建"2025 世界杯"：选 48 队进赛事，建小组赛和淘汰赛（建 16 强时下拉只剩 32 强胜者，不会选错队），小组赛一旦开踢就不能再加小组赛，但 8 强可以照常录入。
+
+## 范围
+
+- 新建赛事独立弹窗（前端；后端 `POST /api/admin/tournaments` 已实现）
+- 阶段锁定：createMatch + 016 导入 matches 同锁（409 `MATCH_STAGE_LOCKED`）
+- 阶段下拉化：新建比赛弹窗 stage 枚举（小组赛自由文本 / 32强 / 16强 / 8强 / 半决赛 / 决赛 / 三四名）
+- 晋级过滤：新端点 `GET /api/tournaments/{id}/qualified-teams?stage=` + 前端主客队下拉过滤
+- 赛事侧"管理球队"入口（勾选全局球队加入/移除赛事）
+- OpenAPI + 契约测试 + 组件测试
+
+## 非目标
+
+- 赛程自动生成（出线规则因赛事而异，不做出线计算）
+- 修改/删除已建比赛（004/015 之外的编辑能力）
+- 小组赛出线计算（32 强候选 = 赛事球队，不做"前 N 名 + 第三名比较"）
+
+## 业务规则
+
+- BR-01：**阶段枚举**——新建比赛 stage 取值：小组赛（自由文本，长度 1-100）或淘汰赛枚举（`Round of 32`/`Round of 16`/`Quarterfinals`/`Semifinals`/`Final`/`Third Place`）。前端下拉预设；后端 createMatch 校验（非法 → 400 `INVALID_MATCH`）；016 导入 matches 的 stage 同样校验（淘汰赛枚举、小组赛自由文本）。
+- BR-02：**阶段锁定**——createMatch 校验：目标 stage（字符串精确）存在 `status IN ('in_progress','finished')` 的比赛 → 409 `MATCH_STAGE_LOCKED`（message"该阶段比赛已开始，无法新增"）。stage 为 NULL/空串归"无阶段"桶，同规则。016 导入 matches 同锁（同校验，命中 → 该条 error + 整体 400 不落库）。
+- BR-03：**晋级过滤端点**——`GET /api/tournaments/{id}/qualified-teams?stage=`（公开或 admin？——公开，浏览端复用无妨）：
+  - 候选按 stage 轮次判定：`Round of 32` = 该赛事 tournament_teams 全部球队；`Round of 16` = `Round of 32` 已 finished 比赛胜者；`Quarterfinals` = `Round of 16` 胜者；`Semifinals` = `Quarterfinals` 胜者；`Final` = `Semifinals` 胜者；`Third Place` = `Semifinals` finished 比赛**败者**（两场半决赛的负方）。
+  - 上一轮存在未 finished 比赛 → 响应带 `pendingCount`（未定球队数）与 `pendingMessage`（"还有 N 场上轮比赛未录比分，晋级球队未确定"）。
+  - 胜者判定：finished 且 home_score > away_score → 主队胜；反之客队胜；**常规平局且有点球列 → penalty_winner_team_id 为胜者**；无点球平局（如小组赛）→ 不计入候选（淘汰赛不存在无点球平局，兜底不计）。
+  - 返回 `{ data: { teams: Team[], pendingCount, pendingMessage } }`。
+- BR-04：**前端过滤**——新建比赛弹窗主客队下拉：默认候选 = 端点返回的 teams；提供"全部赛事球队"切换（下拉候选扩展到 tournament_teams 全量）；有 pendingCount > 0 → 显示提示条；候选为空 → 空态提示（如"还没有可选的晋级球队"）。
+- BR-05：**管理球队入口**——admin 端点：`GET /api/admin/tournaments/{id}/teams`（该赛事已选球队）+ `PUT /api/admin/tournaments/{id}/teams`（body `{ teamIds: number[] }` 全量替换 tournament_teams，校验 teamId 存在否则 404）。前端：赛事详情页（admin 可见）或赛况管理页"管理球队"弹窗：勾选全局球队（搜索 + 已选列表），保存全量替换。
+- BR-06：**新建赛事独立化**——前端独立弹窗（赛事名/年份/国家，复用 CreateMatchModal 内快捷逻辑抽出）；创建成功出现在赛事列表与新建比赛弹窗的赛事下拉。
+
+## Contract 影响
+
+- 结论：新增（2 个 admin 端点 + 1 个公开候选端点）+ 修改（createMatch/import 的 stage 校验与 409）。
+- OpenAPI：POST /api/admin/tournaments（已有）、POST /api/admin/matches（已有，加 MATCH_STAGE_LOCKED + stage 枚举约束）、GET/PUT /api/admin/tournaments/{id}/teams、GET /api/tournaments/{id}/qualified-teams。
+- 迁移：无。
+
+## 验收标准
+
+- **AC-01**：未登录/非 admin 调管理球队端点 → 401/403；`PUT /api/admin/tournaments/{id}/teams` 全量替换 → 该赛事球队列表更新；teamId 不存在 404。
+- **AC-02**：`GET /api/tournaments/{id}/qualified-teams?stage=Round of 32` 返回该赛事全部球队。
+- **AC-03**：建 32 强比赛（含真实赛果点球：如 Germany vs Paraguay 点球 Paraguay 胜）→ 录比分后 `stage=Round of 16` 候选 = 32 强胜者（Paraguay 等）；上轮未录完 → pendingCount > 0。
+- **AC-04**：`stage=Third Place` 候选 = 半决赛败者（两场半决赛负方），非胜者。
+- **AC-05**：createMatch stage 非枚举（如"XX"）→ 400；小组赛自由文本（如"小组赛 A 组"）→ 201。
+- **AC-06**：目标 stage 已有 in_progress/finished 比赛 → 新建该 stage 比赛 409 `MATCH_STAGE_LOCKED`；其他 stage 不受影响（201）。
+- **AC-07**：016 导入 matches——stage 非法 → 该条 error 整体 400；目标 stage 已开赛 → 该条 error 整体 400。
+- **AC-08**：前端——赛况管理页"新建赛事"独立入口 + 弹窗创建成功；新建比赛弹窗阶段下拉预设 + 主客队候选过滤 + "全部赛事球队"切换 + 候选不全提示 + 409 文案。
+
+## 验证映射
+
+| AC        | 验证方式            | 命令或可复现步骤                                                        | 结果   |
+| --------- | ------------------- | ----------------------------------------------------------------------- | ------ |
+| AC-01..07 | API / Contract Test | create-match.api.test.mts、import.api.test.mts、tournament-teams 新测试 | 待实现 |
+| AC-08     | 前端组件测试        | admin-match-page、create-match-modal 更新                               | 待实现 |
+| 全量      | npm run check       | lint + format + test + build                                            | 待实现 |
+
+## 验收记录
+
+- `npm run check`：待执行。
+- 人工验收：待实现后执行。
+- 已知限制：小组赛出线不自动计算（32 强候选 = 赛事球队）；晋级过滤是辅助（允许手动选全部赛事球队）。
