@@ -8,6 +8,7 @@ import { ApiError } from "@/lib/api-error";
 import type { Match, MatchStatus, Pagination, Team } from "@/lib/types";
 import { ErrorState } from "@/components/ErrorState";
 import { LineupEditor } from "@/components/LineupEditor";
+import { CreateMatchModal } from "@/components/CreateMatchModal";
 import { focusRing } from "@/lib/focus-ring";
 
 const STATUS_LABELS: Record<MatchStatus, string> = {
@@ -52,6 +53,7 @@ export default function AdminMatchesPage() {
 
   const [editing, setEditing] = useState<Match | null>(null);
   const [lineupMatch, setLineupMatch] = useState<Match | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
   const [editStatus, setEditStatus] = useState<MatchStatus>("scheduled");
   const [editHome, setEditHome] = useState("");
   const [editAway, setEditAway] = useState("");
@@ -191,6 +193,12 @@ export default function AdminMatchesPage() {
         <span className="ml-auto text-xs text-slate-500 dark:text-slate-400 tabular-nums">
           共 {pagination.total} 场比赛
         </span>
+        <button
+          onClick={() => setCreateOpen(true)}
+          className={`rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 ${focusRing}`}
+        >
+          新建比赛
+        </button>
       </header>
 
       <div className="mb-5 flex gap-1.5 rounded-xl border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-800 dark:bg-slate-900">
@@ -400,6 +408,17 @@ export default function AdminMatchesPage() {
             </form>
           </div>
         </div>
+      )}
+
+      {createOpen && (
+        <CreateMatchModal
+          onClose={() => setCreateOpen(false)}
+          onSaved={() => {
+            setCreateOpen(false);
+            showToast("比赛已创建", "success");
+            fetchMatches(pagination.page, filter);
+          }}
+        />
       )}
 
       {lineupMatch && (

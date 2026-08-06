@@ -7,10 +7,13 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock("@/lib/api.client", () => ({
+  apiGet: vi.fn(),
+  apiPost: vi.fn(),
   apiPatch: vi.fn(),
   apiPut: vi.fn(),
 }));
 
+import { apiGet } from "@/lib/api.client";
 import { useUser } from "@/lib/auth-context";
 import AdminMatchesPage from "@/app/admin/matches/page";
 
@@ -144,6 +147,32 @@ describe("admin/matches 编辑首发入口（014 AC-06）", () => {
     ).not.toBeInTheDocument();
     expect(
       await screen.findByRole("checkbox", { name: "选择 主队球员1" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("admin/matches 新建比赛入口（017 AC-07）", () => {
+  test("点击新建比赛按钮打开创建弹窗", async () => {
+    mockedUseUser.mockReturnValue(adminUser);
+    mockFetchAdmin();
+    vi.mocked(apiGet).mockResolvedValue({
+      data: [
+        {
+          id: 1,
+          name: "2026 世界杯",
+          year: "2026",
+          country: "USA",
+          createdAt: "",
+        },
+      ],
+    } as never);
+    render(<AdminMatchesPage />);
+
+    await screen.findByRole("button", { name: /编辑比赛/ });
+    await userEvent.click(screen.getByRole("button", { name: "新建比赛" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "新建比赛" }),
     ).toBeInTheDocument();
   });
 });
