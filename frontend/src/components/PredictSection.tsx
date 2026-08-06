@@ -15,12 +15,16 @@ export function PredictSection({
   matchId,
   actualHomeScore,
   actualAwayScore,
+  penaltyHomeScore = null,
+  penaltyAwayScore = null,
   homeTeamName,
   awayTeamName,
 }: {
   matchId: number;
   actualHomeScore: number | null;
   actualAwayScore: number | null;
+  penaltyHomeScore?: number | null;
+  penaltyAwayScore?: number | null;
   homeTeamName: string;
   awayTeamName: string;
 }) {
@@ -274,6 +278,11 @@ export function PredictSection({
                         {actualHomeScore !== null && actualAwayScore !== null
                           ? `${actualHomeScore} : ${actualAwayScore}`
                           : "vs"}
+                        {penaltyHomeScore != null && penaltyAwayScore != null && (
+                          <span className="ml-1.5 align-middle text-xs font-medium text-slate-400 dark:text-slate-500">
+                            （点球 {penaltyHomeScore}-{penaltyAwayScore}）
+                          </span>
+                        )}
                       </b>
                     </span>
                   </div>

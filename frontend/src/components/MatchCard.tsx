@@ -40,6 +40,8 @@ export function MatchCard({
               <ScoreBoard
                 homeScore={match.homeScore}
                 awayScore={match.awayScore}
+                penaltyHomeScore={match.penaltyHomeScore}
+                penaltyAwayScore={match.penaltyAwayScore}
               />
             )}
         </div>

@@ -181,6 +181,14 @@ export function FavoritesSection() {
                           item.match.awayScore !== null ? (
                             <>
                               {item.match.homeScore} : {item.match.awayScore}
+                              {item.match.penaltyHomeScore != null &&
+                              item.match.penaltyAwayScore != null ? (
+                                <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
+                                  {" "}
+                                  （点球 {item.match.penaltyHomeScore}-
+                                  {item.match.penaltyAwayScore}）
+                                </span>
+                              ) : null}
                               {item.match.stage ? ` · ${item.match.stage}` : ""}
                             </>
                           ) : (

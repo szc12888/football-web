@@ -182,6 +182,13 @@ export function PredictionsSection() {
                         p.match.awayScore !== null
                           ? `${p.match.homeScore} : ${p.match.awayScore}`
                           : "vs"}
+                        {p.match.penaltyHomeScore != null &&
+                          p.match.penaltyAwayScore != null && (
+                            <span className="ml-1 text-xs text-slate-400 dark:text-slate-500">
+                              （点球 {p.match.penaltyHomeScore}-
+                              {p.match.penaltyAwayScore}）
+                            </span>
+                          )}
                       </span>
                     </div>
                     <div className="flex flex-none flex-wrap items-center gap-1.5">

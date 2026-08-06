@@ -238,29 +238,37 @@ export default async function MatchDetailPage({
               {homeName}
             </span>
           </Link>
-          <div
-            className="flex items-center gap-3.5 text-[46px] font-extrabold tabular-nums text-slate-400 dark:text-slate-500"
-            aria-label={
-              showScore && match.homeScore !== null && match.awayScore !== null
-                ? `${match.homeScore} 比 ${match.awayScore}`
-                : undefined
-            }
-          >
-            {showScore &&
-            match.homeScore !== null &&
-            match.awayScore !== null ? (
-              <>
-                <span className="text-slate-900 dark:text-white">
-                  {match.homeScore}
+          <div className="flex flex-col items-center">
+            <div
+              className="flex items-center gap-3.5 text-[46px] font-extrabold tabular-nums text-slate-400 dark:text-slate-500"
+              aria-label={
+                showScore && match.homeScore !== null && match.awayScore !== null
+                  ? `${match.homeScore} 比 ${match.awayScore}`
+                  : undefined
+              }
+            >
+              {showScore &&
+              match.homeScore !== null &&
+              match.awayScore !== null ? (
+                <>
+                  <span className="text-slate-900 dark:text-white">
+                    {match.homeScore}
+                  </span>
+                  <span aria-hidden="true">:</span>
+                  <span className="text-slate-900 dark:text-white">
+                    {match.awayScore}
+                  </span>
+                </>
+              ) : (
+                <span className="text-2xl font-semibold text-slate-400">vs</span>
+              )}
+            </div>
+            {match.penaltyHomeScore != null &&
+              match.penaltyAwayScore != null && (
+                <span className="mt-1 rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+                  点球 {match.penaltyHomeScore}-{match.penaltyAwayScore} 决出晋级
                 </span>
-                <span aria-hidden="true">:</span>
-                <span className="text-slate-900 dark:text-white">
-                  {match.awayScore}
-                </span>
-              </>
-            ) : (
-              <span className="text-2xl font-semibold text-slate-400">vs</span>
-            )}
+              )}
           </div>
           <Link
             href={`/teams/${match.awayTeamId}`}
@@ -298,6 +306,8 @@ export default async function MatchDetailPage({
           matchId={match.id}
           actualHomeScore={match.homeScore}
           actualAwayScore={match.awayScore}
+          penaltyHomeScore={match.penaltyHomeScore}
+          penaltyAwayScore={match.penaltyAwayScore}
           homeTeamName={home.name ?? ""}
           awayTeamName={away.name ?? ""}
         />
