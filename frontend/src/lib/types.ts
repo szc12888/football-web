@@ -25,6 +25,9 @@ export interface Match {
   status: MatchStatus;
   homeScore: number | null;
   awayScore: number | null;
+  penaltyWinnerTeamId: number | null;
+  penaltyHomeScore: number | null;
+  penaltyAwayScore: number | null;
   stage: string | null;
   round: string | null;
   createdAt: string;
@@ -79,6 +82,9 @@ export interface BracketMatch {
   awayTeamName: string;
   homeScore: number | null;
   awayScore: number | null;
+  penaltyWinnerTeamId: number | null;
+  penaltyHomeScore: number | null;
+  penaltyAwayScore: number | null;
   status: MatchStatus;
   round: string;
   stage: string;

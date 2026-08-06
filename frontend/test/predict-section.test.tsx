@@ -214,6 +214,25 @@ describe("PredictSection", () => {
     expect(JSON.parse(putBody ?? "{}")).toEqual({ homeScore: 2, awayScore: 1 });
   });
 
+  test("AC-F6: scheduled form shows anti-gambling disclaimer", async () => {
+    mockedUseUser.mockReturnValue(loggedIn);
+    mockFetch(scheduled);
+    render(
+      <PredictSection
+        matchId={1}
+        actualHomeScore={null}
+        actualAwayScore={null}
+        homeTeamName={"红狼"}
+        awayTeamName={"蓝鹰"}
+      />,
+    );
+    await screen.findByLabelText(/红狼比分/);
+    expect(
+      screen.getByText(/不涉及任何真实博彩与资金交易/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/含加时的最终比分/)).toBeInTheDocument();
+  });
+
   test("AC-F3: 409 PREDICTION_LOCKED switches to locked state", async () => {
     mockedUseUser.mockReturnValue(loggedIn);
     vi.spyOn(globalThis, "fetch").mockImplementation(

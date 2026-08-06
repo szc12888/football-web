@@ -75,29 +75,52 @@ function MatchCardHtml({
 }) {
   const st = m.status;
   const hasScore = m.homeScore !== null && m.awayScore !== null;
-  const homeWon = hasScore && m.homeScore! > m.awayScore!;
-  const awayWon = hasScore && m.awayScore! > m.homeScore!;
+  const homeWon =
+    hasScore &&
+    (m.penaltyWinnerTeamId != null
+      ? m.penaltyWinnerTeamId === m.homeTeamId
+      : m.homeScore! > m.awayScore!);
+  const awayWon =
+    hasScore &&
+    (m.penaltyWinnerTeamId != null
+      ? m.penaltyWinnerTeamId === m.awayTeamId
+      : m.awayScore! > m.homeScore!);
+  const isPenalty = m.penaltyHomeScore != null && m.penaltyAwayScore != null;
   const row = (name: string, score: number | null, won: boolean) => (
     <div
       className={`flex h-[30px] items-center justify-between px-2.5 ${won ? "win" : st === "finished" ? "lose" : ""}`}
     >
-      <span
-        className={`max-w-[150px] truncate text-[13px] font-medium ${won ? "font-bold text-emerald-600 dark:text-emerald-400" : st === "finished" ? "opacity-50" : "text-slate-800 dark:text-slate-100"}`}
-      >
-        {name}
-      </span>
-      {score !== null ? (
+      <span className="flex min-w-0 items-center gap-1.5">
         <span
-          className={`min-w-[34px] text-right text-[13px] font-semibold tabular-nums ${won ? "font-bold text-emerald-600 dark:text-emerald-400" : "text-slate-800 dark:text-slate-100"}`}
+          className={`min-w-0 max-w-[150px] truncate text-[13px] font-medium ${won ? "font-bold text-emerald-600 dark:text-emerald-400" : st === "finished" ? "opacity-50" : "text-slate-800 dark:text-slate-100"}`}
         >
-          {score}
-          {won && (
-            <span className="ml-1 text-[9px] text-emerald-600 dark:text-emerald-400">
-              ▶
-            </span>
-          )}
+          {name}
         </span>
-      ) : null}
+        {won && isPenalty && (
+          <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
+            点球晋级
+          </span>
+        )}
+      </span>
+      <span className="flex shrink-0 items-center gap-1">
+        {score !== null ? (
+          <span
+            className={`min-w-[34px] text-right text-[13px] font-semibold tabular-nums ${won ? "font-bold text-emerald-600 dark:text-emerald-400" : "text-slate-800 dark:text-slate-100"}`}
+          >
+            {score}
+            {won && (
+              <span className="ml-1 text-[9px] text-emerald-600 dark:text-emerald-400">
+                ▶
+              </span>
+            )}
+          </span>
+        ) : null}
+        {won && isPenalty ? (
+          <span className="text-[11px] text-slate-400 dark:text-slate-500">
+            （点球 {m.penaltyHomeScore}-{m.penaltyAwayScore}）
+          </span>
+        ) : null}
+      </span>
     </div>
   );
   const finished = st === "finished" && (homeWon || awayWon);
@@ -276,7 +299,11 @@ export default function BracketPage() {
       const upper = i % 2 === 0;
       const pc = centers[r + 1][Math.floor(i / 2)];
       const hasScore = mt.homeScore !== null && mt.awayScore !== null;
-      const homeWon = hasScore && mt.homeScore! > mt.awayScore!;
+      const homeWon =
+        hasScore &&
+        (mt.penaltyWinnerTeamId != null
+          ? mt.penaltyWinnerTeamId === mt.homeTeamId
+          : mt.homeScore! > mt.awayScore!);
       const yFrom = Y(
         mt.status === "finished" ? (homeWon ? c + ROW_U : c + ROW_D) : c,
       );

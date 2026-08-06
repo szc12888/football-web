@@ -210,6 +210,9 @@ export function PredictSection({
                   />
                 </label>
               </div>
+              <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] font-medium leading-relaxed text-amber-800 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
+                本平台比分预测仅为娱乐互动玩法，不涉及任何真实博彩与资金交易；预测为含加时的最终比分，点球大战不计入比分。
+              </p>
               <p className="mt-3 text-center text-[13px] text-slate-500 dark:text-slate-400">
                 开赛后预测将锁定，无法修改
               </p>
