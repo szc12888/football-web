@@ -29,7 +29,7 @@ const ENTRIES = [
   },
   {
     title: "快速上手",
-    desc: "演示账号 alice / alice12345（普通用户）与 admin / admin12345（管理员），后端默认 :7001",
+    desc: "演示账号 alice / alice12345（普通用户）与 admin / admin12345（管理员），后端默认 :7001；内置 2026 世界杯真实赛果演示数据",
     href: "/login",
   },
 ];
@@ -50,7 +50,7 @@ export default function HelpPage() {
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500 dark:text-slate-400">
             赛事信息服务平台（Project_A）：面向足球赛事的垂直信息服务平台，提供赛程浏览、球队查询、
             积分榜与对阵图、赛前预测、赛后讨论的完整体验。本页介绍平台能力与 AI
-            接入方式。
+            接入方式。平台内置 2026 世界杯真实赛果（含加时与点球决胜）演示数据。
           </p>
         </div>
       </section>

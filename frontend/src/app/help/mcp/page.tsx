@@ -41,7 +41,7 @@ const TOOLS: Array<{
     name: "football_get_match",
     endpoint: "GET /api/matches/{id}",
     auth: false,
-    params: "id 必填",
+    params: "id 必填；返回含加时最终比分与点球信息（penalty* 字段）",
   },
   {
     name: "football_get_standings",
@@ -171,7 +171,9 @@ export default function HelpMcpPage() {
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500 dark:text-slate-400">
         MCP（Model Context Protocol）让 AI 客户端通过标准化工具调用本平台 API。
         平台已封装 17 个工具（浏览 + 预测 + 评论 + 收藏），支持
-        opencode、WorkBuddy 等客户端。
+        opencode、WorkBuddy 等客户端。 比赛数据为 2026
+        世界杯真实赛果：比分均为含加时的最终比分，点球大战单独记录 （penalty*
+        字段，仅点球决胜场次）。
       </p>
 
       <section className="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
