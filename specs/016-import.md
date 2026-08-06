@@ -60,14 +60,17 @@
 
 ## 验证映射
 
-| AC        | 验证方式            | 命令或可复现步骤                                           | 结果 / 证据 |
-| --------- | ------------------- | ---------------------------------------------------------- | ----------- |
-| AC-01..08 | API / Contract Test | `npm run test --workspace backend`（import.api.test.mts）  | 待实现      |
-| 前端      | 组件测试            | `npm run test --workspace frontend`（admin-import 页用例） | 待实现      |
-| 全量      | npm run check       | lint + format + test + build                               | 待实现      |
+| AC        | 验证方式            | 命令或可复现步骤                                                                                               | 结果 / 证据 |
+| --------- | ------------------- | -------------------------------------------------------------------------------------------------------------- | ----------- |
+| AC-01..08 | API / Contract Test | `import.api.test.mts` 8/8（401/403、幂等 skipped、引用错误不落库、号码冲突、比赛状态一致性、非数组/非法 type） | 通过        |
+| 前端      | 组件测试            | admin-import-page 8 + header +2（17/17）                                                                       | 通过        |
+| 全量      | npm run check       | lint + format + test + build                                                                                   | 通过        |
 
 ## 验收记录
 
-- `npm run check`：待执行。
-- 人工验收：待实现后执行（admin 导入页粘贴 JSON → 校验报告 → 数据生效）。
-- 已知限制：导入为新增优先（存在跳过，不更新既有记录——更新语义后续版本）；无外部 API 对接。
+- 分支 feat/016-import（spec `e6a3c26` → 后端 `709a044` → 前端 `85ebdd4`），已合并 dev。
+- 关键决策：校验先行 + `BEGIN IMMEDIATE` 事务统一落库（任一非法整体 400 不产生部分写入）；业务键幂等（tournaments/teams 按 name、players 按 (teamId,number)、matches 按 (tournamentId,homeTeamId,awayTeamId,kickoffAt)）；players 幂等 vs 号码冲突调和（同 (teamId,number) 名字一致 skipped、不一致报号码冲突）；`bodyParser.strict=false`（JSON 标量 body 走业务校验而非 HTML 400，auth 回归确认无影响）；400 响应 = 标准错误信封 + `error.errors` 扩展。
+- 前端：4 类型 tab + JSON 文本域 + file input（FileReader，非 multipart）+ 查看示例 + 成功计数卡片 + 逐条错误列表；前端仅校验 JSON 语法与顶层数组，空数组/业务校验交后端。
+- `npm run check`：通过（后端 136 + 前端全量 + build + format:check）。
+- 人工验收：待执行（admin 导入页粘贴 JSON → 校验报告 → 数据生效）。
+- 已知限制：导入为新增优先（存在跳过，不更新既有记录）；无外部 API 对接。
