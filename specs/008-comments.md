@@ -17,7 +17,7 @@
 - `GET /api/matches/{matchId}/comments`（公开，分页倒序，content 置空 CASE）
 - `POST /api/matches/{matchId}/comments`（登录，1-500 字）
 - `DELETE /api/comments/{commentId}`（本人或管理员，软删除留痕，IDOR 防护顺序）
-- 前端比赛详情页 CommentSection（发布表单 + 列表 + 分页 + 软删占位，OD 设计）
+- 前端比赛详情页 CommentSection（发布表单 + 列表 + 分页 + 软删占位，OD 设计）；**位置约束（审核补充）**：评论区置于比赛详情页**最底部**（球队卡之后），不挤压预测区/球队卡
 - 演示评论 seed（alice/bob/carol，comments 空表时幂等插入）
 - OpenAPI：3 paths + CommentItem/CommentInput + COMMENT_NOT_FOUND
 
