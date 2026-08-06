@@ -177,3 +177,22 @@ export interface CommentListResponse {
   data: CommentItem[];
   pagination: Pagination;
 }
+
+export type ImportType = "tournaments" | "teams" | "players" | "matches";
+
+export interface ImportErrorItem {
+  index?: number;
+  field?: string;
+  message?: string;
+}
+
+export interface ImportResult {
+  imported: {
+    tournaments: number;
+    teams: number;
+    players: number;
+    matches: number;
+  };
+  skipped: number;
+  errors: ImportErrorItem[];
+}

@@ -94,6 +94,15 @@ export function Header() {
                       >
                         球队管理
                       </button>
+                      <button
+                        onClick={() => {
+                          router.push("/admin/import");
+                          setMenuOpen(false);
+                        }}
+                        className={`block w-full px-4 py-2 text-left text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700 ${focusRing}`}
+                      >
+                        数据导入
+                      </button>
                     </>
                   )}
                   <button

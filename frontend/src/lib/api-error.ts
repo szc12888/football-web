@@ -3,6 +3,7 @@ export class ApiError extends Error {
     public readonly status: number,
     public readonly code: string | undefined,
     message: string,
+    public readonly errors?: unknown[],
   ) {
     super(message);
     this.name = "ApiError";

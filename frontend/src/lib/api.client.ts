@@ -22,10 +22,16 @@ export async function apiPost<T>(path: string, body: unknown): Promise<T> {
   });
   if (!res.ok) {
     const errBody = await res.json().catch(() => ({}));
+    const errors = Array.isArray(errBody?.error?.errors)
+      ? errBody.error.errors
+      : Array.isArray(errBody?.errors)
+        ? errBody.errors
+        : undefined;
     throw new ApiError(
       res.status,
       errBody?.error?.code,
       errBody?.error?.message ?? "请求失败",
+      errors,
     );
   }
   return (await res.json()) as T;
