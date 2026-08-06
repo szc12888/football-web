@@ -116,7 +116,7 @@ const EXAMPLES = [
     q: "查一下 2026 世界杯的积分榜",
     tool: 'football_get_standings（tournamentId=2, stage="Group A"）',
   },
-  { q: "巴西队有哪些球员", tool: "football_list_players（teamId=5）" },
+  { q: "巴西队有哪些球员", tool: "football_list_players（teamId=11）" },
   {
     q: "帮我预测红狼对蓝鹰 2:1",
     tool: "football_submit_prediction（matchId=1, homeScore=2, awayScore=1）",

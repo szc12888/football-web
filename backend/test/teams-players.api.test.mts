@@ -67,10 +67,11 @@ test("AC-01/AC-02: GET /api/teams/:id returns TeamDetail with tournaments and pl
     assert.equal(t1.players.length, 11);
     assert.equal(t1.players[0].position, "GK");
     assert.equal(t1.players[1].position, "DF");
-    const r5 = await fetch(`${baseUrl}/api/teams/5`);
-    const t5 = (await r5.json()).data;
-    assert.ok(t5.tournaments.some((t: { id: number }) => t.id === 2));
-    assert.equal(t5.players.length, 11);
+    const r11 = await fetch(`${baseUrl}/api/teams/11`);
+    const t11 = (await r11.json()).data;
+    assert.equal(t11.name, "Brazil");
+    assert.ok(t11.tournaments.some((t: { id: number }) => t.id === 2));
+    assert.equal(t11.players.length, 11);
     const r6 = await fetch(`${baseUrl}/api/teams/6`);
     const t6 = (await r6.json()).data;
     assert.deepEqual(t6.players, []);

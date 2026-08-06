@@ -413,8 +413,8 @@ export class DatabaseService {
           (1, 'alice', '红狼这防守滴水不漏，2:1 赢得漂亮！'),
           (1, 'bob', '蓝鹰可惜了，下半场机会不少'),
           (2, 'carol', '0:0 闷平，金狮需要调整锋线'),
-          (11, 'alice', '阿根廷这届状态绝了！'),
-          (11, 'bob', '梅西状态在线，决赛见分晓')
+          (11, 'alice', '墨西哥主场 2:0 拿下揭幕战，开门红！'),
+          (11, 'bob', '南非拼抢很顽强，可惜把握机会差了一点')
         )
         INSERT INTO comments (match_id, user_id, content)
         SELECT v.match_id, u.id, v.content
@@ -461,17 +461,17 @@ export class DatabaseService {
           (1, '王锋', 'FW', 9),
           (1, '冯远', 'FW', 10),
           (1, '陈越', 'FW', 11),
-          (5, 'Alisson', 'GK', 1),
-          (5, 'Danilo', 'DF', 2),
-          (5, 'Marquinhos', 'DF', 3),
-          (5, 'Thiago Silva', 'DF', 4),
-          (5, 'Alex Sandro', 'DF', 6),
-          (5, 'Casemiro', 'MF', 5),
-          (5, 'Paqueta', 'MF', 8),
-          (5, 'Fred', 'MF', 17),
-          (5, 'Neymar', 'FW', 10),
-          (5, 'Vinicius Jr', 'FW', 7),
-          (5, 'Rodrygo', 'FW', 11);
+          (11, 'Alisson', 'GK', 1),
+          (11, 'Danilo', 'DF', 2),
+          (11, 'Marquinhos', 'DF', 3),
+          (11, 'Thiago Silva', 'DF', 4),
+          (11, 'Alex Sandro', 'DF', 6),
+          (11, 'Casemiro', 'MF', 5),
+          (11, 'Paqueta', 'MF', 8),
+          (11, 'Fred', 'MF', 17),
+          (11, 'Neymar', 'FW', 10),
+          (11, 'Vinicius Jr', 'FW', 7),
+          (11, 'Rodrygo', 'FW', 11);
       `);
     }
 
