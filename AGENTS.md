@@ -248,6 +248,15 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
   - **工具 schema 必须与后端契约对齐**：review 曾抓出 2 处"声成 optional 但后端必填"的漂移——实现时逐参数对照 `contracts/openapi.yaml`（bracket tournamentId / standings stage 均必填）。
   - **零凭据字面量验收法**：grep `alice12345|admin12345|wrongpass|12345` 对 `football-mcp.mjs` 与 `opencode.json` 应 0 命中；测试文件中的凭据属测试数据允许。
 - **010 帮助中心**：**完成**。`/help`（总览+角色+入口卡片）、`/help/features`（六功能区块）、`/help/mcp`（MCP 接入：前置条件/凭据/客户端配置/17 工具表/调用示例/错误码/安全边界）三个 SSR 静态页 + Header"帮助"入口 + `CopyButton`/`CodeBlock` 组件（手写实现，未用 OD——用户 010 指定手写）。测试：前端 138（+6 help-pages）+ E2E 15/15（+1 help-flow）。**auth-flow 登录/登出断言改为 Header 状态而非 URL**：Next dev 模式 router.push 偶发丢失（push/refetch 顺序修复只降概率未根治），URL 断言间歇失败；Header 用户菜单/登录链接是 session 生效的直接信号，repeat=5 稳定。
+- **011 世界杯真实赛果 + 点球决胜**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-08-06-011-worldcup-real-data.md`（4 任务全完）。matches 表加 3 列（penalty_winner_team_id/penalty_home_score/penalty_away_score + 3 CHECK + 旧库 ALTER 兼容）；seed 全换真实赛果（维基 wikitext 解析：48 队真实名单 + 104 场含加时最终比分 + 4 场点球 + 冠军 Spain 1-0 Argentina 加时）；前端对阵图点球高亮/（点球 3-4）/点球晋级徽章 + **预测区醒目标注（防赌球误解）**；`scripts/verify-worldcup-data.mjs` 17/17。测试：后端 109（+3）+ 前端 142（+4）+ E2E 15/15。**比分语义钉死**：home_score/away_score = 含加时最终比分；点球独立不入常规比分；预测命中 = 与含加时最终比分精确比对（点球列不参与）。AC-01..08 全部验收（人工验收待执行）。
+- **011 关键决策（勿重复讨论）**：
+  - **比分语义（用户多次追问钉死）**：真实足球规则下"加时赛进球计入最终比分、点球不计入"——seed 与预测全部遵循；预测区 UI 必须醒目标注"不涉及真实博彩与资金交易；预测为含加时最终比分；点球不计入"（amber 提示条）。
+  - **维基数据解析法**：HTML 复杂不可用 → wikitext API（action=parse&prop=wikitext）+ 括号配对提取 `{{#invoke:football box|main}}` 与 `{{#invoke:RoundN|N32}}`；pso 标记 = 点球胜者、`(n)` = 点球比分；RoundN 行格式 `|日期 – 地点|队1|比分1[(点球)]|队2[标记]|比分2`。
+  - **数据模块自包含**：真实数据内嵌 `scripts/gen-worldcup-sql.mjs` + `database.service.ts` seed（同源生成，不依赖外部文件）；解析产物存 `.superpowers/sdd/worldcup-data.mjs`（gitignored）。
+  - **seed 大改必须全局排查引用**：Brazil 在真实名单 id=11（旧推测 id=5）——players seed 曾把巴西球员挂在 Algeria 名下（测试碰巧通过不暴露！）；改 seed 后必须 grep 所有 team id/match id 硬编码引用（测试/帮助页/文档/评论 seed 文案）。
+  - **BracketMatch 是独立 interface**：Task 1 只改了 Match interface/service——bracket 端点遗漏 penalty 字段（Task 3 implementer 实测抓出），BracketMatch + bracket.service SELECT + OpenAPI 需同步。
+  - **测试 spawn 的是编译产物**：改后端源码后必须 `npm run build --workspace backend` 再跑契约测试，否则断言 undefined（bracket 修复时踩过）。
+  - **4 场真实点球**：GER 1-1 PAR(p3-4)、NED 1-1 MAR(p2-3)、AUS 1-1 EGY(p2-4)、SUI 0-0 COL(p4-3)，均 R32/R16 常规平局。
 - **subagent 派发（勿重复踩坑）**：
   - **prompt 必须写超时处理指示**：subagent 的 bash 工具默认 120s 超时，后端全量测试 `npm run test --workspace backend`（spawn 每 test 起后端）需 2-4 分钟会**卡断停住**。派发 prompt 必须写明：长时间命令用显式 `timeout` 参数（如 600000ms）；宁可拆小（单文件 `node --test backend/test/xxx.test.mts`）也不要跑会超时的全量命令；任何命令卡住/超时立即报告 DONE_WITH_CONCERNS/BLOCKED，禁止无限重试或静默等待。派发前检查 prompt 是否含超时处理说明（008 Task 3 曾因漏写导致 subagent 停住）。
   - **TDD 证据必须收集**：测试任务 prompt 要明确要求先跑 RED（记录失败输出）再实现 GREEN——否则 reviewer 无法确认测试是否先失败过（subagent-driven 模板要求 TDD Evidence）。

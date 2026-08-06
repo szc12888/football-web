@@ -56,16 +56,19 @@
 
 ## 验证映射
 
-| AC          | 验证方式            | 命令或可复现步骤                                                                 | 结果 / 证据 |
-| ----------- | ------------------- | -------------------------------------------------------------------------------- | ----------- |
-| AC-01/03/05 | API / Contract Test | `npm run test --workspace backend`（worldcup-real-data 用例）                    | 待实现      |
-| AC-02/07    | 数据一致性脚本      | `node scripts/gen-worldcup-sql.mjs` + 断言脚本（48/104/12×6/32 淘汰/冠军）       | 待实现      |
-| AC-04/06    | 前端组件测试        | `npm run test --workspace frontend`（bracket penalty + PredictSection 文案用例） | 待实现      |
-| AC-08       | Migration 幂等      | 旧库升级测试（临时旧结构库 → 初始化 → 列存在）                                   | 待实现      |
-| 全量        | npm run check       | lint + format + test + build                                                     | 待实现      |
+| AC          | 验证方式            | 命令或可复现步骤                                                                                   | 结果 / 证据 |
+| ----------- | ------------------- | -------------------------------------------------------------------------------------------------- | ----------- |
+| AC-01/03/05 | API / Contract Test | `npm run test --workspace backend`（worldcup-real-data.api.test.mts 3 用例，全量 109）             | 通过        |
+| AC-02/07    | 数据一致性脚本      | `node scripts/verify-worldcup-data.mjs`（17/17 PASS：48 队/104 场/12×6/32 淘汰/4 点球/冠军 Spain） | 通过        |
+| AC-04/06    | 前端组件测试        | `npm run test --workspace frontend`（bracket-penalty.test.tsx + predict-section 文案；全量 142）   | 通过        |
+| AC-08       | Migration 幂等      | worldcup-real-data.api.test.mts AC-08 用例（旧结构库升级列存在）                                   | 通过        |
+| 全量        | npm run check       | lint + format + test + build（一次全绿）+ E2E 15/15                                                | 通过        |
 
 ## 验收记录
 
-- `npm run check`：待执行。
-- 人工验收：待实现后执行（/bracket 点球高亮、/standings 真实积分、预测区醒目标注可见）。
-- 已知限制：点球仅存比分与晋级方（无进球明细）；预测命中按含加时最终比分（点球不参与）；不涉及真实博彩。
+- 实现计划：`docs/superpowers/plans/2026-08-06-011-worldcup-real-data.md`（4 任务完成）。提交区间（dev）：Task 1 `95e9bfe..4a7fffe`（penalty 三列 + Match/BracketMatch interface + OpenAPI + ALTER 兼容 + 3 契约测试），Task 2 `4a7fffe..aa29232`（真实 seed 48 队 + 104 场 + verify 脚本），Task 3+fix `aa29232..0cddc93`（前端对阵图点球 + 预测醒目标注 + BracketService 遗漏修复），seed 引用同步 `8e37b55`（Brazil 球员 team 5→11、帮助页/文档 teamId、评论文案、AGENTS.md）。
+- 数据源：维基百科 wikitext（12 分组页 + knockout stage 页，代理抓取 + 括号配对解析）；104 场含加时最终比分 + 4 场点球（GER 1-1 PAR p3-4 / NED 1-1 MAR p2-3 / AUS 1-1 EGY p2-4 / SUI 0-0 COL p4-3）；冠军 Spain 1-0 Argentina（加时）。
+- 数据一致性：`node scripts/verify-worldcup-data.mjs` → RESULT: 17 passed, 0 failed。
+- `npm run check`：通过（前端 142 + 后端 109 + build + format:check）。E2E 15/15。
+- 人工验收：待执行（/bracket 点球高亮与（点球 3-4）、/standings 真实积分、预测区醒目标注、比赛详情点球字段）。
+- 已知限制：点球仅存比分与晋级方（无进球明细）；预测命中按含加时最终比分（点球不参与）；旧库 ALTER 不追加 CHECK 约束（应用层约定 + 新库 DDL 有 CHECK）；players 演示数据仅红狼与 Brazil（id 11）。
