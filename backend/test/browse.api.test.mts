@@ -77,6 +77,26 @@ test("GET /api/tournaments returns 200 sorted (AC-01)", async () => {
   }
 });
 
+test("GET /api/tournaments?q= filters by name (012 AC-02)", async () => {
+  await startServer();
+  try {
+    const res = await fetch(
+      `${baseUrl}/api/tournaments?q=${encodeURIComponent("世界杯")}`,
+    );
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.data.length, 1);
+    assert.equal(body.data[0].name, "2026 世界杯");
+    const none = await fetch(
+      `${baseUrl}/api/tournaments?q=${encodeURIComponent("不存在的赛事")}`,
+    );
+    const noneBody = await none.json();
+    assert.equal(noneBody.data.length, 0);
+  } finally {
+    stopServer();
+  }
+});
+
 test("GET /api/tournaments/:id 404 (AC-03)", async () => {
   await startServer();
   try {

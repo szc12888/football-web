@@ -20,12 +20,14 @@ export class TournamentService {
   @Inject()
   teamService: TeamService;
 
-  list(): Tournament[] {
+  list(q?: string): Tournament[] {
     const rows = this.database.database
       .prepare(
-        "SELECT id, name, year, country, created_at FROM tournaments ORDER BY id",
+        q
+          ? "SELECT id, name, year, country, created_at FROM tournaments WHERE name LIKE ? ORDER BY id"
+          : "SELECT id, name, year, country, created_at FROM tournaments ORDER BY id",
       )
-      .all() as TournamentRow[];
+      .all(...(q ? [`%${q}%`] : [])) as TournamentRow[];
     return rows.map(mapTournament);
   }
 

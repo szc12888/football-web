@@ -20,6 +20,12 @@ paths:
     get:
       operationId: listTournaments
       summary: 赛事列表
+      parameters:
+        - name: q
+          in: query
+          description: 按赛事名称过滤（包含匹配，可选）
+          schema:
+            type: string
       responses:
         "200":
           description: 赛事列表

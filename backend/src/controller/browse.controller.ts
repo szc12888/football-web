@@ -15,8 +15,8 @@ export class BrowseController {
   matchService: MatchService;
 
   @Get("/tournaments")
-  async listTournaments() {
-    return { data: this.tournamentService.list() };
+  async listTournaments(@Query("q") q?: string) {
+    return { data: this.tournamentService.list(q?.trim() || undefined) };
   }
 
   @Get("/tournaments/:id")
