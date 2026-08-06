@@ -30,14 +30,18 @@
 ## 业务规则
 
 - BR-01：**阶段枚举**——新建比赛 stage 取值：小组赛（自由文本，长度 1-100）或淘汰赛枚举（`Round of 32`/`Round of 16`/`Quarterfinals`/`Semifinals`/`Final`/`Third Place`）。前端下拉预设；后端 createMatch 校验（非法 → 400 `INVALID_MATCH`）；016 导入 matches 的 stage 同样校验（淘汰赛枚举、小组赛自由文本）。
-- BR-02：**阶段锁定**——createMatch 校验：目标 stage（字符串精确）存在 `status IN ('in_progress','finished')` 的比赛 → 409 `MATCH_STAGE_LOCKED`（message"该阶段比赛已开始，无法新增"）。stage 为 NULL/空串归"无阶段"桶，同规则。016 导入 matches 同锁（同校验，命中 → 该条 error + 整体 400 不落库）。
+- BR-02：**阶段锁定**——createMatch 校验：目标 stage（字符串**精确相等**）存在 `status IN ('in_progress','finished')` 的比赛 → 409 `MATCH_STAGE_LOCKED`（message"该阶段比赛已开始，无法新增"）。**锁定语义**：小组赛自由文本（如"小组赛 A 组"与"小组赛 B 组"）是不同的字符串，**互不锁定**——A 组开赛不影响 B 组新建（符合不同小组独立进行的实际需求）；淘汰赛枚举（如 `Round of 16`）同一赛事下所有该轮比赛共享同一 stage 字符串，**任意一场开赛即锁定整个轮次**（一轮比赛同时段进行，语义正确）。stage 为 NULL/空串归"无阶段"桶，同规则。016 导入 matches 同锁（同校验，命中 → 该条 error + 整体 400 不落库）。
 - BR-03：**晋级过滤端点**——`GET /api/tournaments/{id}/qualified-teams?stage=`（公开或 admin？——公开，浏览端复用无妨）：
   - 候选按 stage 轮次判定：`Round of 32` = 该赛事 tournament_teams 全部球队；`Round of 16` = `Round of 32` 已 finished 比赛胜者；`Quarterfinals` = `Round of 16` 胜者；`Semifinals` = `Quarterfinals` 胜者；`Final` = `Semifinals` 胜者；`Third Place` = `Semifinals` finished 比赛**败者**（两场半决赛的负方）。
   - 上一轮存在未 finished 比赛 → 响应带 `pendingCount`（未定球队数）与 `pendingMessage`（"还有 N 场上轮比赛未录比分，晋级球队未确定"）。
-  - 胜者判定：finished 且 home_score > away_score → 主队胜；反之客队胜；**常规平局且有点球列 → penalty_winner_team_id 为胜者**；无点球平局（如小组赛）→ 不计入候选（淘汰赛不存在无点球平局，兜底不计）。
+  - 胜者判定：finished 且 home_score > away_score → 主队胜；反之客队胜；**常规平局且有点球列 → penalty_winner_team_id 为胜者**（`penalty_winner_team_id` 列已存在——011 在 matches 表新增，Contract 中 Match schema 已声明，无需再加字段；前端/后端胜者判定均以此字段为准）；无点球平局（如小组赛）→ 不计入候选（淘汰赛不存在无点球平局，兜底不计）。
   - 返回 `{ data: { teams: Team[], pendingCount, pendingMessage } }`。
-- BR-04：**前端过滤**——新建比赛弹窗主客队下拉：默认候选 = 端点返回的 teams；提供"全部赛事球队"切换（下拉候选扩展到 tournament_teams 全量）；有 pendingCount > 0 → 显示提示条；候选为空 → 空态提示（如"还没有可选的晋级球队"）。
-- BR-05：**管理球队入口**——admin 端点：`GET /api/admin/tournaments/{id}/teams`（该赛事已选球队）+ `PUT /api/admin/tournaments/{id}/teams`（body `{ teamIds: number[] }` 全量替换 tournament_teams，校验 teamId 存在否则 404）。前端：赛事详情页（admin 可见）或赛况管理页"管理球队"弹窗：勾选全局球队（搜索 + 已选列表），保存全量替换。
+- BR-04：**前端过滤**——新建比赛弹窗主客队下拉：默认候选 = 端点返回的 teams；提供"全部赛事球队"切换。**交互细节**：
+  - 候选 → 全部：下拉立即扩展，**无需重新请求**（前端缓存 tournament_teams 全量）；
+  - 全部 → 候选：若 `pendingCount > 0` 应**重新请求**晋级端点（可能有新比赛完赛，候选集合更新）；
+  - 从"全部"选中非候选球队：后端 createMatch **不校验**（只要球队在该赛事 tournament_teams 中即可），但前端加**弱提示**"该球队可能未晋级，请确认是否匹配实际对阵"（非阻塞）；
+  - 有 pendingCount > 0 → 显示提示条；候选为空 → 空态提示（如"还没有可选的晋级球队"）。
+- BR-05：**管理球队入口**——admin 端点：`GET /api/admin/tournaments/{id}/teams`（该赛事已选球队）+ `PUT /api/admin/tournaments/{id}/teams`（body `{ teamIds: number[] }` 全量替换 tournament_teams，校验 teamId 存在否则 404）。**级联风险**：全量替换时，**被移除的球队若已被该赛事下某场比赛引用**（matches.home_team_id 或 away_team_id）→ 409 `TEAM_IN_USE`，提示"该球队已被比赛引用，无法从赛事移除"（需先处理相关比赛）；前端"管理球队"弹窗保存前提示"移除球队将同时清空该球队在本赛事中的所有参赛记录"（知悉后果，非确认弹窗级别）。前端：赛事详情页（admin 可见）或赛况管理页"管理球队"弹窗：勾选全局球队（搜索 + 已选列表），保存全量替换。
 - BR-06：**新建赛事独立化**——前端独立弹窗（赛事名/年份/国家，复用 CreateMatchModal 内快捷逻辑抽出）；创建成功出现在赛事列表与新建比赛弹窗的赛事下拉。
 
 ## Contract 影响
