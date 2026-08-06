@@ -298,9 +298,9 @@ test("AC-05: matches 导入 scheduled 浏览可见 + finished 积分生效", asy
   await startServer();
   try {
     const adminCookie = await loginAs("admin", "admin12345");
-    const stage = encodeURIComponent("Group A");
+    // before：示例赛事 Group A 有演示比赛（红狼在榜），作为"导入不影响既有榜"基准
     const before = await fetch(
-      `${baseUrl}/api/standings?tournamentId=1&stage=${stage}`,
+      `${baseUrl}/api/standings?tournamentId=1&stage=${encodeURIComponent("Group A")}`,
     );
     assert.equal(before.status, 200);
     const bbefore = (await before.json()) as {
@@ -318,7 +318,7 @@ test("AC-05: matches 导入 scheduled 浏览可见 + finished 积分生效", asy
           homeTeam: "红狼",
           awayTeam: "蓝鹰",
           kickoffAt: "2026-10-01T10:00:00Z",
-          stage: "Group A",
+          stage: "Group C",
           round: "4",
           status: "scheduled",
         },
@@ -360,7 +360,7 @@ test("AC-05: matches 导入 scheduled 浏览可见 + finished 积分生效", asy
           homeTeam: "红狼",
           awayTeam: "蓝鹰",
           kickoffAt: "2026-10-02T10:00:00Z",
-          stage: "Group A",
+          stage: "Group C",
           round: "4",
           status: "finished",
           homeScore: 3,
@@ -371,16 +371,17 @@ test("AC-05: matches 导入 scheduled 浏览可见 + finished 积分生效", asy
     );
     assert.equal(finished.status, 201);
 
+    // after：Group C（017b 阶段锁定——Group A 已开赛不可导入）新增 1 场完赛 → 红狼 1 场 1 胜
     const after = await fetch(
-      `${baseUrl}/api/standings?tournamentId=1&stage=${stage}`,
+      `${baseUrl}/api/standings?tournamentId=1&stage=${encodeURIComponent("Group C")}`,
     );
     const aafter = (await after.json()) as {
       data: Array<{ teamId: number; played: number; won: number }>;
     };
     const redWolfAfter = aafter.data.find((t) => t.teamId === 1);
-    assert.ok(redWolfAfter);
-    assert.equal(redWolfAfter.played, redWolfBefore.played + 1, "红狼场次 +1");
-    assert.equal(redWolfAfter.won, redWolfBefore.won + 1, "红狼胜场 +1");
+    assert.ok(redWolfAfter, "红狼应出现在 Group C 积分榜");
+    assert.equal(redWolfAfter.played, 1, "红狼 Group C 场次 1");
+    assert.equal(redWolfAfter.won, 1, "红狼 Group C 胜场 1");
   } finally {
     stopServer();
   }

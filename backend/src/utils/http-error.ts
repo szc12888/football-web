@@ -44,6 +44,7 @@ export const ERROR_CODES = {
   INVALID_IMPORT: "INVALID_IMPORT",
   TOURNAMENT_NAME_TAKEN: "TOURNAMENT_NAME_TAKEN",
   MATCH_DUPLICATE: "MATCH_DUPLICATE",
+  MATCH_STAGE_LOCKED: "MATCH_STAGE_LOCKED",
   INVALID_MATCH: "INVALID_MATCH",
 } as const;
 
@@ -175,12 +176,10 @@ export function teamNameTaken(): AppError {
   return new AppError(ERROR_CODES.TEAM_NAME_TAKEN, 409, "队名已存在");
 }
 
-export function teamInUse(): AppError {
-  return new AppError(
-    ERROR_CODES.TEAM_IN_USE,
-    409,
-    "球队被比赛或赛事引用，无法删除",
-  );
+export function teamInUse(
+  message = "球队被比赛或赛事引用，无法删除",
+): AppError {
+  return new AppError(ERROR_CODES.TEAM_IN_USE, 409, message);
 }
 
 export function playerNumberTaken(): AppError {
@@ -213,4 +212,12 @@ export function matchDuplicate(): AppError {
 
 export function invalidMatch(message: string): AppError {
   return new AppError(ERROR_CODES.INVALID_MATCH, 400, message);
+}
+
+export function matchStageLocked(): AppError {
+  return new AppError(
+    ERROR_CODES.MATCH_STAGE_LOCKED,
+    409,
+    "该阶段比赛已开始，无法新增",
+  );
 }

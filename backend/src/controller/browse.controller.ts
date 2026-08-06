@@ -2,6 +2,7 @@ import { Controller, Get, Inject, Param, Query } from "@midwayjs/core";
 import { MatchService } from "../entity/match.service";
 import { TeamService } from "../entity/team.service";
 import { TournamentService } from "../entity/tournament.service";
+import { QualifiedTeamsService } from "../service/qualified-teams.service";
 import { invalidQuery } from "../utils/http-error";
 import { MatchStatus } from "../interface";
 
@@ -13,10 +14,26 @@ export class BrowseController {
   teamService: TeamService;
   @Inject()
   matchService: MatchService;
+  @Inject()
+  qualifiedTeamsService: QualifiedTeamsService;
 
   @Get("/tournaments")
   async listTournaments(@Query("q") q?: string) {
     return { data: this.tournamentService.list(q?.trim() || undefined) };
+  }
+
+  /** 017b BR-03：晋级候选过滤（公开）。stage 缺省或非法轮次 → 空候选。 */
+  @Get("/tournaments/:id/qualified-teams")
+  async getQualifiedTeams(
+    @Param() params: { id: string },
+    @Query("stage") stage?: string,
+  ) {
+    const id = parseId(params.id, "赛事");
+    const s = (stage ?? "").trim();
+    if (!s) return { data: { teams: [], pendingCount: 0, pendingMessage: "" } };
+    return {
+      data: this.qualifiedTeamsService.qualifiedTeams(id, s),
+    };
   }
 
   @Get("/tournaments/:id")

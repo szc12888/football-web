@@ -3,8 +3,12 @@ import { DatabaseService } from "../entity/database.service";
 import { MatchService } from "../entity/match.service";
 import { TeamService } from "../entity/team.service";
 import { TournamentService } from "../entity/tournament.service";
-import { Match } from "../interface";
-import { invalidMatch, matchDuplicate } from "../utils/http-error";
+import { Match, isKnockoutStage, isKnockoutStageIntent } from "../interface";
+import {
+  invalidMatch,
+  matchDuplicate,
+  matchStageLocked,
+} from "../utils/http-error";
 
 export interface MatchCreateInput {
   tournamentId: number;
@@ -50,6 +54,21 @@ export class MatchAdminService {
       throw invalidMatch("kickoffAt 必须为合法 ISO 时间");
     if (input.status !== undefined && input.status !== "scheduled")
       throw invalidMatch("新建比赛 status 固定 scheduled");
+    // 017b BR-01：stage 枚举校验——淘汰赛必须精确匹配枚举（拼写近似视为错误）；
+    // 小组赛自由文本（≤100）
+    if (input.stage !== undefined && input.stage !== null) {
+      const trimmed = input.stage.trim();
+      if (trimmed.length === 0 || trimmed.length > 100)
+        throw invalidMatch("stage 长度须在 1-100");
+      if (isKnockoutStageIntent(trimmed) && !isKnockoutStage(trimmed))
+        throw invalidMatch("淘汰赛 stage 必须精确匹配枚举");
+    }
+    // 017b BR-02：阶段锁定——目标 stage 已存在 in_progress/finished 比赛则拒绝
+    assertStageNotLocked(
+      this.database,
+      input.tournamentId,
+      input.stage?.trim() ?? null,
+    );
 
     const db = this.database.database;
     const existing = db
@@ -108,4 +127,22 @@ function isValidKickoff(raw: string): boolean {
   const trimmed = raw.trim();
   if (trimmed.length === 0 || Number.isNaN(Date.parse(trimmed))) return false;
   return true;
+}
+
+/** 017b BR-02：目标 stage（含"无阶段"桶）存在已开赛/已完赛比赛 → 409 MATCH_STAGE_LOCKED。 */
+function assertStageNotLocked(
+  database: DatabaseService,
+  tournamentId: number,
+  stage: string | null,
+): void {
+  const row = database.database
+    .prepare(
+      `SELECT 1 FROM matches
+       WHERE tournament_id = ?
+         AND status IN ('in_progress', 'finished')
+         AND (stage IS NULL OR stage = ?)
+       LIMIT 1`,
+    )
+    .get(tournamentId, stage);
+  if (row !== undefined) throw matchStageLocked();
 }

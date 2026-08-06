@@ -1,6 +1,7 @@
 import { Inject, Provide } from "@midwayjs/core";
 import { DatabaseService } from "../entity/database.service";
 import type { MatchStatus, PlayerPosition } from "../interface";
+import { isKnockoutStage, isKnockoutStageIntent } from "../interface";
 
 export type ImportType = "tournaments" | "teams" | "players" | "matches";
 
@@ -435,6 +436,12 @@ export class ImportService {
       `SELECT id FROM matches
        WHERE tournament_id = ? AND home_team_id = ? AND away_team_id = ? AND kickoff_at = ?`,
     );
+    // 017b BR-02：导入 matches 同锁——目标 stage 库里已有 in_progress/finished 比赛
+    const stageLocked = db.prepare(
+      `SELECT 1 FROM matches
+       WHERE tournament_id = ? AND status IN ('in_progress','finished')
+         AND (stage IS NULL OR stage = ?) LIMIT 1`,
+    );
 
     for (let i = 0; i < rows.length; i++) {
       const ctx = new RowContext(i);
@@ -454,6 +461,11 @@ export class ImportService {
         seenKeys.has(key)
       ) {
         skipped++;
+        continue;
+      }
+      if (stageLocked.get(p!.tournamentId, p!.stage) !== undefined) {
+        ctx.err("stage", "该阶段比赛已开始，无法新增");
+        errors.push(...ctx.errors);
         continue;
       }
       seenKeys.add(key);
@@ -627,6 +639,13 @@ export class ImportService {
     const awayScore = optionalScore(ctx, row, "awayScore", "awayScore");
     const stage = optionalString(ctx, row, "stage", "stage", 100);
     const round = optionalString(ctx, row, "round", "round", 100);
+    // 017b BR-01：淘汰赛 stage 必须精确匹配枚举（大小写近似视为拼写错误）
+    if (
+      stage !== null &&
+      isKnockoutStageIntent(stage) &&
+      !isKnockoutStage(stage)
+    )
+      ctx.err("stage", "淘汰赛 stage 必须精确匹配枚举");
 
     let tournamentId = -1;
     let homeTeamId = -1;

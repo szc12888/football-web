@@ -1,5 +1,31 @@
 export type MatchStatus = "scheduled" | "in_progress" | "finished";
 
+// 017b：淘汰赛阶段枚举（新建比赛/导入校验；晋级过滤按轮次识别）。
+// 小组赛 stage 为自由文本；命中枚举的 stage 必须精确匹配（任意一场开赛锁整个轮次）。
+export const KNOCKOUT_STAGES = [
+  "Round of 32",
+  "Round of 16",
+  "Quarterfinals",
+  "Semifinals",
+  "Final",
+  "Third Place",
+] as const;
+export type KnockoutStage = (typeof KNOCKOUT_STAGES)[number];
+
+export function isKnockoutStage(stage: string | null | undefined): boolean {
+  if (!stage) return false;
+  return (KNOCKOUT_STAGES as readonly string[]).includes(stage);
+}
+
+/** 017b：大小写不敏感判断"是否意图填淘汰赛轮次"（用于拒绝拼写错误的枚举，如 "round of 16"）。 */
+export function isKnockoutStageIntent(
+  stage: string | null | undefined,
+): boolean {
+  if (!stage) return false;
+  const lower = stage.trim().toLowerCase();
+  return KNOCKOUT_STAGES.some((s) => s.toLowerCase() === lower);
+}
+
 export interface Tournament {
   id: number;
   name: string;

@@ -1,4 +1,12 @@
-import { Body, Controller, Inject, Post } from "@midwayjs/core";
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  Post,
+  Put,
+} from "@midwayjs/core";
 import {
   TournamentAdminService,
   TournamentCreateInput,
@@ -39,6 +47,25 @@ function parseTournamentCreateInput(body: unknown): TournamentCreateInput {
   return result;
 }
 
+function parseTeamIds(body: unknown): number[] {
+  if (!body || typeof body !== "object") throw invalidQuery("请求体无效");
+  const b = body as Record<string, unknown>;
+  if (!Array.isArray(b.teamIds)) throw invalidQuery("teamIds 必须为数组");
+  const ids: number[] = [];
+  for (const item of b.teamIds) {
+    if (!Number.isInteger(item) || (item as number) < 1)
+      throw invalidQuery("teamIds 元素必须为正整数");
+    ids.push(item as number);
+  }
+  return Array.from(new Set(ids));
+}
+
+function parseId(raw: string): number {
+  const id = Number(raw);
+  if (!Number.isInteger(id) || id < 1) throw invalidQuery("id 必须为正整数");
+  return id;
+}
+
 @Controller("/api/admin/tournaments")
 export class AdminTournamentController {
   @Inject()
@@ -51,6 +78,31 @@ export class AdminTournamentController {
     return {
       data: this.tournamentAdminService.createTournament(
         parseTournamentCreateInput(body),
+      ),
+    };
+  }
+
+  /** 017b BR-05：该赛事已选球队（admin）。 */
+  @Get("/:id/teams")
+  async listTeams(ctx: AuthedContext, @Param("id") id: string) {
+    requireRole(ctx, "admin");
+    return {
+      data: this.tournamentAdminService.listTournamentTeams(parseId(id)),
+    };
+  }
+
+  /** 017b BR-05：全量替换赛事球队；移除被比赛引用的球队 → 409 TEAM_IN_USE。 */
+  @Put("/:id/teams")
+  async replaceTeams(
+    ctx: AuthedContext,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    requireRole(ctx, "admin");
+    return {
+      data: this.tournamentAdminService.replaceTournamentTeams(
+        parseId(id),
+        parseTeamIds(body),
       ),
     };
   }
