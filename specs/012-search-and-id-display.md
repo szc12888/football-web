@@ -51,12 +51,15 @@
 
 | AC             | 验证方式            | 命令或可复现步骤                                                                                           | 结果 / 证据 |
 | -------------- | ------------------- | ---------------------------------------------------------------------------------------------------------- | ----------- |
-| AC-01          | API / Contract Test | `npm run test --workspace backend`（matches id 过滤用例）                                                  | 待实现      |
-| AC-02/03/04/05 | 前端组件测试        | `npm run test --workspace frontend`（tournaments-section / match-list-section / match-card / detail 用例） | 待实现      |
-| 全量           | npm run check       | lint + format + test + build                                                                               | 待实现      |
+| AC-01          | API / Contract Test | `npm run test --workspace backend`（browse.api.test.mts id 过滤用例；全量 111）                            | 通过        |
+| AC-02/03/04/05 | 前端组件测试        | `npm run test --workspace frontend`（tournaments/match-list/match-card/detail 用例；全量 146）+ 浏览器实测 | 通过        |
+| 全量           | npm run check       | lint + format + test + build（一次全绿，停 dev 服务后）+ E2E 15/15                                         | 通过        |
 
 ## 验收记录
 
-- `npm run check`：待执行。
-- 人工验收：待实现后执行（首页搜索、赛事内队名/ID 搜索、ID 标签观感）。
-- 已知限制：队名搜索为本地包含匹配（赛事内球队列表）；比赛 ID 搜索精确匹配。
+- 实现计划：spec 直接实现（`aeaae17` spec）。提交区间（dev）：后端 id 过滤 `8db31ff`、tournaments q 搜索 `e16777d`、前端搜索 + ID 标签 `991740c`。
+- 后端：`/api/matches?id=`（精确过滤 + 组合）与 `/api/tournaments?q=`（名称包含）契约测试通过；OpenAPI 同步。
+- 前端：首页赛事搜索框（防抖 q）；赛事详情页搜索框（纯数字 → id 过滤 / 文字 → 本地赛事球队匹配 teamId，与状态/阶段筛选叠加）；MatchCard 与详情页 `#ID` 小标签（text-[11px] 灰字）。浏览器实测：世界杯搜索 2→1、ID 83 过滤、阿根廷过滤、`#83` 标签可见。
+- `npm run check`：通过（前端 146 + 后端 111 + build + format:check）。E2E 15/15。
+- 人工验收：待执行（搜索体验、ID 标签观感）。
+- 已知限制：队名搜索为本地包含匹配（赛事内球队列表，取第一个匹配）；比赛 ID 搜索精确匹配；**npm run check 与 dev 服务并行会超时/ECONNRESET（测试 spawn 后端与 dev 抢资源）——跑 check 前先停 dev 服务**。

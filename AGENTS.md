@@ -257,6 +257,7 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
   - **BracketMatch 是独立 interface**：Task 1 只改了 Match interface/service——bracket 端点遗漏 penalty 字段（Task 3 implementer 实测抓出），BracketMatch + bracket.service SELECT + OpenAPI 需同步。
   - **测试 spawn 的是编译产物**：改后端源码后必须 `npm run build --workspace backend` 再跑契约测试，否则断言 undefined（bracket 修复时踩过）。
   - **4 场真实点球**：GER 1-1 PAR(p3-4)、NED 1-1 MAR(p2-3)、AUS 1-1 EGY(p2-4)、SUI 0-0 COL(p4-3)，均 R32/R16 常规平局。
+- **012 搜索与比赛 ID 展示**：**完成**。`/api/matches?id=`（精确过滤 + 与 tournamentId/teamId/status/stage 组合）与 `/api/tournaments?q=`（名称包含）后端支持 + OpenAPI；首页赛事搜索框（防抖）；赛事详情页搜索框（纯数字 → id 过滤 / 文字 → 本地赛事球队列表匹配 teamId，与状态/阶段筛选叠加）；MatchCard 与详情页 `#ID` 小标签（text-[11px] 灰字，不抢眼——用户要求"适中"）。测试：后端 111（+2）+ 前端 146（+4）+ E2E 15/15 + 浏览器实测。**关键经验：`npm run check` 与 dev 服务并行会超时/ECONNRESET（测试 spawn 后端与 dev 抢资源）——跑 check 前必须先停 dev 服务**（用户观察验证：停服务后一次全绿）。
 - **subagent 派发（勿重复踩坑）**：
   - **prompt 必须写超时处理指示**：subagent 的 bash 工具默认 120s 超时，后端全量测试 `npm run test --workspace backend`（spawn 每 test 起后端）需 2-4 分钟会**卡断停住**。派发 prompt 必须写明：长时间命令用显式 `timeout` 参数（如 600000ms）；宁可拆小（单文件 `node --test backend/test/xxx.test.mts`）也不要跑会超时的全量命令；任何命令卡住/超时立即报告 DONE_WITH_CONCERNS/BLOCKED，禁止无限重试或静默等待。派发前检查 prompt 是否含超时处理说明（008 Task 3 曾因漏写导致 subagent 停住）。
   - **TDD 证据必须收集**：测试任务 prompt 要明确要求先跑 RED（记录失败输出）再实现 GREEN——否则 reviewer 无法确认测试是否先失败过（subagent-driven 模板要求 TDD Evidence）。
