@@ -53,6 +53,7 @@ const detail = {
       name: "阿力",
       position: "GK",
       number: 1,
+      isStarter: true,
       createdAt: "",
     },
     {
@@ -61,6 +62,7 @@ const detail = {
       name: "赵盾",
       position: "DF",
       number: 2,
+      isStarter: false,
       createdAt: "",
     },
   ],
@@ -87,6 +89,17 @@ describe("teams/[id] page", () => {
     expect(screen.getByText("阿力")).toBeInTheDocument();
     expect(screen.getByText("赵盾")).toBeInTheDocument();
     expect(screen.getByText("共 2 人")).toBeInTheDocument();
+  });
+
+  test("013 AC-04: starters shown first, substitutes collapsible", async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce({ data: detail });
+    const Page = (await import("@/app/teams/[id]/page")).default;
+    render(await Page({ params: Promise.resolve({ id: "1" }) }));
+    // 首发 1 人徽章 + 替补折叠标题
+    expect(screen.getByText("首发 1 人")).toBeInTheDocument();
+    expect(screen.getByText("替补 1 人")).toBeInTheDocument();
+    // 首发球员可见（阿力 isStarter），替补球员在 details 内
+    expect(screen.getByText("阿力")).toBeInTheDocument();
   });
 
   test("AC-F2: shows tournament chips linking to tournament page", async () => {
