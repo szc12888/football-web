@@ -182,10 +182,10 @@ server.registerTool(
 server.registerTool(
   "football_get_standings",
   {
-    description: "查询积分榜（按赛事，可选阶段）",
+    description: "查询积分榜（按赛事与小组阶段，两者必填）",
     inputSchema: {
       tournamentId: ID("tournamentId"),
-      stage: z.string().optional().describe("小组阶段，如 Group A"),
+      stage: z.string().describe("小组阶段，如 Group A"),
     },
   },
   wrap(async (args) => callApi(`/api/standings${toQuery(args)}`)),
@@ -194,8 +194,8 @@ server.registerTool(
 server.registerTool(
   "football_get_bracket",
   {
-    description: "查询淘汰赛对阵图",
-    inputSchema: { tournamentId: ID("tournamentId").optional() },
+    description: "查询淘汰赛对阵图（tournamentId 必填）",
+    inputSchema: { tournamentId: ID("tournamentId") },
   },
   wrap(async (args) => callApi(`/api/bracket${toQuery(args)}`)),
 );
@@ -226,44 +226,111 @@ function toQuery(args) {
   return qs ? `?${qs}` : "";
 }
 
-// 登录类 7 工具注册（handler 骨架，Task 3 实现）
-const TOOL_DEFS = [
-  [
-    "football_submit_prediction",
-    "提交/修改比分预测（需登录，开赛后锁定）",
-    { matchId: "number", homeScore: "number", awayScore: "number" },
-  ],
-  [
-    "football_get_prediction",
-    "查询我的单场预测结果（需登录）",
-    { matchId: "number" },
-  ],
-  [
-    "football_list_my_predictions",
-    "分页查询我的全部预测（需登录）",
-    { page: "number", pageSize: "number" },
-  ],
-  [
-    "football_post_comment",
-    "发布比赛评论（需登录，1-500 字）",
-    { id: "number", content: "string" },
-  ],
-  [
-    "football_add_favorite",
-    "收藏比赛或球队（需登录，幂等）",
-    { type: "string", id: "number" },
-  ],
-  [
-    "football_remove_favorite",
-    "取消收藏比赛或球队（需登录，幂等）",
-    { type: "string", id: "number" },
-  ],
-  ["football_get_me", "查询当前登录用户信息（需登录）", {}],
-];
-for (const [name, description] of TOOL_DEFS) {
-  server.registerTool(name, { description }, async () => {
-    throw mcpError("NOT_IMPLEMENTED", `${name} 尚未实现`);
-  });
-}
+// 登录类 7 工具注册（懒登录：auth: true → 401 时清 cookie 重登重试 1 次）
+server.registerTool(
+  "football_submit_prediction",
+  {
+    description: "提交/修改比分预测（需登录，开赛后锁定返回 409）",
+    inputSchema: {
+      matchId: ID("matchId"),
+      homeScore: z
+        .number()
+        .int()
+        .min(0)
+        .max(99)
+        .describe("主队预测进球数 0-99"),
+      awayScore: z
+        .number()
+        .int()
+        .min(0)
+        .max(99)
+        .describe("客队预测进球数 0-99"),
+    },
+  },
+  wrap(async ({ matchId, homeScore, awayScore }) =>
+    callApi(`/api/me/predictions/${matchId}`, {
+      method: "PUT",
+      body: { homeScore, awayScore },
+      auth: true,
+    }),
+  ),
+);
+
+server.registerTool(
+  "football_get_prediction",
+  {
+    description: "查询我的单场预测结果（需登录，含命中比对）",
+    inputSchema: { matchId: ID("matchId") },
+  },
+  wrap(async ({ matchId }) =>
+    callApi(`/api/me/predictions/${matchId}`, { auth: true }),
+  ),
+);
+
+server.registerTool(
+  "football_list_my_predictions",
+  {
+    description: "分页查询我的全部预测（需登录）",
+    inputSchema: { ...PAGE },
+  },
+  wrap(async (args) =>
+    callApi(`/api/me/predictions${toQuery(args)}`, { auth: true }),
+  ),
+);
+
+server.registerTool(
+  "football_post_comment",
+  {
+    description: "发布比赛评论（需登录，内容 1-500 字）",
+    inputSchema: {
+      id: ID(),
+      content: z.string().min(1).max(500).describe("评论内容 1-500 字"),
+    },
+  },
+  wrap(async ({ id, content }) =>
+    callApi(`/api/matches/${id}/comments`, {
+      method: "POST",
+      body: { content },
+      auth: true,
+    }),
+  ),
+);
+
+server.registerTool(
+  "football_add_favorite",
+  {
+    description: "收藏比赛或球队（需登录，幂等）",
+    inputSchema: {
+      type: z.enum(["match", "team"]).describe("收藏类型"),
+      id: ID(),
+    },
+  },
+  wrap(async ({ type, id }) =>
+    callApi(`/api/me/favorites/${type}/${id}`, { method: "PUT", auth: true }),
+  ),
+);
+
+server.registerTool(
+  "football_remove_favorite",
+  {
+    description: "取消收藏比赛或球队（需登录，幂等）",
+    inputSchema: {
+      type: z.enum(["match", "team"]).describe("收藏类型"),
+      id: ID(),
+    },
+  },
+  wrap(async ({ type, id }) =>
+    callApi(`/api/me/favorites/${type}/${id}`, {
+      method: "DELETE",
+      auth: true,
+    }),
+  ),
+);
+
+server.registerTool(
+  "football_get_me",
+  { description: "查询当前登录用户信息（需登录）", inputSchema: {} },
+  wrap(async () => callApi("/api/auth/me", { auth: true })),
+);
 
 await server.connect(new StdioServerTransport());

@@ -194,3 +194,107 @@ test("AC-07: backend unreachable returns MCP_BACKEND_UNREACHABLE", async () => {
     stopServer();
   }
 });
+
+test("AC-03: login tools work with lazy auth (alice)", async () => {
+  const url = await startTestBackend();
+  startServer({
+    MCP_BACKEND_URL: url,
+    MCP_USERNAME: "alice",
+    MCP_PASSWORD: "alice12345",
+  });
+  await request("initialize", {
+    protocolVersion: "2024-11-05",
+    capabilities: {},
+    clientInfo: { name: "test", version: "0" },
+  });
+  try {
+    const me = await callTool("football_get_me", {});
+    assert.equal(me.result?.isError, undefined);
+    assert.ok(me.result?.content?.[0]?.text.includes("alice"));
+    const prediction = await callTool("football_submit_prediction", {
+      matchId: 5,
+      homeScore: 2,
+      awayScore: 1,
+    });
+    assert.equal(prediction.result?.isError, undefined);
+    const myList = await callTool("football_list_my_predictions", {});
+    assert.ok(
+      myList.result?.content?.[0]?.text.includes("predictions") ||
+        myList.result?.content?.[0]?.text.length > 0,
+    );
+    const comment = await callTool("football_post_comment", {
+      id: 1,
+      content: "MCP 测试评论",
+    });
+    assert.equal(comment.result?.isError, undefined);
+    const fav = await callTool("football_add_favorite", {
+      type: "match",
+      id: 1,
+    });
+    assert.equal(fav.result?.isError, undefined);
+    const favOff = await callTool("football_remove_favorite", {
+      type: "match",
+      id: 1,
+    });
+    assert.equal(favOff.result?.isError, undefined);
+    const pred2 = await callTool("football_get_prediction", { matchId: 5 });
+    assert.ok(pred2.result?.content?.[0]?.text.length > 0);
+  } finally {
+    stopServer();
+    stopTestBackend();
+  }
+});
+
+test("AC-04: wrong credentials -> MCP_AUTH_FAILED, no infinite retry", async () => {
+  const url = await startTestBackend();
+  startServer({
+    MCP_BACKEND_URL: url,
+    MCP_USERNAME: "alice",
+    MCP_PASSWORD: "wrongpass",
+  });
+  await request("initialize", {
+    protocolVersion: "2024-11-05",
+    capabilities: {},
+    clientInfo: { name: "test", version: "0" },
+  });
+  try {
+    const started = Date.now();
+    const me = await callTool("football_get_me", {});
+    assert.equal(me.result?.isError, true);
+    assert.ok(
+      me.result?.content?.[0]?.text.includes("MCP_AUTH_FAILED") ||
+        me.result?.content?.[0]?.text.includes("登录失败"),
+    );
+    assert.ok(
+      Date.now() - started < 5000,
+      "must return quickly, no infinite loop",
+    );
+  } finally {
+    stopServer();
+    stopTestBackend();
+  }
+});
+
+test("AC-10: missing credentials -> MCP_CREDENTIALS_NOT_CONFIGURED, public tools still work", async () => {
+  const url = await startTestBackend();
+  startServer({ MCP_BACKEND_URL: url }); // 无 MCP_USERNAME/MCP_PASSWORD
+  await request("initialize", {
+    protocolVersion: "2024-11-05",
+    capabilities: {},
+    clientInfo: { name: "test", version: "0" },
+  });
+  try {
+    const pub = await callTool("football_list_tournaments", {});
+    assert.equal(pub.result?.isError, undefined);
+    const me = await callTool("football_get_me", {});
+    assert.equal(me.result?.isError, true);
+    assert.ok(
+      me.result?.content?.[0]?.text.includes(
+        "MCP_CREDENTIALS_NOT_CONFIGURED",
+      ) || me.result?.content?.[0]?.text.includes("未配置"),
+    );
+  } finally {
+    stopServer();
+    stopTestBackend();
+  }
+});
