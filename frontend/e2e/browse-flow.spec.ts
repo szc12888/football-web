@@ -16,7 +16,8 @@ test("AC-18: tournament detail SSR shows name/year and schedule heading", async 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "示例超级杯",
   );
-  await expect(page.getByText(/2026/)).toBeVisible();
+  // flight payload 可能含重复文本，取第一个可见元素
+  await expect(page.getByText(/2026/).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "赛程" })).toBeVisible();
 });
 
