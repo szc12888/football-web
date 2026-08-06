@@ -641,17 +641,24 @@ export class DatabaseService {
         rows: `(39, 'Orlando Mosquera', 'GK', 22, 1),(39, 'César Blackman', 'DF', 2, 1),(39, 'José Córdoba', 'DF', 3, 1),(39, 'Jiovany Ramos', 'DF', 13, 1),(39, 'Carlos Harvey', 'DF', 14, 1),(39, 'Andrés Andrade', 'DF', 16, 1),(39, 'Michael Amir Murillo', 'DF', 23, 1),(39, 'Cristian Martínez', 'MF', 6, 1),(39, 'José Luis Rodríguez', 'MF', 7, 1),(39, 'Yoel Bárcenas', 'MF', 11, 1),(39, 'Cecilio Waterman', 'FW', 18, 1),(39, 'Luis Mejía', 'GK', 1, 0),(39, 'César Samudio', 'GK', 12, 0),(39, 'Fidel Escobar', 'DF', 4, 0),(39, 'Edgardo Fariña', 'DF', 5, 0),(39, 'Eric Davis', 'DF', 15, 0),(39, 'Roderick Miller', 'DF', 25, 0),(39, 'Jorge Gutiérrez', 'DF', 26, 0),(39, 'Adalberto Carrasquilla', 'MF', 8, 0),(39, 'Ismael Díaz', 'MF', 10, 0),(39, 'Alberto Quintero', 'MF', 19, 0),(39, 'Aníbal Godoy', 'MF', 20, 0),(39, 'César Yanis', 'MF', 21, 0),(39, 'Tomás Rodríguez', 'FW', 9, 0),(39, 'José Fajardo', 'FW', 17, 0),(39, 'Azarias Londoño', 'FW', 24, 0)`,
       },
     ];
-    for (const squad of squadSeed) {
-      const n = (
-        db
-          .prepare("SELECT COUNT(*) AS n FROM players WHERE team_id = ?")
-          .get(squad.teamId) as { n: number }
-      ).n;
-      if (n !== squad.rows.split("\n").length) {
-        db.prepare("DELETE FROM players WHERE team_id = ?").run(squad.teamId);
-        db.exec(
-          `INSERT INTO players (team_id, name, position, number, is_starter) VALUES\n${squad.rows};`,
-        );
+    // 空库/最小结构库守卫：世界杯球队 seed 不存在（teams < 5）时跳过，
+    // 避免对不存在的队 INSERT players 触发外键违反（browse AC-02 空库场景）。
+    const squadTeamCount = (
+      db.prepare("SELECT COUNT(*) AS n FROM teams").get() as { n: number }
+    ).n;
+    if (squadTeamCount >= 5) {
+      for (const squad of squadSeed) {
+        const n = (
+          db
+            .prepare("SELECT COUNT(*) AS n FROM players WHERE team_id = ?")
+            .get(squad.teamId) as { n: number }
+        ).n;
+        if (n !== squad.rows.split("\n").length) {
+          db.prepare("DELETE FROM players WHERE team_id = ?").run(squad.teamId);
+          db.exec(
+            `INSERT INTO players (team_id, name, position, number, is_starter) VALUES\n${squad.rows};`,
+          );
+        }
       }
     }
 
@@ -659,10 +666,20 @@ export class DatabaseService {
     // 检测 matches 缺 penalty 列则 ALTER 补齐；幂等（列已存在则跳过）。
     // 已知限制：SQLite 的 ALTER ADD COLUMN 无法追加 CHECK 约束，
     // 旧库升级后点球一致性依赖应用层约定（新库 DDL 含 CHECK）。
+    // 表存在性守卫：空库/最小结构测试库可能没有 matches/players 表（PRAGMA 返回空）。
+    const tableExists = (name: string): boolean =>
+      db
+        .prepare(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+        )
+        .get(name) !== undefined;
     const matchCols = (
       db.prepare("PRAGMA table_info(matches)").all() as Array<{ name: string }>
     ).map((c) => c.name);
-    if (!matchCols.includes("penalty_winner_team_id")) {
+    if (
+      tableExists("matches") &&
+      !matchCols.includes("penalty_winner_team_id")
+    ) {
       db.exec(
         `ALTER TABLE matches ADD COLUMN penalty_winner_team_id INTEGER NULL REFERENCES teams(id)`,
       );
@@ -673,7 +690,7 @@ export class DatabaseService {
     const playerCols = (
       db.prepare("PRAGMA table_info(players)").all() as Array<{ name: string }>
     ).map((c) => c.name);
-    if (!playerCols.includes("is_starter")) {
+    if (tableExists("players") && !playerCols.includes("is_starter")) {
       db.exec(
         `ALTER TABLE players ADD COLUMN is_starter INTEGER NOT NULL DEFAULT 0`,
       );
