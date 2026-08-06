@@ -199,13 +199,13 @@ export default function AdminMatchesPage() {
         </span>
         <button
           onClick={() => setCreateTournamentOpen(true)}
-          className={`rounded-full border border-emerald-600/50 px-4 py-2 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 dark:border-emerald-500/40 dark:text-emerald-400 dark:hover:bg-emerald-500/10 ${focusRing}`}
+          className={`rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 ${focusRing}`}
         >
           新建赛事
         </button>
         <button
           onClick={() => setManageTeamsOpen(true)}
-          className={`rounded-full border border-emerald-600/50 px-4 py-2 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 dark:border-emerald-500/40 dark:text-emerald-400 dark:hover:bg-emerald-500/10 ${focusRing}`}
+          className={`rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 ${focusRing}`}
         >
           管理赛事球队
         </button>

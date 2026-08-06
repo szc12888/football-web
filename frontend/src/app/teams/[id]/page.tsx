@@ -64,7 +64,9 @@ export default async function TeamDetailPage({
     if (err instanceof ApiError && err.status === 404) notFound();
     throw err;
   }
-  const playerGroups = team.players ?? [];
+  const playerGroups = (team.players ?? []).filter(
+    (g) => Array.isArray(g.players) && g.players.length > 0,
+  );
   const tournaments = team.tournaments ?? [];
   const teamName = team.name ?? "";
   const totalPlayers = playerGroups.reduce(
@@ -193,23 +195,21 @@ export default async function TeamDetailPage({
             </div>
           ) : (
             <div className="space-y-4">
-              {playerGroups
-                .filter((group) => group.players.length > 0)
-                .map((group) => (
-                  <div
-                    key={group.tournamentId}
-                    className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800"
-                  >
-                    <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-700 dark:bg-slate-900">
-                      <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                        {group.tournamentName} · {group.players.length} 人
-                      </span>
-                    </div>
-                    <div className="p-3.5">
-                      <PlayerBadges players={group.players} />
-                    </div>
+              {playerGroups.map((group) => (
+                <div
+                  key={group.tournamentId}
+                  className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800"
+                >
+                  <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-700 dark:bg-slate-900">
+                    <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                      {group.tournamentName} · {group.players.length} 人
+                    </span>
                   </div>
-                ))}
+                  <div className="p-3.5">
+                    <PlayerBadges players={group.players} />
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>
