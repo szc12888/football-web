@@ -10,6 +10,21 @@ import { focusRing } from "@/lib/focus-ring";
 const inputClass =
   "w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500";
 
+const KNOCKOUT_STAGES = [
+  "Round of 32",
+  "Round of 16",
+  "Quarterfinals",
+  "Semifinals",
+  "Final",
+  "Third Place",
+];
+
+type QualifiedData = {
+  teams: Team[];
+  pendingCount: number;
+  pendingMessage: string;
+};
+
 export function CreateMatchModal({
   onClose,
   onSaved,
@@ -18,7 +33,6 @@ export function CreateMatchModal({
   onSaved: () => void;
 }) {
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
-  const [teams, setTeams] = useState<Team[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -26,31 +40,30 @@ export function CreateMatchModal({
   const [homeTeamId, setHomeTeamId] = useState("");
   const [awayTeamId, setAwayTeamId] = useState("");
   const [kickoffAt, setKickoffAt] = useState("");
-  const [stage, setStage] = useState("");
+  // 017b：阶段下拉——"custom"=小组赛自由文本（显示输入框）；否则为淘汰赛枚举
+  const [stageMode, setStageMode] = useState("custom");
+  const [customStage, setCustomStage] = useState("");
   const [round, setRound] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
-  const [showQuickCreate, setShowQuickCreate] = useState(false);
-  const [quickName, setQuickName] = useState("");
-  const [quickYear, setQuickYear] = useState("");
-  const [quickCountry, setQuickCountry] = useState("");
-  const [quickSubmitting, setQuickSubmitting] = useState(false);
-  const [quickError, setQuickError] = useState("");
+  // 017b：候选过滤——该赛事全部球队 + 当前阶段晋级候选 + 过滤模式
+  const [tournamentTeams, setTournamentTeams] = useState<Team[]>([]);
+  const [qualified, setQualified] = useState<QualifiedData | null>(null);
+  const [filterMode, setFilterMode] = useState<"qualified" | "all">(
+    "qualified",
+  );
+  const [nonQualifiedHint, setNonQualifiedHint] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError("");
     try {
-      const [tour, team] = await Promise.all([
-        apiGet<{ data: Tournament[] }>("/api/tournaments"),
-        apiGet<{ data: Team[] }>("/api/teams?pageSize=100"),
-      ]);
+      const tour = await apiGet<{ data: Tournament[] }>("/api/tournaments");
       setTournaments(tour.data);
-      setTeams(team.data);
     } catch {
-      setLoadError("加载赛事与球队失败");
+      setLoadError("加载赛事失败");
     } finally {
       setLoading(false);
     }
@@ -61,8 +74,96 @@ export function CreateMatchModal({
     void load();
   }, [load]);
 
-  const homeOptions = teams.filter((t) => t.id !== Number(awayTeamId));
-  const awayOptions = teams.filter((t) => t.id !== Number(homeTeamId));
+  const effectiveStage =
+    stageMode === "custom" ? customStage.trim() : stageMode;
+
+  // 赛事变化 → 拉该赛事全部球队（候选过滤的"全部"来源）
+  useEffect(() => {
+    if (!tournamentId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setTournamentTeams([]);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setQualified(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/tournaments/${tournamentId}/teams?pageSize=100`,
+        );
+        if (!res.ok) return;
+        const body = (await res.json()) as {
+          data: { list?: Team[]; data?: Team[] };
+        };
+        const list = Array.isArray(body.data)
+          ? (body.data as unknown as Team[])
+          : (body.data as { list: Team[] }).list;
+        if (!cancelled) setTournamentTeams(Array.isArray(list) ? list : []);
+      } catch {
+        // 静默：候选过滤失败不阻塞表单
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [tournamentId]);
+
+  // 阶段变化（淘汰赛枚举）→ 拉晋级候选；小组赛/自定义不拉（全用赛事球队）
+  useEffect(() => {
+    if (!tournamentId || stageMode === "custom") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setQualified(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/tournaments/${tournamentId}/qualified-teams?stage=${encodeURIComponent(stageMode)}`,
+        );
+        if (!res.ok) return;
+        const body = (await res.json()) as { data: QualifiedData };
+        if (!cancelled) setQualified(body.data);
+      } catch {
+        // 静默
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [tournamentId, stageMode]);
+
+  // 候选变化 → 若当前选中队不在候选，清理选择 + 弱提示
+  useEffect(() => {
+    if (filterMode !== "qualified" || !qualified) return;
+    const ids = new Set(qualified.teams.map((t) => t.id));
+    if (homeTeamId && !ids.has(Number(homeTeamId))) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setHomeTeamId("");
+      setNonQualifiedHint("主队不在晋级候选中，已重置选择");
+    }
+    if (awayTeamId && !ids.has(Number(awayTeamId))) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setAwayTeamId("");
+      setNonQualifiedHint("客队不在晋级候选中，已重置选择");
+    }
+    if (!homeTeamId && !awayTeamId) setNonQualifiedHint("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qualified, filterMode]);
+
+  const baseOptions =
+    filterMode === "all"
+      ? tournamentTeams
+      : (qualified?.teams ?? tournamentTeams);
+
+  const homeOptions = baseOptions.filter((t) => t.id !== Number(awayTeamId));
+  const awayOptions = baseOptions.filter((t) => t.id !== Number(homeTeamId));
+
+  const stageLocked =
+    stageMode !== "custom" &&
+    qualified?.pendingCount === undefined &&
+    tournamentId !== "";
 
   const canSubmit =
     tournamentId !== "" &&
@@ -70,46 +171,8 @@ export function CreateMatchModal({
     awayTeamId !== "" &&
     homeTeamId !== awayTeamId &&
     kickoffAt !== "" &&
+    effectiveStage.length <= 100 &&
     !submitting;
-
-  const handleQuickCreate = async () => {
-    if (quickSubmitting) return;
-    const name = quickName.trim();
-    if (!name) {
-      setQuickError("请输入赛事名称");
-      return;
-    }
-    setQuickSubmitting(true);
-    setQuickError("");
-    try {
-      const body = await apiPost<{ data: Tournament }>(
-        "/api/admin/tournaments",
-        {
-          name,
-          ...(quickYear.trim() ? { year: quickYear.trim() } : {}),
-          ...(quickCountry.trim() ? { country: quickCountry.trim() } : {}),
-        },
-      );
-      setTournaments((prev) => [...prev, body.data]);
-      setTournamentId(String(body.data.id));
-      setShowQuickCreate(false);
-      setQuickName("");
-      setQuickYear("");
-      setQuickCountry("");
-    } catch (err) {
-      if (err instanceof ApiError && err.code === "TOURNAMENT_NAME_TAKEN") {
-        setQuickError("赛事名称已存在");
-      } else {
-        setQuickError(
-          err instanceof ApiError || err instanceof Error
-            ? err.message
-            : "网络错误，请重试",
-        );
-      }
-    } finally {
-      setQuickSubmitting(false);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,13 +192,15 @@ export function CreateMatchModal({
         homeTeamId: Number(homeTeamId),
         awayTeamId: Number(awayTeamId),
         kickoffAt: kickoffIso,
-        ...(stage.trim() ? { stage: stage.trim() } : {}),
+        ...(effectiveStage ? { stage: effectiveStage } : {}),
         ...(round.trim() ? { round: round.trim() } : {}),
       });
       onSaved();
     } catch (err) {
       if (err instanceof ApiError && err.code === "MATCH_DUPLICATE") {
         setSubmitError("该比赛已存在");
+      } else if (err instanceof ApiError && err.code === "MATCH_STAGE_LOCKED") {
+        setSubmitError("该阶段比赛已开始，无法新增");
       } else {
         setSubmitError(
           err instanceof ApiError || err instanceof Error
@@ -174,7 +239,6 @@ export function CreateMatchModal({
           >
             <div className="h-10 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
             <div className="h-10 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
-            <div className="h-10 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
           </div>
         ) : loadError ? (
           <div className="px-5 py-6">
@@ -191,6 +255,14 @@ export function CreateMatchModal({
                   {submitError}
                 </p>
               )}
+              {nonQualifiedHint && (
+                <p
+                  role="status"
+                  className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] font-medium text-amber-800 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-300"
+                >
+                  {nonQualifiedHint}
+                </p>
+              )}
 
               <div>
                 <label
@@ -199,107 +271,137 @@ export function CreateMatchModal({
                 >
                   赛事
                 </label>
-                <div className="flex items-center gap-2">
+                <select
+                  id="create-match-tournament"
+                  value={tournamentId}
+                  onChange={(e) => {
+                    setTournamentId(e.target.value);
+                    setHomeTeamId("");
+                    setAwayTeamId("");
+                    setSubmitError("");
+                    setNonQualifiedHint("");
+                  }}
+                  className={`${inputClass} ${focusRing}`}
+                >
+                  <option value="">请选择赛事</option>
+                  {tournaments.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="create-match-stage"
+                    className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  >
+                    阶段
+                  </label>
                   <select
-                    id="create-match-tournament"
-                    value={tournamentId}
+                    id="create-match-stage"
+                    value={stageMode}
                     onChange={(e) => {
-                      setTournamentId(e.target.value);
+                      setStageMode(e.target.value);
+                      setHomeTeamId("");
+                      setAwayTeamId("");
                       setSubmitError("");
                     }}
-                    className={`${inputClass} flex-1 ${focusRing}`}
+                    className={`${inputClass} ${focusRing}`}
                   >
-                    <option value="">请选择赛事</option>
-                    {tournaments.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
+                    <option value="custom">小组赛（自定义）</option>
+                    {KNOCKOUT_STAGES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
                       </option>
                     ))}
                   </select>
+                </div>
+                <div>
+                  <label
+                    htmlFor="create-match-round"
+                    className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  >
+                    轮次
+                  </label>
+                  <input
+                    id="create-match-round"
+                    value={round}
+                    onChange={(e) => setRound(e.target.value)}
+                    placeholder="如：第 1 轮"
+                    maxLength={50}
+                    className={`${inputClass} ${focusRing}`}
+                  />
+                </div>
+              </div>
+
+              {stageMode === "custom" && (
+                <div>
+                  <label
+                    htmlFor="create-match-custom-stage"
+                    className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  >
+                    小组赛阶段名称
+                  </label>
+                  <input
+                    id="create-match-custom-stage"
+                    value={customStage}
+                    onChange={(e) => {
+                      setCustomStage(e.target.value);
+                      setSubmitError("");
+                    }}
+                    placeholder="如：小组赛 A 组"
+                    maxLength={100}
+                    className={`${inputClass} ${focusRing}`}
+                  />
+                </div>
+              )}
+
+              {tournamentId !== "" && stageMode !== "custom" && (
+                <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    {filterMode === "qualified"
+                      ? "仅显示晋级候选球队"
+                      : "显示赛事全部球队"}
+                  </span>
                   <button
                     type="button"
-                    onClick={() => setShowQuickCreate((v) => !v)}
-                    aria-label="新建赛事"
-                    className={`h-10 w-10 flex-none rounded-xl border border-emerald-600/40 text-lg font-bold text-emerald-700 transition-colors hover:bg-emerald-50 dark:border-emerald-500/40 dark:text-emerald-400 dark:hover:bg-emerald-500/10 ${focusRing}`}
+                    onClick={() =>
+                      setFilterMode((m) =>
+                        m === "qualified" ? "all" : "qualified",
+                      )
+                    }
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${focusRing} ${
+                      filterMode === "qualified"
+                        ? "bg-emerald-600 text-white"
+                        : "border border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
+                    }`}
                   >
-                    +
+                    {filterMode === "qualified"
+                      ? "切换为全部球队"
+                      : "切回晋级候选"}
                   </button>
                 </div>
+              )}
 
-                {showQuickCreate && (
-                  <div className="mt-3 space-y-3 rounded-xl border border-emerald-600/30 bg-emerald-50/50 p-3 dark:border-emerald-500/30 dark:bg-emerald-500/5">
-                    {quickError && (
-                      <p
-                        role="alert"
-                        className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] font-medium text-rose-700 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-300"
-                      >
-                        {quickError}
-                      </p>
-                    )}
-                    <div>
-                      <label
-                        htmlFor="create-tournament-name"
-                        className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                      >
-                        赛事名称
-                      </label>
-                      <input
-                        id="create-tournament-name"
-                        value={quickName}
-                        onChange={(e) => {
-                          setQuickName(e.target.value);
-                          setQuickError("");
-                        }}
-                        placeholder="如：2025 世界杯"
-                        maxLength={100}
-                        className={`${inputClass} ${focusRing}`}
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label
-                          htmlFor="create-tournament-year"
-                          className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                        >
-                          年份
-                        </label>
-                        <input
-                          id="create-tournament-year"
-                          value={quickYear}
-                          onChange={(e) => setQuickYear(e.target.value)}
-                          placeholder="如：2025"
-                          maxLength={20}
-                          className={`${inputClass} ${focusRing}`}
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="create-tournament-country"
-                          className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                        >
-                          举办国
-                        </label>
-                        <input
-                          id="create-tournament-country"
-                          value={quickCountry}
-                          onChange={(e) => setQuickCountry(e.target.value)}
-                          placeholder="如：中国"
-                          maxLength={50}
-                          className={`${inputClass} ${focusRing}`}
-                        />
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleQuickCreate()}
-                      disabled={quickSubmitting}
-                      className={`w-full rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 ${focusRing}`}
-                    >
-                      {quickSubmitting ? "创建中..." : "创建赛事"}
-                    </button>
-                  </div>
-                )}
-              </div>
+              {qualified && qualified.pendingCount > 0 && (
+                <p
+                  role="status"
+                  className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] font-medium text-amber-800 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-300"
+                >
+                  {qualified.pendingMessage}
+                </p>
+              )}
+              {stageLocked && stageMode !== "custom" && qualified === null && (
+                <p
+                  role="status"
+                  className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[12px] font-medium text-amber-800 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-300"
+                >
+                  正在加载晋级候选...
+                </p>
+              )}
 
               <div>
                 <label
@@ -368,41 +470,6 @@ export function CreateMatchModal({
                   }}
                   className={`${inputClass} ${focusRing}`}
                 />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="create-match-stage"
-                    className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                  >
-                    阶段
-                  </label>
-                  <input
-                    id="create-match-stage"
-                    value={stage}
-                    onChange={(e) => setStage(e.target.value)}
-                    placeholder="如：小组赛 A 组"
-                    maxLength={50}
-                    className={`${inputClass} ${focusRing}`}
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="create-match-round"
-                    className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                  >
-                    轮次
-                  </label>
-                  <input
-                    id="create-match-round"
-                    value={round}
-                    onChange={(e) => setRound(e.target.value)}
-                    placeholder="如：第 1 轮"
-                    maxLength={50}
-                    className={`${inputClass} ${focusRing}`}
-                  />
-                </div>
               </div>
             </div>
 

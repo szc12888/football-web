@@ -9,6 +9,8 @@ import type { Match, MatchStatus, Pagination, Team } from "@/lib/types";
 import { ErrorState } from "@/components/ErrorState";
 import { LineupEditor } from "@/components/LineupEditor";
 import { CreateMatchModal } from "@/components/CreateMatchModal";
+import { TournamentFormModal } from "@/components/TournamentFormModal";
+import { ManageTeamsModal } from "@/components/ManageTeamsModal";
 import { focusRing } from "@/lib/focus-ring";
 
 const STATUS_LABELS: Record<MatchStatus, string> = {
@@ -54,6 +56,8 @@ export default function AdminMatchesPage() {
   const [editing, setEditing] = useState<Match | null>(null);
   const [lineupMatch, setLineupMatch] = useState<Match | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [createTournamentOpen, setCreateTournamentOpen] = useState(false);
+  const [manageTeamsOpen, setManageTeamsOpen] = useState(false);
   const [editStatus, setEditStatus] = useState<MatchStatus>("scheduled");
   const [editHome, setEditHome] = useState("");
   const [editAway, setEditAway] = useState("");
@@ -185,7 +189,7 @@ export default function AdminMatchesPage() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 sm:py-14">
-      <header className="mb-6 flex items-center gap-3">
+      <header className="mb-6 flex flex-wrap items-center gap-3">
         <div className="h-2 w-2 rounded-full bg-emerald-600" />
         <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
           比赛结果录入
@@ -193,6 +197,18 @@ export default function AdminMatchesPage() {
         <span className="ml-auto text-xs text-slate-500 dark:text-slate-400 tabular-nums">
           共 {pagination.total} 场比赛
         </span>
+        <button
+          onClick={() => setCreateTournamentOpen(true)}
+          className={`rounded-full border border-emerald-600/50 px-4 py-2 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 dark:border-emerald-500/40 dark:text-emerald-400 dark:hover:bg-emerald-500/10 ${focusRing}`}
+        >
+          新建赛事
+        </button>
+        <button
+          onClick={() => setManageTeamsOpen(true)}
+          className={`rounded-full border border-emerald-600/50 px-4 py-2 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 dark:border-emerald-500/40 dark:text-emerald-400 dark:hover:bg-emerald-500/10 ${focusRing}`}
+        >
+          管理赛事球队
+        </button>
         <button
           onClick={() => setCreateOpen(true)}
           className={`rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 ${focusRing}`}
@@ -417,6 +433,26 @@ export default function AdminMatchesPage() {
             setCreateOpen(false);
             showToast("比赛已创建", "success");
             fetchMatches(pagination.page, filter);
+          }}
+        />
+      )}
+
+      {createTournamentOpen && (
+        <TournamentFormModal
+          onClose={() => setCreateTournamentOpen(false)}
+          onCreated={(t) => {
+            setCreateTournamentOpen(false);
+            showToast(`赛事「${t.name}」已创建`, "success");
+          }}
+        />
+      )}
+
+      {manageTeamsOpen && (
+        <ManageTeamsModal
+          onClose={() => setManageTeamsOpen(false)}
+          onSaved={() => {
+            setManageTeamsOpen(false);
+            showToast("赛事球队已更新", "success");
           }}
         />
       )}
