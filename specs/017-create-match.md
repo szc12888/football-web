@@ -51,14 +51,16 @@
 
 ## 验证映射
 
-| AC        | 验证方式            | 命令或可复现步骤                                                | 结果 / 证据 |
-| --------- | ------------------- | --------------------------------------------------------------- | ----------- |
-| AC-01..06 | API / Contract Test | `npm run test --workspace backend`（create-match.api.test.mts） | 待实现      |
-| AC-07     | 前端组件测试        | `npm run test --workspace frontend`（admin-match 新建用例）     | 待实现      |
-| 全量      | npm run check       | lint + format + test + build                                    | 待实现      |
+| AC        | 验证方式            | 命令或可复现步骤                                                          | 结果 / 证据 |
+| --------- | ------------------- | ------------------------------------------------------------------------- | ----------- |
+| AC-01..06 | API / Contract Test | `create-match.api.test.mts` 6/6（含 004 录入联动验证 standings 出现两队） | 通过        |
+| AC-07     | 前端组件测试        | create-match-modal 10 + admin-match-page +2（12/12）                      | 通过        |
+| 全量      | npm run check       | lint + format + test + build                                              | 通过        |
 
 ## 验收记录
 
-- `npm run check`：待执行。
-- 人工验收：待实现后执行（admin 新建赛事 → 新建比赛 → 赛程/积分榜/预测可见）。
+- 实现：dev 直做（spec `1578281` → 后端 `918afde` → 前端 `ed1de1d`）。
+- 关键决策：createMatch 用 `BEGIN IMMEDIATE` 事务（插 match + 两队 INSERT OR IGNORE tournament_teams 统一提交）；kickoffAt 校验统一在 service 层抛 `INVALID_MATCH`；AC-06 积分榜验证走"建 scheduled → 004 PATCH 完赛 → standings 出现两队"（顺带验证与 004 联动，未直建 finished）；前端主客同队校验用"下拉互斥过滤 + 提交按钮禁用兜底"。
+- `npm run check`：通过（后端 142 + 前端全量 + build + format:check）。
+- 人工验收：待执行（admin 新建赛事 → 新建比赛 → 赛程/积分榜/预测可见）。
 - 已知限制：新建比赛不支持 finished/in_progress 直建（走 004 录入）；赛事删除/改名后续版本。
