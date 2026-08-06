@@ -92,9 +92,16 @@ export class BrowseController {
     }
     if (tournamentIdRaw !== undefined)
       throw invalidQuery("tournamentId 需与 teamId 同传");
-    const qRaw = single(query, "q");
-    const q = qRaw === undefined || qRaw === "" ? undefined : qRaw;
-    return { data: this.teamService.searchPlayerProfiles(q) };
+    // 019a BR-02：档案模式分页（q 可选），信封 { data, pagination }
+    return this.teamService.listPlayerProfiles(parseTeamFilters(query));
+  }
+
+  /** 019a BR-03：球员档案详情（公开）；不存在 404 PLAYER_NOT_FOUND。 */
+  @Get("/players/:id")
+  async getPlayer(@Param() params: { id: string }) {
+    return {
+      data: this.teamService.findPlayerProfile(parseId(params.id, "球员")),
+    };
   }
 
   @Get("/matches")

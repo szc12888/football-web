@@ -13,6 +13,7 @@ type PlayerRow = {
   tournament_id: number;
   team_id: number;
   name: string;
+  photo_url: string | null;
   position: string;
   number: number;
   is_starter: number;
@@ -37,8 +38,8 @@ export class LineupService {
     // 限定 tp.tournament_id = 比赛赛事 + 双方队伍，保证 JOIN 唯一（球员可在多赛事出赛）。
     const rows = this.database.database
       .prepare(
-        `SELECT p.id, tp.tournament_id, tp.team_id, p.name, tp.position, tp.number,
-                tp.is_starter, tp.created_at
+        `SELECT p.id, tp.tournament_id, tp.team_id, p.name, p.photo_url,
+                tp.position, tp.number, tp.is_starter, tp.created_at
          FROM match_lineups ml
          JOIN tournament_players tp
            ON tp.player_id = ml.player_id AND tp.tournament_id = ? AND tp.team_id IN (?, ?)
@@ -118,6 +119,7 @@ function mapPlayer(row: PlayerRow): Player {
     tournamentId: row.tournament_id,
     teamId: row.team_id,
     name: row.name,
+    photoUrl: row.photo_url,
     position: row.position as PlayerPosition,
     number: row.number,
     isStarter: row.is_starter === 1,

@@ -1409,14 +1409,16 @@ paths:
   /api/players:
     get:
       operationId: listPlayers
-      summary: 球员列表（018：关联行 / 档案 + 参赛摘要三模式）
+      summary: 球员列表（018：关联行 / 019a：档案分页 + 参赛摘要）
       description: |
-        018 BR-07 语义：
+        018 BR-07 + 019a BR-02 语义：
         - teamId 单独传 → tournament_players 关联行列表（不去重），每条含
           playerId/tournamentId/tournamentName/teamId/teamName/name/number/position/isStarter；
         - teamId + tournamentId 同传 → 仅该赛事该队伍的关联行（0-26 行）；
-        - 均不传 → 全局档案列表（q 可选按名字模糊搜），每档案强制携带完整
-          参赛摘要 summary（q 不传也返回），供 admin 表单 combobox 使用；
+        - 均不传 → 全局档案分页列表（q 可选按名字模糊搜；page/pageSize 分页，
+          默认 page=1 pageSize=20，上限 100），每档案强制携带完整参赛摘要 summary
+          （q 不传也返回）；列表按 name ASC, id ASC 排序，summary 内部按
+          tournament_players.created_at DESC, id DESC（最近加入赛事在前）；
         - tournamentId 单独传 → 400。
       parameters:
         - name: teamId
@@ -1437,9 +1439,71 @@ paths:
           description: 按档案名字模糊搜索（与 teamId 互斥，仅档案模式生效）
           schema:
             type: string
+        - name: page
+          in: query
+          required: false
+          description: 页码（仅档案模式生效）
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          required: false
+          description: 每页条数，上限 100（仅档案模式生效）
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
       responses:
         "200":
-          description: 球员列表（teamId 模式为 PlayerLink[]，否则 PlayerProfile[]）
+          description: |
+            teamId 模式 → 扁平 { data: PlayerLink[] }（无分页）；
+            档案模式 → { data: PlayerSearchItem[], pagination: { page, pageSize, total } }
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/PlayerLink"
+                  - type: object
+                    required: [data, pagination]
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/PlayerSearchItem"
+                      pagination:
+                        $ref: "#/components/schemas/Pagination"
+        "400":
+          description: teamId/tournamentId/page/pageSize 非法 / tournamentId 未与 teamId 同传
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+  /api/players/{id}:
+    get:
+      operationId: getPlayer
+      summary: 球员档案详情（019a BR-03，公开）
+      description: |
+        返回全局档案 + 完整参赛履历（summary 按 tournament_players.created_at DESC,
+        id DESC 排序，与列表履历一致）；photoUrl 可空（无照片时前端回退首字母）。
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: 档案 + 完整履历
           content:
             application/json:
               schema:
@@ -1447,13 +1511,15 @@ paths:
                 required: [data]
                 properties:
                   data:
-                    type: array
-                    items:
-                      anyOf:
-                        - $ref: "#/components/schemas/PlayerLink"
-                        - $ref: "#/components/schemas/PlayerProfile"
+                    $ref: "#/components/schemas/PlayerSearchItem"
         "400":
-          description: teamId/tournamentId 非法 / tournamentId 未与 teamId 同传
+          description: id 非正整数
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: 档案不存在（PLAYER_NOT_FOUND）
           content:
             application/json:
               schema:
@@ -2726,14 +2792,28 @@ components:
       enum: [GK, DF, MF, FW]
     Player:
       type: object
-      description: 018 关联行视角：id = 档案 id（player_id），其余字段来自 tournament_players 关联行
+      description: 018 关联行视角：id = 档案 id（player_id），其余字段来自 tournament_players 关联行；019a 起含 photoUrl（来自 players 档案）
       required:
-        [id, tournamentId, teamId, name, position, number, isStarter, createdAt]
+        [
+          id,
+          tournamentId,
+          teamId,
+          name,
+          photoUrl,
+          position,
+          number,
+          isStarter,
+          createdAt,
+        ]
       properties:
         id: { type: integer, description: 全局档案 id（player_id） }
         tournamentId: { type: integer, description: 关联行赛事 }
         teamId: { type: integer, description: 关联行队伍 }
         name: { type: string }
+        photoUrl:
+          type: string
+          nullable: true
+          description: 档案照片 URL（相对路径或绝对 URL 均可；无照片为 null）
         position: { $ref: "#/components/schemas/PlayerPosition" }
         number:
           type: integer
@@ -2766,13 +2846,33 @@ components:
         isStarter: { type: boolean }
     PlayerProfile:
       type: object
-      description: 全局球员档案 + 完整参赛摘要（GET /api/players q 搜索 / 015 PATCH 响应）
-      required: [id, name, summary]
+      description: 全局球员档案 + 完整参赛摘要（015 PATCH 响应）。019a：含 photoUrl
+      required: [id, name, photoUrl, summary]
       properties:
         id: { type: integer }
         name: { type: string }
+        photoUrl:
+          type: string
+          nullable: true
+          description: 档案照片 URL（无照片为 null）
         summary:
           type: array
+          items:
+            $ref: "#/components/schemas/PlayerSummaryEntry"
+    PlayerSearchItem:
+      type: object
+      description: 019a：GET /api/players 档案模式分页条目 / GET /api/players/:id 详情（档案 + 完整履历）
+      required: [id, name, photoUrl, summary]
+      properties:
+        id: { type: integer, description: 全局档案 id }
+        name: { type: string }
+        photoUrl:
+          type: string
+          nullable: true
+          description: 档案照片 URL（相对路径或绝对 URL 均可；无照片为 null）
+        summary:
+          type: array
+          description: 完整参赛履历，按 tournament_players.created_at DESC, id DESC 排序
           items:
             $ref: "#/components/schemas/PlayerSummaryEntry"
     PlayerLink:

@@ -193,12 +193,14 @@ export interface PagedFavorites {
 export type PlayerPosition = "GK" | "DF" | "MF" | "FW";
 
 /** 球员（赛事级关联行视角，018）：id = 档案 id（player_id），
- * teamId/tournamentId/number/position/isStarter 均来自 tournament_players 关联行。 */
+ * teamId/tournamentId/number/position/isStarter 均来自 tournament_players 关联行；
+ * 019a：photoUrl 来自 players 档案（可空，无照片时前端回退首字母）。 */
 export interface Player {
   id: number;
   tournamentId: number;
   teamId: number;
   name: string;
+  photoUrl: string | null;
   position: PlayerPosition;
   number: number;
   isStarter: boolean;
@@ -216,10 +218,19 @@ export interface PlayerSummaryEntry {
   isStarter: boolean;
 }
 
-/** 全局球员档案 + 完整参赛摘要（q 搜索 / PATCH 响应）。 */
+/** 全局球员档案 + 完整参赛摘要（q 搜索 / PATCH 响应）。019a：含 photoUrl。 */
 export interface PlayerProfile {
   id: number;
   name: string;
+  photoUrl: string | null;
+  summary: PlayerSummaryEntry[];
+}
+
+/** 019a：GET /api/players 档案模式分页条目（列表卡片，含 photoUrl）。 */
+export interface PlayerSearchItem {
+  id: number;
+  name: string;
+  photoUrl: string | null;
   summary: PlayerSummaryEntry[];
 }
 

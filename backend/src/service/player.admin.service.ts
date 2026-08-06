@@ -42,6 +42,7 @@ type LinkRow = {
   tournament_id: number;
   team_id: number;
   name: string;
+  photo_url: string | null;
   number: number;
   position: string;
   is_starter: number;
@@ -51,6 +52,7 @@ type LinkRow = {
 type ProfileRow = {
   player_id: number;
   name: string;
+  photo_url: string | null;
   tournament_id: number | null;
   tournament_name: string | null;
   team_id: number | null;
@@ -240,14 +242,14 @@ export class PlayerAdminService {
   ): LinkRow {
     const row = this.database.database
       .prepare(
-        `SELECT tp.player_id, tp.tournament_id, tp.team_id, p.name,
+        `SELECT tp.player_id, tp.tournament_id, tp.team_id, p.name, p.photo_url,
                 tp.number, tp.position, tp.is_starter, tp.created_at
          FROM tournament_players tp
          JOIN players p ON p.id = tp.player_id
          WHERE tp.player_id = ?
            ${tournamentId !== undefined ? "AND tp.tournament_id = ?" : ""}
            ${teamId !== undefined ? "AND tp.team_id = ?" : ""}
-         ORDER BY tp.tournament_id, tp.team_id, tp.number
+         ORDER BY tp.created_at DESC, tp.rowid DESC
          LIMIT 1`,
       )
       .get(
@@ -265,14 +267,14 @@ export class PlayerAdminService {
   private profileOf(id: number): PlayerProfile {
     const rows = this.database.database
       .prepare(
-        `SELECT tp.player_id, p.name, tp.tournament_id, t.name AS tournament_name,
+        `SELECT tp.player_id, p.name, p.photo_url, tp.tournament_id, t.name AS tournament_name,
                 tp.team_id, te.name AS team_name, tp.number, tp.position, tp.is_starter
          FROM players p
          LEFT JOIN tournament_players tp ON tp.player_id = p.id
          LEFT JOIN tournaments t ON t.id = tp.tournament_id
          LEFT JOIN teams te ON te.id = tp.team_id
          WHERE p.id = ?
-         ORDER BY tp.tournament_id, tp.team_id, tp.number`,
+         ORDER BY tp.created_at DESC, tp.rowid DESC`,
       )
       .all(id) as ProfileRow[];
     const summary: PlayerSummaryEntry[] = [];
@@ -288,7 +290,12 @@ export class PlayerAdminService {
         isStarter: r.is_starter === 1,
       });
     }
-    return { id: rows[0].player_id, name: rows[0].name, summary };
+    return {
+      id: rows[0].player_id,
+      name: rows[0].name,
+      photoUrl: rows[0].photo_url,
+      summary,
+    };
   }
 
   private mapPlayer(row: LinkRow): Player {
@@ -297,6 +304,7 @@ export class PlayerAdminService {
       tournamentId: row.tournament_id,
       teamId: row.team_id,
       name: row.name,
+      photoUrl: row.photo_url,
       position: row.position as PlayerPosition,
       number: row.number,
       isStarter: row.is_starter === 1,

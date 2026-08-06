@@ -5,6 +5,7 @@ import {
   PlayerLink,
   PlayerPosition,
   PlayerProfile,
+  PlayerSearchItem,
   PlayerSummaryEntry,
   Team,
   TeamDetail,
@@ -26,6 +27,7 @@ type PlayerRow = {
   tournament_id: number;
   team_id: number;
   name: string;
+  photo_url: string | null;
   position: string;
   number: number;
   is_starter: number;
@@ -35,6 +37,7 @@ type PlayerRow = {
 type ProfileRow = {
   id: number;
   name: string;
+  photo_url: string | null;
   tournament_id: number | null;
   tournament_name: string | null;
   team_id: number | null;
@@ -133,7 +136,7 @@ export class TeamService {
     const playerRows = this.database.database
       .prepare(
         `SELECT tp.player_id, tp.tournament_id, tp.team_id, p.name,
-                tp.position, tp.number, tp.is_starter, tp.created_at
+                p.photo_url, tp.position, tp.number, tp.is_starter, tp.created_at
          FROM tournament_players tp
          JOIN tournaments t ON t.id = tp.tournament_id
          JOIN players p ON p.id = tp.player_id
@@ -192,6 +195,8 @@ export class TeamService {
   /**
    * 018 BR-07：teamId 单独 → 全部关联行（不去重，含赛事名/队名）；
    * tournamentId 同传 → 仅该赛事该队关联行；q 同传 → 按球员名过滤（该队搜索复用）。
+   * 019a BR-02：关联行排序统一为 tournament_players.created_at DESC, id DESC
+   * （最近加入赛事在前，与档案履历排序一致）。
    */
   listPlayerLinks(
     teamId: number,
@@ -210,7 +215,7 @@ export class TeamService {
          JOIN players p ON p.id = tp.player_id
          WHERE tp.team_id = ? ${tournamentId !== undefined ? "AND tp.tournament_id = ?" : ""}
            AND (? IS NULL OR p.name LIKE ?)
-         ORDER BY tp.tournament_id, tp.is_starter DESC, ${POSITION_ORDER}, tp.number`,
+         ORDER BY tp.created_at DESC, tp.rowid DESC`,
       )
       .all(
         ...(tournamentId !== undefined
@@ -231,44 +236,98 @@ export class TeamService {
   }
 
   /**
-   * 018 BR-07：按名字模糊搜全局档案；每档案强制携带完整参赛摘要 summary
-   * （q 不传时返回全部档案，摘要仍完整）。
+   * 019a BR-02：GET /api/players 档案模式分页（q 可选按名字模糊搜）。
+   * 列表按 name ASC, id ASC（字母稳定序）；summary 内部按
+   * tournament_players.created_at DESC, id DESC（与详情页履历排序一致），强制完整。
    */
-  searchPlayerProfiles(q?: string): PlayerProfile[] {
-    const like = q === undefined ? null : `%${q}%`;
+  listPlayerProfiles(filters: { page: number; pageSize: number; q?: string }): {
+    data: PlayerSearchItem[];
+    pagination: { page: number; pageSize: number; total: number };
+  } {
+    const pageSize = Math.min(filters.pageSize, 100);
+    const like =
+      filters.q === undefined || filters.q === "" ? null : `%${filters.q}%`;
+    const total = (
+      this.database.database
+        .prepare(
+          "SELECT COUNT(*) AS n FROM players WHERE ? IS NULL OR name LIKE ?",
+        )
+        .get(like, like) as { n: number }
+    ).n;
     const rows = this.database.database
       .prepare(
-        `SELECT p.id, p.name, tp.tournament_id, t.name AS tournament_name,
-                tp.team_id, te.name AS team_name, tp.number, tp.position, tp.is_starter
-         FROM players p
-         LEFT JOIN tournament_players tp ON tp.player_id = p.id
-         LEFT JOIN tournaments t ON t.id = tp.tournament_id
-         LEFT JOIN teams te ON te.id = tp.team_id
-         WHERE ? IS NULL OR p.name LIKE ?
-         ORDER BY p.id, tp.tournament_id, tp.team_id, tp.number`,
+        `SELECT id, name, photo_url FROM players
+         WHERE ? IS NULL OR name LIKE ?
+         ORDER BY name ASC, id ASC LIMIT ? OFFSET ?`,
       )
-      .all(like, like) as ProfileRow[];
-    const profiles = new Map<number, PlayerProfile>();
+      .all(like, like, pageSize, (filters.page - 1) * pageSize) as Array<{
+      id: number;
+      name: string;
+      photo_url: string | null;
+    }>;
+    const data = rows.length === 0 ? [] : this.attachSummaries(rows);
+    return {
+      data,
+      pagination: { page: filters.page, pageSize, total },
+    };
+  }
+
+  /**
+   * 019a BR-03：GET /api/players/:id——档案 + 完整履历（photoUrl 可空）。
+   * 档案不存在抛 404 PLAYER_NOT_FOUND。
+   */
+  findPlayerProfile(id: number): PlayerProfile {
+    const row = this.database.database
+      .prepare("SELECT id, name, photo_url FROM players WHERE id = ?")
+      .get(id) as
+      { id: number; name: string; photo_url: string | null } | undefined;
+    if (row === undefined) throw notFound(ERROR_CODES.PLAYER_NOT_FOUND, "球员");
+    const profiles = this.attachSummaries([row]);
+    return profiles[0];
+  }
+
+  /** 给一批档案挂完整履历（019a BR-02：按 created_at DESC, id DESC 排序）。 */
+  private attachSummaries(
+    rows: Array<{ id: number; name: string; photo_url: string | null }>,
+  ): PlayerSearchItem[] {
+    const ids = rows.map((r) => r.id);
+    const placeholders = ids.map(() => "?").join(",");
+    const linkRows = this.database.database
+      .prepare(
+        `SELECT p.id, tp.tournament_id, t.name AS tournament_name,
+                tp.team_id, te.name AS team_name, tp.number, tp.position, tp.is_starter
+         FROM tournament_players tp
+         JOIN tournaments t ON t.id = tp.tournament_id
+         JOIN teams te ON te.id = tp.team_id
+         JOIN players p ON p.id = tp.player_id
+         WHERE tp.player_id IN (${placeholders})
+         ORDER BY p.id, tp.created_at DESC, tp.rowid DESC`,
+      )
+      .all(...ids) as ProfileRow[];
+    const byId = new Map<number, PlayerSearchItem>();
     for (const r of rows) {
-      let profile = profiles.get(r.id);
-      if (profile === undefined) {
-        profile = { id: r.id, name: r.name, summary: [] };
-        profiles.set(r.id, profile);
-      }
-      if (r.tournament_id !== null && r.team_name !== null) {
-        const entry: PlayerSummaryEntry = {
-          tournamentId: r.tournament_id,
-          tournamentName: r.tournament_name ?? "",
-          teamId: r.team_id ?? 0,
-          teamName: r.team_name,
-          number: r.number ?? 0,
-          position: (r.position ?? "GK") as PlayerPosition,
-          isStarter: r.is_starter === 1,
-        };
-        profile.summary.push(entry);
-      }
+      byId.set(r.id, {
+        id: r.id,
+        name: r.name,
+        photoUrl: r.photo_url,
+        summary: [],
+      });
     }
-    return [...profiles.values()];
+    for (const r of linkRows) {
+      const profile = byId.get(r.id);
+      if (profile === undefined || r.team_name === null) continue;
+      const entry: PlayerSummaryEntry = {
+        tournamentId: r.tournament_id ?? 0,
+        tournamentName: r.tournament_name ?? "",
+        teamId: r.team_id ?? 0,
+        teamName: r.team_name,
+        number: r.number ?? 0,
+        position: (r.position ?? "GK") as PlayerPosition,
+        isStarter: r.is_starter === 1,
+      };
+      profile.summary.push(entry);
+    }
+    return rows.map((r) => byId.get(r.id)!);
   }
 }
 
@@ -278,6 +337,7 @@ function mapPlayer(row: PlayerRow): Player {
     tournamentId: row.tournament_id,
     teamId: row.team_id,
     name: row.name,
+    photoUrl: row.photo_url,
     position: row.position as PlayerPosition,
     number: row.number,
     isStarter: row.is_starter === 1,
