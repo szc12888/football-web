@@ -61,14 +61,16 @@
 
 ## 验证映射
 
-| AC        | 验证方式            | 命令或可复现步骤                                                            | 结果   |
-| --------- | ------------------- | --------------------------------------------------------------------------- | ------ |
-| AC-01..06 | API / Contract Test | team-player-crud.api.test.mts 扩展（admin players 分页 + links + photoUrl） | 待实现 |
-| AC-07     | 前端组件测试        | admin-players-page、PlayerFormModal（照片）、header                         | 待实现 |
-| 全量      | npm run check       | lint + format + test + build                                                | 待实现 |
+| AC        | 验证方式            | 命令或可复现步骤                                                                            | 结果 |
+| --------- | ------------------- | ------------------------------------------------------------------------------------------- | ---- |
+| AC-01..06 | API / Contract Test | player-admin-019b.api.test.mts 6/6（分页+q+photoUrl+linkId 删除+404+档案保留+首发引用保留） | 通过 |
+| AC-07     | 前端组件测试        | admin-players-page 13 + header +2 + admin-teams +1（40/40）                                 | 通过 |
+| 全量      | npm run check       | lint + format + test + build                                                                | 通过 |
 
 ## 验收记录
 
-- `npm run check`：待执行。
-- 人工验收：待实现后执行（独立管理页全流程）。
+- 实现：subagent-driven（前后端并行，TDD）。提交：数据层（tournament_players 加 id 主键）`2138d6b`、后端 `51b1e91`、前端 `39e1ca5`。
+- 关键决策落地：`GET /api/admin/players`（分页+q+summary 按 tp.id DESC）；`DELETE /api/admin/player-links/:linkId`（按关联行 id 唯一定位，404 PLAYER_LINK_NOT_FOUND，档案保留，match_lineups 表数据不级联）；createPlayer 复用档案时 photoUrl 写入档案；photoUrl null 清除、空值不提交字段。
+- `npm run check`：通过（后端 162 + 前端全量 + build + format:check）。
+- 人工验收：待执行（独立管理页全流程：新增/编辑/关联管理/删除）。
 - 已知限制：无批量操作；无照片上传；移除关联不级联首发（首发与关联行独立）。
