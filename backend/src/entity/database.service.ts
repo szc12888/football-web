@@ -1,9 +1,21 @@
-import { Config, Destroy, Init, Provide } from "@midwayjs/core";
+import {
+  Config,
+  Destroy,
+  Init,
+  Provide,
+  Scope,
+  ScopeEnum,
+} from "@midwayjs/core";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { hashPassword } from "../utils/password";
 
+// 单例：数据库连接与 seed/迁移只允许在启动时执行一次。
+// Midway 默认 scope 是 Request——不加 @Scope 会导致每个 HTTP 请求
+// 重建 DatabaseService 并重跑 initialize()（曾因 seed 自愈条件 bug
+// 每请求重插 52 队，接口固定 +340ms 延迟）。
+@Scope(ScopeEnum.Singleton)
 @Provide()
 export class DatabaseService {
   @Config("database.path")
@@ -689,7 +701,7 @@ export class DatabaseService {
             .prepare("SELECT COUNT(*) AS n FROM players WHERE team_id = ?")
             .get(squad.teamId) as { n: number }
         ).n;
-        if (n !== squad.rows.split("\n").length) {
+        if (n !== squad.rows.split("),(").length) {
           db.prepare("DELETE FROM players WHERE team_id = ?").run(squad.teamId);
           db.exec(
             `INSERT INTO players (team_id, name, position, number, is_starter) VALUES\n${squad.rows};`,

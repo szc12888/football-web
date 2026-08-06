@@ -203,6 +203,15 @@ function countRows(dbPath: string, table: string): number {
   return n;
 }
 
+function createdAtSnapshot(dbPath: string): string[] {
+  const db = new DatabaseSync(dbPath);
+  const rows = db
+    .prepare("SELECT created_at FROM players ORDER BY id")
+    .all() as Array<{ created_at: string }>;
+  db.close();
+  return rows.map((r) => r.created_at);
+}
+
 test("AC-07: seed idempotent across two starts", async () => {
   const dbDir = mkdtempSync(join(tmpdir(), "006b-seed-"));
   const dbPath = join(dbDir, "seed.sqlite");
@@ -213,9 +222,13 @@ test("AC-07: seed idempotent across two starts", async () => {
     // 013：红狼 11 + 世界杯 48×26 = 1259
     assert.equal(players1, 1259);
     assert.equal(tt1, 52);
+    const createdAt1 = createdAtSnapshot(dbPath);
     await startAndStop(dbPath);
     assert.equal(countRows(dbPath, "players"), players1);
     assert.equal(countRows(dbPath, "tournament_teams"), tt1);
+    // 回归：seed 幂等必须"零改动"——若自愈条件误判（如按行数比较单行
+    // 大字符串恒为 1）会每启动重插全队，created_at 全部刷新，此处抓出。
+    assert.deepEqual(createdAtSnapshot(dbPath), createdAt1);
   } finally {
     try {
       rmSync(dbDir, { force: true, recursive: true });
