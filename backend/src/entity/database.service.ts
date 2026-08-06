@@ -164,12 +164,17 @@ export class DatabaseService {
       CREATE INDEX IF NOT EXISTS idx_comments_match_id ON comments(match_id, id);
     `);
 
-    // 018：旧 players 结构（含 team_id 列）→ 直接重建（用户确认无迁移，无历史手动数据）。
-    // 必须在 CREATE TABLE 之前执行；空库/最小结构测试库无 players 表则跳过。
+    // 018：旧 players 结构（含 team_id 或 is_starter 等非档案列）→ 直接重建
+    // （用户确认无迁移，无历史手动数据）。必须在 CREATE TABLE 之前执行；
+    // 空库/最小结构测试库无 players 表则跳过。
+    // 注意：013 库（team_id）与中间态库（无 team_id 但残留 is_starter）都需重建。
     const legacyPlayerCols = (
       db.prepare("PRAGMA table_info(players)").all() as Array<{ name: string }>
     ).map((c) => c.name);
-    if (legacyPlayerCols.includes("team_id")) {
+    const isLegacyPlayers =
+      legacyPlayerCols.includes("team_id") ||
+      legacyPlayerCols.includes("is_starter");
+    if (isLegacyPlayers) {
       db.exec("DROP TABLE IF EXISTS match_lineups");
       db.exec("DROP TABLE IF EXISTS tournament_players");
       db.exec("DROP TABLE IF EXISTS players");
