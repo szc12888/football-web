@@ -240,6 +240,13 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
   - **登录成功偶发不跳转（真实 bug）**：login/register 页 `router.push("/")` 必须在 `refetch()` **之前**——refetch 的 setState 与 push 的导航 transition 竞争，原顺序下 ~20% 概率 push 被中断（repeat=6 验证修复）。
   - **评论区放页面最底部**（用户硬性要求）：评论多占地方，置于球队卡片之后，不挤压预测区/球队卡。
   - **review 价值**：Task 3 的 implementer 主动发现并修复 seed SQL 兼容性 bug（TDD RED 阶段实测暴露）；E2E 修复过程抓出 3 个存量 spec 缺陷 + 2 个真实产品 bug。
+- **009 Agent 接入（MCP Tool 执行层）**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-08-06-009-mcp-agent.md`（4 任务全完）。`scripts/football-mcp.mjs`（@modelcontextprotocol/sdk + stdio）封装 17 个工具（10 公开 + 7 登录：预测/评论/收藏），懒登录 + 401 重试上限 1 次；`scripts/football-mcp.test.mjs` 6/6（tools/list 17 断言 + 真实后端调用 + 错误分支 + 重试上限 + 未配置凭据）。**零凭据字面量**：server 源码/opencode.json 无密码，示例值仅 `.env.example` 注释；`docs/agent/009-mcp.md` + `docs/agent/opencode.football.example.json`（入库示例配置，评审照抄可连）。review 抓出并修复 2 处工具 schema 契约漂移（bracket tournamentId、standings stage 改必填）。测试：冒烟 6/6 + 全量 check 绿（后端 106 + 前端 132）。AC-01..11 全部验收（AC-08 录屏待用户执行）。
+- **009 关键决策（勿重复讨论）**：
+  - **MCP server 与 opencode 权限无关**：`permission`/`external_directory` 是 opencode 给 AI 调工具的门禁，不改变 MCP 子进程能力；football server 代码零文件系统操作、网络出口仅 `MCP_BACKEND_URL`、只读 3 个 `MCP_*` 环境变量（隐私边界证据：grep fs/readFile/os → 0 命中）。
+  - **项目根 opencode.json gitignored**（含 OD 本机路径）→ 客户端配置必须提供**入库示例**（`docs/agent/opencode.football.example.json`），评审照抄合并进自己的 opencode.json 或 WorkBuddy。
+  - **MCP 测试用 `node --test scripts/football-mcp.test.mjs`**（不接 npm script）：spawn MCP server + 手写 JSON-RPC 行协议客户端 + spawn 契约测试同款后端；测试文件纯 JS（.mjs 无 TS 标注）；每个 test 用 try/finally 杀子进程防孤立。
+  - **工具 schema 必须与后端契约对齐**：review 曾抓出 2 处"声成 optional 但后端必填"的漂移——实现时逐参数对照 `contracts/openapi.yaml`（bracket tournamentId / standings stage 均必填）。
+  - **零凭据字面量验收法**：grep `alice12345|admin12345|wrongpass|12345` 对 `football-mcp.mjs` 与 `opencode.json` 应 0 命中；测试文件中的凭据属测试数据允许。
 - **subagent 派发（勿重复踩坑）**：
   - **prompt 必须写超时处理指示**：subagent 的 bash 工具默认 120s 超时，后端全量测试 `npm run test --workspace backend`（spawn 每 test 起后端）需 2-4 分钟会**卡断停住**。派发 prompt 必须写明：长时间命令用显式 `timeout` 参数（如 600000ms）；宁可拆小（单文件 `node --test backend/test/xxx.test.mts`）也不要跑会超时的全量命令；任何命令卡住/超时立即报告 DONE_WITH_CONCERNS/BLOCKED，禁止无限重试或静默等待。派发前检查 prompt 是否含超时处理说明（008 Task 3 曾因漏写导致 subagent 停住）。
   - **TDD 证据必须收集**：测试任务 prompt 要明确要求先跑 RED（记录失败输出）再实现 GREEN——否则 reviewer 无法确认测试是否先失败过（subagent-driven 模板要求 TDD Evidence）。

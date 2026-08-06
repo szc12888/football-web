@@ -64,14 +64,18 @@
 
 | AC        | 验证方式            | 命令或可复现步骤                                                                               | 结果 / 证据 |
 | --------- | ------------------- | ---------------------------------------------------------------------------------------------- | ----------- |
-| AC-01..07 | 冒烟测试            | `node --test scripts/football-mcp.test.mjs`（spawn server + JSON-RPC，spawn 契约测试同款后端） | 待实现      |
-| AC-08     | 人工验收 + 录屏     | opencode 对话自然语言调用 → 工具列表可见 → 走通全链路                                          | 待实现      |
-| AC-09     | 文档审查            | 阅读 docs/agent/009-mcp.md 对照清单                                                            | 待实现      |
-| AC-10/11  | 静态检查 + 冒烟测试 | 源码/配置 grep 密码字面量（无命中）+ 未配置凭据场景测试 + .env.example 审查                    | 待实现      |
-| 全量      | npm run check       | lint + format + test + build                                                                   | 待实现      |
+| AC-01..07 | 冒烟测试            | `node --test scripts/football-mcp.test.mjs`（spawn server + JSON-RPC，spawn 契约测试同款后端） | 通过        |
+| AC-08     | 人工验收 + 录屏     | opencode 对话自然语言调用 → 工具列表可见 → 走通全链路                                          | 待录屏      |
+| AC-09     | 文档审查            | 阅读 docs/agent/009-mcp.md 对照清单                                                            | 通过        |
+| AC-10/11  | 静态检查 + 冒烟测试 | 源码/配置 grep 密码字面量（无命中）+ 未配置凭据场景测试 + .env.example 审查                    | 通过        |
+| 全量      | npm run check       | lint + format + test + build                                                                   | 待执行      |
 
 ## 验收记录
 
+- 实现计划：`docs/superpowers/plans/2026-08-06-009-mcp-agent.md`（4 任务全部完成）。提交区间（dev 分支）：Task 1-3 `be28e70..99e36f9`（SDK 依赖 + server 骨架 + 公开 10 工具 + 登录 7 工具 + 契约漂移修复），Task 4 `cfcd239..85b9d68`（客户端示例配置 + 使用文档）。
+- 冒烟测试：`node --test scripts/football-mcp.test.mjs` → 6/6 通过（AC-01 tools/list 17 工具；AC-02 公开类真实后端 + 404/缺参数；AC-03 登录类懒登录全链路；AC-04 错误密码有上限；AC-07 后端不可达；AC-10 未配置凭据分支）。
+- 零凭据字面量：`scripts/football-mcp.mjs` 与 `opencode.json` grep `alice12345|admin12345|wrongpass|12345` 无命中；示例值仅存 `.env.example` 注释与测试文件（测试数据）。
+- 契约一致性：MCP 工具 schema 与后端 OpenAPI 对齐（review 抓出并修复 2 处漂移：bracket tournamentId、standings stage 改必填）。
 - `npm run check`：待执行。
-- 人工验收：待实现后执行（opencode 调用录屏 + WorkBuddy 工具列表可见录屏 + 错误场景录屏）。
-- 已知限制：MCP session 为进程内存态（重启后懒登录重建）；登录类工具使用测试账号（环境变量可覆盖）；不做 admin 专属工具。
+- 人工验收：待执行（opencode/WorkBuddy 自然语言调用录屏 + 错误场景录屏）。
+- 已知限制：MCP session 为进程内存态（重启后懒登录重建）；登录类工具使用配置账号（环境变量注入）；不做 admin 专属工具。
