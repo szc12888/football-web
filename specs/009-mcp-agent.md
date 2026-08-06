@@ -36,7 +36,7 @@
 - BR-04：**401 重试上限**——调用收到 401 → 清 cookie → 重登 → 重试原请求**至多 1 次**；仍失败 → `MCP_AUTH_FAILED`（提示检查 MCP_USERNAME/MCP_PASSWORD 配置）。禁止无限重试。
 - BR-05：错误转换——后端 `{ error: { code, message, requestId } }` → `isError: true` + `调用失败：{message}（错误码 {code}，requestId {requestId ?? "unknown"}）`；网络错误 → `MCP_BACKEND_UNREACHABLE`（"后端服务不可达，请确认服务已启动"）；禁止透出堆栈。
 - BR-06：MCP server 通信走 stdio（JSON-RPC），日志走 stderr，禁止 console.log 污染协议流。
-- BR-07：配置全部环境变量注入（`MCP_BACKEND_URL`/`MCP_USERNAME`/`MCP_PASSWORD`），默认值仅演示账号，不硬编码其他凭据。
+- BR-07：**零凭据字面量**——凭据仅经环境变量注入（`MCP_USERNAME`/`MCP_PASSWORD`，无代码默认值）；未配置时公开类工具照常可用、登录类工具返回 `MCP_CREDENTIALS_NOT_CONFIGURED`（提示参照 .env.example 配置）；`opencode.json` 用 `${VAR}` 引用系统环境变量；示例值仅出现在 `.env.example`（注释说明）。
 - BR-08：MCP 仅复用现有 HTTP 契约，不新增/修改任何后端端点。
 
 ## Contract 影响
@@ -57,15 +57,18 @@
 - **AC-07**：后端未启动时调用任何工具 → `MCP_BACKEND_UNREACHABLE`（中文提示），不抛堆栈。
 - **AC-08**：`opencode.json` 配置 `mcp.football` 后，opencode 工具列表可见 football_* 工具，自然语言请求（如"查 2026 世界杯积分榜"）可触发真实后端调用并返回结果（录屏存证）。
 - **AC-09**：`docs/agent/009-mcp.md` 含完整 17 工具清单、参数映射表、调用步骤、结果解释规则、安全边界说明。
+- **AC-10（零凭据字面量）**：server 未配置 MCP_USERNAME/MCP_PASSWORD 启动时，公开类工具调用正常；登录类工具调用 → `MCP_CREDENTIALS_NOT_CONFIGURED`（明确中文提示）；`football-mcp.mjs` 源码与 `opencode.json` 中搜索不到任何密码字面量（演示账号值仅存在于 `.env.example` 注释）。
+- **AC-11**：`.env.example` 含 MCP 配置项说明（MCP_BACKEND_URL/MCP_USERNAME/MCP_PASSWORD + 示例值与注释）。
 
 ## 验证映射
 
-| AC        | 验证方式        | 命令或可复现步骤                                                                               | 结果 / 证据 |
-| --------- | --------------- | ---------------------------------------------------------------------------------------------- | ----------- |
-| AC-01..07 | 冒烟测试        | `node --test scripts/football-mcp.test.mjs`（spawn server + JSON-RPC，spawn 契约测试同款后端） | 待实现      |
-| AC-08     | 人工验收 + 录屏 | opencode 对话自然语言调用 → 工具列表可见 → 走通全链路                                          | 待实现      |
-| AC-09     | 文档审查        | 阅读 docs/agent/009-mcp.md 对照清单                                                            | 待实现      |
-| 全量      | npm run check   | lint + format + test + build                                                                   | 待实现      |
+| AC        | 验证方式            | 命令或可复现步骤                                                                               | 结果 / 证据 |
+| --------- | ------------------- | ---------------------------------------------------------------------------------------------- | ----------- |
+| AC-01..07 | 冒烟测试            | `node --test scripts/football-mcp.test.mjs`（spawn server + JSON-RPC，spawn 契约测试同款后端） | 待实现      |
+| AC-08     | 人工验收 + 录屏     | opencode 对话自然语言调用 → 工具列表可见 → 走通全链路                                          | 待实现      |
+| AC-09     | 文档审查            | 阅读 docs/agent/009-mcp.md 对照清单                                                            | 待实现      |
+| AC-10/11  | 静态检查 + 冒烟测试 | 源码/配置 grep 密码字面量（无命中）+ 未配置凭据场景测试 + .env.example 审查                    | 待实现      |
+| 全量      | npm run check       | lint + format + test + build                                                                   | 待实现      |
 
 ## 验收记录
 
