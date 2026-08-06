@@ -18,7 +18,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var d=document.documentElement;var t;try{t=localStorage.getItem("theme")}catch(e){}var isDark=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme:dark)").matches);d.classList.toggle("dark",isDark)})()`,
+            __html: `(function(){var d=document.documentElement;var t;try{t=localStorage.getItem("theme")}catch(e){}var isDark=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme:dark)").matches);d.classList.toggle("dark",isDark)})()`,
           }}
         />
       </head>

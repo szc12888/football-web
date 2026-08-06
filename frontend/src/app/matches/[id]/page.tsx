@@ -2,7 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { apiGet } from "@/lib/api.server";
 import { ApiError } from "@/lib/api-error";
-import type { Match, MatchListResponse, Player, TeamDetail } from "@/lib/types";
+import type {
+  Match,
+  MatchLineup,
+  MatchListResponse,
+  Player,
+  TeamDetail,
+} from "@/lib/types";
 import { StatusBadge } from "@/components/StatusBadge";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { PredictSection } from "@/components/PredictSection";
@@ -77,10 +83,12 @@ function TeamCard({
   team,
   form,
   role,
+  lineupStarters,
 }: {
   team: TeamDetail;
   form: FormItem[];
   role: "主队" | "客队";
+  lineupStarters: Player[];
 }) {
   const formClass: Record<FormItem["result"], string> = {
     胜: "bg-emerald-600 text-white",
@@ -177,6 +185,47 @@ function TeamCard({
           </div>
         </section>
 
+        <section className="border-t border-slate-200 pt-3.5 dark:border-slate-700">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400">
+              该场首发
+            </span>
+            <span className="text-xs text-slate-400 dark:text-slate-500">
+              {lineupStarters.length} 人
+            </span>
+          </div>
+          {lineupStarters.length === 0 ? (
+            <div className="rounded-xl border-1.5 border-dashed border-slate-300 px-3 py-5 text-center text-[13px] text-slate-400 dark:border-slate-600 dark:text-slate-500">
+              首发待定
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+              {lineupStarters.map((p) => (
+                <div
+                  key={p.id}
+                  className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  <span
+                    className={`flex h-7 w-7 flex-none items-center justify-center rounded-lg font-mono text-xs font-bold tabular-nums ${
+                      p.position === "GK"
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                        : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                    }`}
+                  >
+                    {p.number}
+                  </span>
+                  <span className="truncate text-[13.5px] text-slate-900 dark:text-white">
+                    {p.name}
+                  </span>
+                  <span className="ml-auto flex-none rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                    {p.position}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
         <section className="flex-1 border-t border-slate-200 pt-3.5 dark:border-slate-700">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400">
@@ -237,28 +286,41 @@ export default async function MatchDetailPage({
     if (err instanceof ApiError && err.status === 404) notFound();
     throw err;
   }
-  const [homeRes, awayRes, homeFormRes, awayFormRes] = await Promise.all([
-    apiGet<{ data: TeamDetail }>(`/api/teams/${match.homeTeamId}`, {
-      revalidate: 30,
-    }),
-    apiGet<{ data: TeamDetail }>(`/api/teams/${match.awayTeamId}`, {
-      revalidate: 30,
-    }),
-    apiGet<MatchListResponse>(
-      `/api/matches?teamId=${match.homeTeamId}&status=finished&pageSize=100`,
-      { revalidate: 30 },
-    ),
-    apiGet<MatchListResponse>(
-      `/api/matches?teamId=${match.awayTeamId}&status=finished&pageSize=100`,
-      { revalidate: 30 },
-    ),
-  ]);
+  const [homeRes, awayRes, homeFormRes, awayFormRes, lineupRes] =
+    await Promise.all([
+      apiGet<{ data: TeamDetail }>(`/api/teams/${match.homeTeamId}`, {
+        revalidate: 30,
+      }),
+      apiGet<{ data: TeamDetail }>(`/api/teams/${match.awayTeamId}`, {
+        revalidate: 30,
+      }),
+      apiGet<MatchListResponse>(
+        `/api/matches?teamId=${match.homeTeamId}&status=finished&pageSize=100`,
+        { revalidate: 30 },
+      ),
+      apiGet<MatchListResponse>(
+        `/api/matches?teamId=${match.awayTeamId}&status=finished&pageSize=100`,
+        { revalidate: 30 },
+      ),
+      // 该场首发：接口异常时回退为未设定，不阻塞详情页渲染
+      apiGet<{ data: MatchLineup }>(`/api/matches/${id}/lineup`, {
+        noStore: true,
+      }).catch(() => ({
+        data: { starters: [], matchStatus: match.status },
+      })),
+    ]);
   const home = homeRes.data;
   const away = awayRes.data;
   const homeName = home.name ?? "";
   const awayName = away.name ?? "";
   const homeForm = computeForm(match.homeTeamId, homeFormRes.data);
   const awayForm = computeForm(match.awayTeamId, awayFormRes.data);
+  const homeLineup = lineupRes.data.starters.filter(
+    (p) => p.teamId === match.homeTeamId,
+  );
+  const awayLineup = lineupRes.data.starters.filter(
+    (p) => p.teamId === match.awayTeamId,
+  );
   const showScore =
     match.status === "finished" || match.status === "in_progress";
   return (
@@ -371,8 +433,18 @@ export default async function MatchDetailPage({
       </section>
 
       <section className="grid gap-5 sm:gap-7 lg:grid-cols-2">
-        <TeamCard team={home} form={homeForm} role="主队" />
-        <TeamCard team={away} form={awayForm} role="客队" />
+        <TeamCard
+          team={home}
+          form={homeForm}
+          role="主队"
+          lineupStarters={homeLineup}
+        />
+        <TeamCard
+          team={away}
+          form={awayForm}
+          role="客队"
+          lineupStarters={awayLineup}
+        />
       </section>
 
       <section className="mt-7">

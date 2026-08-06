@@ -112,6 +112,11 @@ export interface TeamDetail extends Team {
   players: Player[];
 }
 
+export interface MatchLineup {
+  starters: Player[];
+  matchStatus: MatchStatus;
+}
+
 export type PredictionResultValue = "hit" | "miss" | "pending";
 
 export interface Prediction {

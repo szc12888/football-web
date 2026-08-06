@@ -137,15 +137,43 @@ function formResponse(teamId: number) {
   };
 }
 
+function starterPlayer(
+  id: number,
+  teamId: number,
+  position: "GK" | "DF" | "MF" | "FW",
+  number: number,
+) {
+  return {
+    id,
+    teamId,
+    name: `球员${id}`,
+    position,
+    number,
+    isStarter: true,
+    createdAt: "",
+  };
+}
+
+function lineupResponse(starters: unknown[] = [], matchStatus = "finished") {
+  return { data: { starters, matchStatus } };
+}
+
 function mockDetailFlow(
   teamOverrides: [Record<string, unknown>, Record<string, unknown>],
+  lineupOverrides?: { starters?: unknown[]; matchStatus?: string },
 ) {
   vi.mocked(apiGet)
     .mockResolvedValueOnce(matchData())
     .mockResolvedValueOnce({ data: { ...redWolf, ...teamOverrides[0] } })
     .mockResolvedValueOnce({ data: { ...blueEagle, ...teamOverrides[1] } })
     .mockResolvedValueOnce(formResponse(1))
-    .mockResolvedValueOnce(formResponse(2));
+    .mockResolvedValueOnce(formResponse(2))
+    .mockResolvedValueOnce(
+      lineupResponse(
+        lineupOverrides?.starters ?? [],
+        lineupOverrides?.matchStatus,
+      ),
+    );
 }
 
 describe("matches/[id] page", () => {
@@ -201,7 +229,8 @@ describe("matches/[id] page", () => {
       .mockResolvedValueOnce({ data: legacyHome })
       .mockResolvedValueOnce({ data: legacyAway })
       .mockResolvedValueOnce(formResponse(1))
-      .mockResolvedValueOnce(formResponse(2));
+      .mockResolvedValueOnce(formResponse(2))
+      .mockResolvedValueOnce(lineupResponse());
     const Page = (await import("@/app/matches/[id]/page")).default;
     const { container } = render(
       await Page({ params: Promise.resolve({ id: "1" }) }),
@@ -219,7 +248,8 @@ describe("matches/[id] page", () => {
       .mockResolvedValueOnce({ data: noNameHome })
       .mockResolvedValueOnce({ data: noNameAway })
       .mockResolvedValueOnce(formResponse(1))
-      .mockResolvedValueOnce(formResponse(2));
+      .mockResolvedValueOnce(formResponse(2))
+      .mockResolvedValueOnce(lineupResponse());
     const Page = (await import("@/app/matches/[id]/page")).default;
     const { container } = render(
       await Page({ params: Promise.resolve({ id: "1" }) }),
@@ -260,7 +290,8 @@ describe("matches/[id] page", () => {
         },
       })
       .mockResolvedValueOnce(formResponse(2))
-      .mockResolvedValueOnce(formResponse(4));
+      .mockResolvedValueOnce(formResponse(4))
+      .mockResolvedValueOnce(lineupResponse(undefined, "scheduled"));
     const Page = (await import("@/app/matches/[id]/page")).default;
     render(await Page({ params: Promise.resolve({ id: "4" }) }));
     expect(screen.getByText("未开始")).toBeInTheDocument();
@@ -276,5 +307,46 @@ describe("matches/[id] page", () => {
       Page({ params: Promise.resolve({ id: "999" }) }),
     ).rejects.toThrow();
     expect(notFound).toHaveBeenCalled();
+  });
+});
+
+describe("014 lineup (AC-06)", () => {
+  test("AC-06: 有该场首发时主客队各 11 人展示", async () => {
+    const homeStarters = Array.from({ length: 11 }, (_, i) =>
+      starterPlayer(101 + i, 1, "MF", i + 1),
+    );
+    const awayStarters = Array.from({ length: 11 }, (_, i) =>
+      starterPlayer(201 + i, 2, "MF", i + 1),
+    );
+    mockDetailFlow([{}, {}], {
+      starters: [...homeStarters, ...awayStarters],
+    });
+    const Page = (await import("@/app/matches/[id]/page")).default;
+    render(await Page({ params: Promise.resolve({ id: "1" }) }));
+    expect(screen.getAllByText("该场首发").length).toBe(2);
+    expect(screen.getByText("球员105")).toBeInTheDocument();
+    expect(screen.getByText("球员211")).toBeInTheDocument();
+    expect(screen.queryByText("首发待定")).not.toBeInTheDocument();
+  });
+
+  test("AC-06: 未设定首发显示首发待定", async () => {
+    mockDetailFlow([{}, {}]);
+    const Page = (await import("@/app/matches/[id]/page")).default;
+    render(await Page({ params: Promise.resolve({ id: "1" }) }));
+    expect(screen.getAllByText("首发待定").length).toBe(2);
+  });
+
+  test("AC-06: lineup fetch 失败回退为首发待定", async () => {
+    vi.mocked(apiGet)
+      .mockResolvedValueOnce(matchData())
+      .mockResolvedValueOnce({ data: redWolf })
+      .mockResolvedValueOnce({ data: blueEagle })
+      .mockResolvedValueOnce(formResponse(1))
+      .mockResolvedValueOnce(formResponse(2))
+      .mockRejectedValueOnce(new ApiError(500, "INTERNAL", "内部错误"));
+    const Page = (await import("@/app/matches/[id]/page")).default;
+    render(await Page({ params: Promise.resolve({ id: "1" }) }));
+    expect(screen.getAllByText("首发待定").length).toBe(2);
+    expect(screen.getAllByText("红狼").length).toBeGreaterThan(0);
   });
 });

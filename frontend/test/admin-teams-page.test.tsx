@@ -1,0 +1,339 @@
+import { describe, test, expect, vi, beforeEach } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ApiError } from "@/lib/api-error";
+import type { Player, Team } from "@/lib/types";
+
+vi.mock("@/lib/auth-context", () => ({ useUser: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+vi.mock("@/lib/api.client", () => ({
+  apiPost: vi.fn(),
+  apiPatch: vi.fn(),
+  apiDelete: vi.fn(),
+}));
+
+import { useUser } from "@/lib/auth-context";
+import { apiPost, apiPatch, apiDelete } from "@/lib/api.client";
+import AdminTeamsPage from "@/app/admin/teams/page";
+
+const mockedUseUser = vi.mocked(useUser);
+const mockedApiPost = vi.mocked(apiPost);
+const mockedApiPatch = vi.mocked(apiPatch);
+const mockedApiDelete = vi.mocked(apiDelete);
+
+const adminUser = {
+  user: {
+    id: 1,
+    username: "admin",
+    role: "admin" as const,
+    nickname: "管理员",
+    isActive: true,
+    createdAt: "",
+    updatedAt: "",
+  },
+  loading: false,
+  refetch: vi.fn(),
+};
+
+const team = (id: number, name: string, shortName: string): Team => ({
+  id,
+  name,
+  shortName,
+  logoUrl: null,
+  createdAt: "",
+});
+
+const player = (id: number, teamId: number, name: string): Player => ({
+  id,
+  teamId,
+  name,
+  position: "MF",
+  number: id % 100,
+  isStarter: true,
+  createdAt: "",
+});
+
+const teams = [team(1, "红狼", "RED"), team(2, "蓝鹰", "BLU")];
+const teamPlayers = [player(101, 1, "张三"), player(102, 1, "李四")];
+
+function mockFetchAdmin() {
+  vi.spyOn(globalThis, "fetch").mockImplementation(
+    (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/teams?")) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: teams,
+            pagination: { page: 1, pageSize: 100, total: 2 },
+          }),
+        } as unknown as Response);
+      }
+      if (url.startsWith("/api/players?teamId=1")) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ data: teamPlayers }),
+        } as unknown as Response);
+      }
+      return Promise.resolve({
+        ok: false,
+        status: 404,
+        json: async () => ({}),
+      } as unknown as Response);
+    },
+  );
+}
+
+async function renderPage() {
+  mockedUseUser.mockReturnValue(adminUser);
+  mockFetchAdmin();
+  render(<AdminTeamsPage />);
+  await screen.findByText("红狼");
+}
+
+async function openCreateTeamModal() {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "新建球队" }));
+  await user.type(screen.getByLabelText("队名"), "测试队");
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
+
+describe("admin/teams 球队 CRUD（015 AC-02..AC-05）", () => {
+  test("创建球队成功：POST 后提示并刷新列表", async () => {
+    mockedApiPost.mockResolvedValue({ data: team(99, "测试队", "TST") });
+    const user = userEvent.setup();
+    await renderPage();
+    const fetchCallsBefore = vi.mocked(globalThis.fetch).mock.calls.length;
+
+    await openCreateTeamModal();
+    await user.click(screen.getByRole("button", { name: "创建球队" }));
+
+    await waitFor(() => expect(mockedApiPost).toHaveBeenCalledTimes(1));
+    expect(mockedApiPost).toHaveBeenCalledWith("/api/admin/teams", {
+      name: "测试队",
+    });
+    expect(await screen.findByText("已创建球队「测试队」")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(vi.mocked(globalThis.fetch).mock.calls.length).toBeGreaterThan(
+        fetchCallsBefore,
+      ),
+    );
+  });
+
+  test("创建球队 409 TEAM_NAME_TAKEN 弹窗显示错误且不关闭", async () => {
+    mockedApiPost.mockRejectedValue(
+      new ApiError(409, "TEAM_NAME_TAKEN", "队名已被使用"),
+    );
+    const user = userEvent.setup();
+    await renderPage();
+
+    await openCreateTeamModal();
+    await user.click(screen.getByRole("button", { name: "创建球队" }));
+
+    expect(await screen.findByText("队名已被使用")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "创建球队" }),
+    ).toBeInTheDocument();
+  });
+
+  test("编辑球队成功：PATCH 部分字段", async () => {
+    mockedApiPatch.mockResolvedValue({ data: team(1, "红狼", "REDX") });
+    const user = userEvent.setup();
+    await renderPage();
+
+    await user.click(screen.getByRole("button", { name: "编辑球队 红狼" }));
+    const shortInput = screen.getByLabelText("简称");
+    await user.clear(shortInput);
+    await user.type(shortInput, "REDX");
+    await user.click(screen.getByRole("button", { name: "保存修改" }));
+
+    await waitFor(() => expect(mockedApiPatch).toHaveBeenCalledTimes(1));
+    expect(mockedApiPatch).toHaveBeenCalledWith("/api/admin/teams/1", {
+      name: "红狼",
+      shortName: "REDX",
+      logoUrl: null,
+    });
+    expect(await screen.findByText("已保存球队")).toBeInTheDocument();
+  });
+
+  test("删除球队 409 TEAM_IN_USE 显示引用提示且不可重试删除", async () => {
+    mockedApiDelete.mockRejectedValue(
+      new ApiError(409, "TEAM_IN_USE", "该球队被比赛或赛事引用，无法删除"),
+    );
+    const user = userEvent.setup();
+    await renderPage();
+
+    await user.click(screen.getByRole("button", { name: "删除球队 红狼" }));
+    await user.click(screen.getByRole("button", { name: "确认删除" }));
+
+    expect(
+      await screen.findByText("该球队被比赛或赛事引用，无法删除"),
+    ).toBeInTheDocument();
+    expect(mockedApiDelete).toHaveBeenCalledWith("/api/admin/teams/1");
+    expect(
+      screen.queryByRole("button", { name: "确认删除" }),
+    ).not.toBeInTheDocument();
+  });
+
+  test("删除球队成功：DELETE 后提示并刷新列表", async () => {
+    mockedApiDelete.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    await renderPage();
+    const fetchCallsBefore = vi.mocked(globalThis.fetch).mock.calls.length;
+
+    await user.click(screen.getByRole("button", { name: "删除球队 蓝鹰" }));
+    await user.click(screen.getByRole("button", { name: "确认删除" }));
+
+    await waitFor(() =>
+      expect(mockedApiDelete).toHaveBeenCalledWith("/api/admin/teams/2"),
+    );
+    expect(await screen.findByText("已删除球队")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(vi.mocked(globalThis.fetch).mock.calls.length).toBeGreaterThan(
+        fetchCallsBefore,
+      ),
+    );
+  });
+});
+
+describe("admin/teams 球员 CRUD（015 AC-06..AC-08）", () => {
+  test("展开球队显示球员列表", async () => {
+    await renderPage();
+    await userEvent.click(
+      screen.getByRole("button", { name: "查看 红狼 球员" }),
+    );
+
+    expect(await screen.findByText("张三")).toBeInTheDocument();
+    expect(screen.getByText("李四")).toBeInTheDocument();
+  });
+
+  test("添加球员成功：POST body 含 teamId 并刷新球员列表", async () => {
+    mockedApiPost.mockResolvedValue({
+      data: player(103, 1, "王五"),
+    });
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(screen.getByRole("button", { name: "查看 红狼 球员" }));
+    await screen.findByText("张三");
+
+    await user.click(screen.getByRole("button", { name: "添加球员" }));
+    await user.type(screen.getByLabelText("姓名"), "王五");
+    await user.selectOptions(screen.getByLabelText("位置"), "FW");
+    await user.type(screen.getByLabelText("号码"), "9");
+    await user.click(screen.getByRole("button", { name: "创建球员" }));
+
+    await waitFor(() => expect(mockedApiPost).toHaveBeenCalledTimes(1));
+    expect(mockedApiPost).toHaveBeenCalledWith("/api/admin/players", {
+      teamId: 1,
+      name: "王五",
+      position: "FW",
+      number: 9,
+      isStarter: false,
+    });
+    expect(await screen.findByText("已添加球员")).toBeInTheDocument();
+  });
+
+  test("添加球员 409 PLAYER_NUMBER_TAKEN 弹窗显示错误", async () => {
+    mockedApiPost.mockRejectedValue(
+      new ApiError(409, "PLAYER_NUMBER_TAKEN", "该号码已被同队球员使用"),
+    );
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(screen.getByRole("button", { name: "查看 红狼 球员" }));
+    await screen.findByText("张三");
+
+    await user.click(screen.getByRole("button", { name: "添加球员" }));
+    await user.type(screen.getByLabelText("姓名"), "王五");
+    await user.type(screen.getByLabelText("号码"), "8");
+    await user.click(screen.getByRole("button", { name: "创建球员" }));
+
+    expect(
+      await screen.findByText("该号码已被同队球员使用"),
+    ).toBeInTheDocument();
+  });
+
+  test("编辑球员成功：PATCH 不含 teamId", async () => {
+    mockedApiPatch.mockResolvedValue({
+      data: player(101, 1, "张三"),
+    });
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(screen.getByRole("button", { name: "查看 红狼 球员" }));
+    await screen.findByText("张三");
+
+    await user.click(screen.getByRole("button", { name: "编辑球员 张三" }));
+    const numberInput = screen.getByLabelText("号码");
+    await user.clear(numberInput);
+    await user.type(numberInput, "10");
+    await user.click(screen.getByRole("button", { name: "保存修改" }));
+
+    await waitFor(() => expect(mockedApiPatch).toHaveBeenCalledTimes(1));
+    expect(mockedApiPatch).toHaveBeenCalledWith("/api/admin/players/101", {
+      name: "张三",
+      position: "MF",
+      number: 10,
+      isStarter: true,
+    });
+    expect(mockedApiPatch.mock.calls[0][1]).not.toHaveProperty("teamId");
+    expect(await screen.findByText("已保存球员")).toBeInTheDocument();
+  });
+
+  test("删除被引用球员：409 提示级联，确认后带 cascade 重试成功", async () => {
+    mockedApiDelete.mockImplementation((path: string) => {
+      if (path.includes("cascade=1")) return Promise.resolve(undefined);
+      return Promise.reject(
+        new ApiError(
+          409,
+          "PLAYER_IN_USE",
+          "该球员存在于首发名单，确认后级联清除",
+        ),
+      );
+    });
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(screen.getByRole("button", { name: "查看 红狼 球员" }));
+    await screen.findByText("张三");
+
+    await user.click(screen.getByRole("button", { name: "删除球员 张三" }));
+    await user.click(screen.getByRole("button", { name: "确认删除" }));
+
+    expect(
+      await screen.findByText("该球员存在于首发名单，确认后级联清除"),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "确认级联清除首发后删除" }),
+    );
+
+    await waitFor(() =>
+      expect(mockedApiDelete).toHaveBeenCalledWith(
+        "/api/admin/players/101?cascade=1",
+      ),
+    );
+    expect(await screen.findByText("已删除球员")).toBeInTheDocument();
+    expect(screen.queryByText("张三")).not.toBeInTheDocument();
+  });
+
+  test("删除未引用球员成功：DELETE 后刷新列表", async () => {
+    mockedApiDelete.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(screen.getByRole("button", { name: "查看 红狼 球员" }));
+    await screen.findByText("张三");
+
+    await user.click(screen.getByRole("button", { name: "删除球员 李四" }));
+    await user.click(screen.getByRole("button", { name: "确认删除" }));
+
+    await waitFor(() =>
+      expect(mockedApiDelete).toHaveBeenCalledWith("/api/admin/players/102"),
+    );
+    expect(await screen.findByText("已删除球员")).toBeInTheDocument();
+  });
+});
