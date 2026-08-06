@@ -187,10 +187,11 @@ export class DatabaseService {
         PRIMARY KEY (tournament_id, team_id)
       );
       CREATE TABLE IF NOT EXISTS players (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-      );
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          photo_url TEXT,
+          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
       CREATE TABLE IF NOT EXISTS tournament_players (
         tournament_id INTEGER NOT NULL REFERENCES tournaments(id),
         team_id INTEGER NOT NULL REFERENCES teams(id),
@@ -238,6 +239,14 @@ export class DatabaseService {
       );
       db.exec(`ALTER TABLE matches ADD COLUMN penalty_home_score INTEGER NULL`);
       db.exec(`ALTER TABLE matches ADD COLUMN penalty_away_score INTEGER NULL`);
+    }
+
+    // 019a：players 补 photo_url 列（幂等，对齐既有 ALTER 模式）
+    const playerCols019 = (
+      db.prepare("PRAGMA table_info(players)").all() as Array<{ name: string }>
+    ).map((c) => c.name);
+    if (tableExists("players") && !playerCols019.includes("photo_url")) {
+      db.exec(`ALTER TABLE players ADD COLUMN photo_url TEXT`);
     }
 
     // 018：players 已重建为全局档案（仅 id/name/created_at），013 时代的
