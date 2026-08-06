@@ -244,7 +244,7 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
 - **009 关键决策（勿重复讨论）**：
   - **MCP server 与 opencode 权限无关**：`permission`/`external_directory` 是 opencode 给 AI 调工具的门禁，不改变 MCP 子进程能力；football server 代码零文件系统操作、网络出口仅 `MCP_BACKEND_URL`、只读 3 个 `MCP_*` 环境变量（隐私边界证据：grep fs/readFile/os → 0 命中）。
   - **项目根 opencode.json gitignored**（含 OD 本机路径）→ 客户端配置必须提供**入库示例**（`docs/agent/opencode.football.example.json`），评审照抄合并进自己的 opencode.json 或 WorkBuddy。
-  - **MCP 测试用 `node --test scripts/football-mcp.test.mjs`**（不接 npm script）：spawn MCP server + 手写 JSON-RPC 行协议客户端 + spawn 契约测试同款后端；测试文件纯 JS（.mjs 无 TS 标注）；每个 test 用 try/finally 杀子进程防孤立。
+  - **MCP 测试用 `node --test scripts/football-mcp.test.mjs`**（不接 npm script）：spawn MCP server + 手写 JSON-RPC 行协议客户端 + spawn 契约测试同款后端；测试文件纯 JS（.mjs 无 TS 标注）；每个 test 用 try/finally 杀子进程防孤立。**"未配置凭据"测试必须显式传空凭据**（`MCP_USERNAME: ""`）——本机系统环境变量配置凭据后 `...process.env` 会污染该场景（009 验收设置环境变量后 AC-10 稳定挂，曾 6/6 过）。
   - **工具 schema 必须与后端契约对齐**：review 曾抓出 2 处"声成 optional 但后端必填"的漂移——实现时逐参数对照 `contracts/openapi.yaml`（bracket tournamentId / standings stage 均必填）。
   - **零凭据字面量验收法**：grep `alice12345|admin12345|wrongpass|12345` 对 `football-mcp.mjs` 与 `opencode.json` 应 0 命中；测试文件中的凭据属测试数据允许。
 - **010 帮助中心**：**完成**。`/help`（总览+角色+入口卡片）、`/help/features`（六功能区块）、`/help/mcp`（MCP 接入：前置条件/凭据/客户端配置/17 工具表/调用示例/错误码/安全边界）三个 SSR 静态页 + Header"帮助"入口 + `CopyButton`/`CodeBlock` 组件（手写实现，未用 OD——用户 010 指定手写）。测试：前端 138（+6 help-pages）+ E2E 15/15（+1 help-flow）。**auth-flow 登录/登出断言改为 Header 状态而非 URL**：Next dev 模式 router.push 偶发丢失（push/refetch 顺序修复只降概率未根治），URL 断言间歇失败；Header 用户菜单/登录链接是 session 生效的直接信号，repeat=5 稳定。
