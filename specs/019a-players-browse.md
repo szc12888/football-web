@@ -58,14 +58,17 @@
 
 ## 验证映射
 
-| AC        | 验证方式            | 命令或可复现步骤                                                                    | 结果   |
-| --------- | ------------------- | ----------------------------------------------------------------------------------- | ------ |
-| AC-01/02  | API / Contract Test | browse 相关契约测试（players 分页 + :id）                                           | 待实现 |
-| AC-03..06 | 前端组件测试        | players-page、player-detail-page、team-detail（链接）、match-detail（链接）、header | 待实现 |
-| 全量      | npm run check       | lint + format + test + build                                                        | 待实现 |
+| AC        | 验证方式            | 命令或可复现步骤                                                                         | 结果 |
+| --------- | ------------------- | ---------------------------------------------------------------------------------------- | ---- |
+| AC-01/02  | API / Contract Test | teams-players 9/9（分页信封、q 过滤、photoUrl、:id 200/404、summary 排序钉死）           | 通过 |
+| AC-03..06 | 前端组件测试        | players-page 9 + player-detail 4 + team-detail +1 + match-detail +1 + header +1（48/48） | 通过 |
+| 全量      | npm run check       | lint + format + test + build                                                             | 通过 |
 
 ## 验收记录
 
-- `npm run check`：待执行。
-- 人工验收：待实现后执行（/players 搜索浏览、跳转闭环）。
+- 实现：subagent-driven（前后端并行，TDD）。提交：后端 `1779840`、前端 `268e9e6`。
+- 数据层（主 agent）：players 加 photo_url 列（DDL + ALTER 幂等），`93ce586`。
+- 实际发现：tournament_players 无独立 id 列，019a 排序 `id DESC` 用 SQLite `rowid` 实现（019b 将重建加 id 主键，顺序语义一致）；summary 与关联行排序统一 `created_at DESC, rowid DESC`。
+- `npm run check`：通过（后端 156 + 前端全量 + build + format:check）。
+- 人工验收：待执行（/players 搜索浏览、跳转闭环）。
 - 已知限制：无出场记录；无照片上传；photoUrl 不校验格式（坏图回退首字母）。

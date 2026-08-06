@@ -180,6 +180,17 @@ export class DatabaseService {
       db.exec("DROP TABLE IF EXISTS players");
     }
 
+    // 019b：tournament_players 补 id 主键（019a 曾用 rowid 兜底排序）——
+    // SQLite 不能 ALTER 加 PK，检测无 id 列则 DROP 重建（UNIQUE 保留）。
+    const legacyTpCols = (
+      db.prepare("PRAGMA table_info(tournament_players)").all() as Array<{
+        name: string;
+      }>
+    ).map((c) => c.name);
+    if (legacyTpCols.length > 0 && !legacyTpCols.includes("id")) {
+      db.exec("DROP TABLE IF EXISTS tournament_players");
+    }
+
     db.exec(`
       CREATE TABLE IF NOT EXISTS tournament_teams (
         tournament_id INTEGER NOT NULL REFERENCES tournaments(id),
@@ -193,6 +204,7 @@ export class DatabaseService {
           created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
       CREATE TABLE IF NOT EXISTS tournament_players (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
         tournament_id INTEGER NOT NULL REFERENCES tournaments(id),
         team_id INTEGER NOT NULL REFERENCES teams(id),
         player_id INTEGER NOT NULL REFERENCES players(id),
