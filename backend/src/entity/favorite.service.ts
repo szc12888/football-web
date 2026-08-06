@@ -33,6 +33,9 @@ type FavoriteJoinedRow = FavoriteRow & {
   status: string | null;
   home_score: number | null;
   away_score: number | null;
+  penalty_winner_team_id: number | null;
+  penalty_home_score: number | null;
+  penalty_away_score: number | null;
   stage: string | null;
   round: string | null;
   match_created_at: string | null;
@@ -114,7 +117,9 @@ export class FavoriteService {
       .prepare(
         `SELECT f.id, f.user_id, f.target_type, f.target_id, f.created_at,
                 m.id AS match_id, m.tournament_id, m.home_team_id, m.away_team_id,
-                m.kickoff_at, m.status, m.home_score, m.away_score, m.stage, m.round,
+                m.kickoff_at, m.status, m.home_score, m.away_score,
+                m.penalty_winner_team_id, m.penalty_home_score, m.penalty_away_score,
+                m.stage, m.round,
                 m.created_at AS match_created_at,
                 t.id AS team_id, t.name, t.short_name, t.logo_url,
                 t.created_at AS team_created_at
@@ -146,7 +151,9 @@ export class FavoriteService {
       .prepare(
         `SELECT f.id, f.user_id, f.target_type, f.target_id, f.created_at,
                 m.id AS match_id, m.tournament_id, m.home_team_id, m.away_team_id,
-                m.kickoff_at, m.status, m.home_score, m.away_score, m.stage, m.round,
+                m.kickoff_at, m.status, m.home_score, m.away_score,
+                m.penalty_winner_team_id, m.penalty_home_score, m.penalty_away_score,
+                m.stage, m.round,
                 m.created_at AS match_created_at,
                 t.id AS team_id, t.name, t.short_name, t.logo_url,
                 t.created_at AS team_created_at
@@ -184,6 +191,9 @@ function mapJoined(
       status: row.status as Match["status"],
       homeScore: row.home_score,
       awayScore: row.away_score,
+      penaltyWinnerTeamId: row.penalty_winner_team_id,
+      penaltyHomeScore: row.penalty_home_score,
+      penaltyAwayScore: row.penalty_away_score,
       stage: row.stage,
       round: row.round,
       createdAt: new Date(

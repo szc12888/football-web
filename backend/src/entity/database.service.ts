@@ -41,10 +41,25 @@ export class DatabaseService {
         status TEXT NOT NULL CHECK(status IN ('scheduled','in_progress','finished')),
         home_score INTEGER,
         away_score INTEGER,
+        penalty_winner_team_id INTEGER NULL REFERENCES teams(id),
+        penalty_home_score INTEGER NULL,
+        penalty_away_score INTEGER NULL,
         stage TEXT,
         round TEXT,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         CHECK(home_team_id <> away_team_id),
+        CHECK(
+          (penalty_winner_team_id IS NULL AND penalty_home_score IS NULL AND penalty_away_score IS NULL)
+          OR (penalty_winner_team_id IS NOT NULL AND penalty_home_score IS NOT NULL AND penalty_away_score IS NOT NULL)
+        ),
+        CHECK(
+          penalty_winner_team_id IS NULL
+          OR (penalty_home_score BETWEEN 0 AND 99 AND penalty_away_score BETWEEN 0 AND 99)
+        ),
+        CHECK(
+          penalty_winner_team_id IS NULL
+          OR penalty_winner_team_id IN (home_team_id, away_team_id)
+        ),
         CHECK(
           (status = 'finished' AND home_score IS NOT NULL AND away_score IS NOT NULL)
           OR (status = 'scheduled' AND home_score IS NULL AND away_score IS NULL)
@@ -458,6 +473,21 @@ export class DatabaseService {
           (5, 'Vinicius Jr', 'FW', 7),
           (5, 'Rodrygo', 'FW', 11);
       `);
+    }
+
+    // 旧库兼容（AC-08）：CREATE TABLE IF NOT EXISTS 不会给已存在表加列，
+    // 检测 matches 缺 penalty 列则 ALTER 补齐；幂等（列已存在则跳过）。
+    // 已知限制：SQLite 的 ALTER ADD COLUMN 无法追加 CHECK 约束，
+    // 旧库升级后点球一致性依赖应用层约定（新库 DDL 含 CHECK）。
+    const matchCols = (
+      db.prepare("PRAGMA table_info(matches)").all() as Array<{ name: string }>
+    ).map((c) => c.name);
+    if (!matchCols.includes("penalty_winner_team_id")) {
+      db.exec(
+        `ALTER TABLE matches ADD COLUMN penalty_winner_team_id INTEGER NULL REFERENCES teams(id)`,
+      );
+      db.exec(`ALTER TABLE matches ADD COLUMN penalty_home_score INTEGER NULL`);
+      db.exec(`ALTER TABLE matches ADD COLUMN penalty_away_score INTEGER NULL`);
     }
 
     this.database = db;

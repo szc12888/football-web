@@ -31,6 +31,9 @@ type ListRow = PredictionRow & {
   m_status: string;
   m_home_score: number | null;
   m_away_score: number | null;
+  m_penalty_winner_team_id: number | null;
+  m_penalty_home_score: number | null;
+  m_penalty_away_score: number | null;
   m_stage: string | null;
   m_round: string | null;
   m_created_at: string;
@@ -140,6 +143,9 @@ export class PredictionService {
                 m.tournament_id AS m_tournament_id, m.home_team_id AS m_home_team_id,
                 m.away_team_id AS m_away_team_id, m.kickoff_at AS m_kickoff_at,
                 m.status AS m_status, m.home_score AS m_home_score, m.away_score AS m_away_score,
+                m.penalty_winner_team_id AS m_penalty_winner_team_id,
+                m.penalty_home_score AS m_penalty_home_score,
+                m.penalty_away_score AS m_penalty_away_score,
                 m.stage AS m_stage, m.round AS m_round, m.created_at AS m_created_at,
                 t1.name AS t1_name, t1.short_name AS t1_short_name, t1.logo_url AS t1_logo_url, t1.created_at AS t1_created_at,
                 t2.name AS t2_name, t2.short_name AS t2_short_name, t2.logo_url AS t2_logo_url, t2.created_at AS t2_created_at
@@ -234,6 +240,9 @@ function mapItem(row: ListRow): PredictionItem {
     status: row.m_status as MatchStatus,
     homeScore: row.m_home_score,
     awayScore: row.m_away_score,
+    penaltyWinnerTeamId: row.m_penalty_winner_team_id,
+    penaltyHomeScore: row.m_penalty_home_score,
+    penaltyAwayScore: row.m_penalty_away_score,
     stage: row.m_stage,
     round: row.m_round,
     createdAt: new Date(`${row.m_created_at.replace(" ", "T")}Z`).toISOString(),

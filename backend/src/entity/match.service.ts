@@ -17,6 +17,9 @@ type MatchRow = {
   status: string;
   home_score: number | null;
   away_score: number | null;
+  penalty_winner_team_id: number | null;
+  penalty_home_score: number | null;
+  penalty_away_score: number | null;
   stage: string | null;
   round: string | null;
   created_at: string;
@@ -84,7 +87,7 @@ export class MatchService {
 
     const rows = this.database.database
       .prepare(
-        `SELECT id, tournament_id, home_team_id, away_team_id, kickoff_at, status, home_score, away_score, stage, round, created_at
+        `SELECT id, tournament_id, home_team_id, away_team_id, kickoff_at, status, home_score, away_score, penalty_winner_team_id, penalty_home_score, penalty_away_score, stage, round, created_at
          FROM matches ${whereSql}
          ORDER BY kickoff_at ASC
          LIMIT ? OFFSET ?`,
@@ -100,7 +103,7 @@ export class MatchService {
   findById(id: number): Match {
     const row = this.database.database
       .prepare(
-        `SELECT id, tournament_id, home_team_id, away_team_id, kickoff_at, status, home_score, away_score, stage, round, created_at
+        `SELECT id, tournament_id, home_team_id, away_team_id, kickoff_at, status, home_score, away_score, penalty_winner_team_id, penalty_home_score, penalty_away_score, stage, round, created_at
          FROM matches WHERE id = ?`,
       )
       .get(id) as MatchRow | undefined;
@@ -135,6 +138,9 @@ function mapMatch(row: MatchRow): Match {
     status: row.status as MatchStatus,
     homeScore: row.home_score,
     awayScore: row.away_score,
+    penaltyWinnerTeamId: row.penalty_winner_team_id,
+    penaltyHomeScore: row.penalty_home_score,
+    penaltyAwayScore: row.penalty_away_score,
     stage: row.stage,
     round: row.round,
     createdAt: new Date(`${row.created_at.replace(" ", "T")}Z`).toISOString(),

@@ -1316,6 +1316,15 @@ components:
         awayScore:
           type: integer
           nullable: true
+        penaltyWinnerTeamId:
+          type: [integer, "null"]
+          description: 点球大战晋级方球队 ID（仅淘汰赛点球场次非 null）
+        penaltyHomeScore:
+          type: [integer, "null"]
+          description: 点球大战主队进球数（0-99，仅点球场次非 null）
+        penaltyAwayScore:
+          type: [integer, "null"]
+          description: 点球大战客队进球数（0-99，仅点球场次非 null）
         stage:
           type: string
           nullable: true
