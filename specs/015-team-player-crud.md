@@ -58,11 +58,11 @@
 
 ## 验证映射
 
-| AC        | 验证方式            | 命令或可复现步骤                                       | 结果 / 证据 |
-| --------- | ------------------- | ------------------------------------------------------ | ----------- |
-| AC-01..09 | API / Contract Test | `npm run test --workspace backend`（team-player-crud.api.test.mts） | 待实现 |
-| 前端      | 组件测试            | `npm run test --workspace frontend`（admin 管理页用例） | 待实现      |
-| 全量      | npm run check       | lint + format + test + build                           | 待实现      |
+| AC        | 验证方式            | 命令或可复现步骤                                                    | 结果 / 证据 |
+| --------- | ------------------- | ------------------------------------------------------------------- | ----------- |
+| AC-01..09 | API / Contract Test | `npm run test --workspace backend`（team-player-crud.api.test.mts） | 待实现      |
+| 前端      | 组件测试            | `npm run test --workspace frontend`（admin 管理页用例）             | 待实现      |
+| 全量      | npm run check       | lint + format + test + build                                        | 待实现      |
 
 ## 验收记录
 
