@@ -51,16 +51,19 @@
 
 ## 验证映射
 
-| AC       | 验证方式            | 命令或可复现步骤                                            | 结果 / 证据 |
-| -------- | ------------------- | ----------------------------------------------------------- | ----------- |
-| AC-01/02 | API / Contract Test | `npm run test --workspace backend`（squad 用例）            | 待实现      |
-| AC-03    | 数据一致性脚本      | 断言脚本（48 队 × 26 人、首发 11、号码唯一）                | 待实现      |
-| AC-04    | 前端组件测试        | `npm run test --workspace frontend`（team-detail 分组用例） | 待实现      |
-| AC-05    | Migration 幂等      | 旧库升级测试 + seed 替换验证                                | 待实现      |
-| 全量     | npm run check       | lint + format + test + build                                | 待实现      |
+| AC       | 验证方式            | 命令或可复现步骤                                                           | 结果 / 证据 |
+| -------- | ------------------- | -------------------------------------------------------------------------- | ----------- |
+| AC-01/02 | API / Contract Test | `npm run test --workspace backend`（teams-players.api.test.mts，全量 111） | 通过        |
+| AC-03    | 数据一致性脚本      | `node scripts/verify-squad-data.mjs`（10/10：48×26、首发 11、号码唯一）    | 通过        |
+| AC-04    | 前端组件测试        | `npm run test --workspace frontend`（team-detail 分组用例，全量 148）      | 通过        |
+| AC-05    | Migration 幂等      | teams-players AC-07（seed 幂等 1259 行两次启动不变）+ ALTER 守卫           | 通过        |
+| 全量     | npm run check       | lint + format + test + build                                               | 通过        |
 
 ## 验收记录
 
-- `npm run check`：待执行。
-- 人工验收：待实现后执行（球队详情页首发/替补分组观感）。
-- 已知限制：无换人事件模型（大名单含替补但比赛过程不记录换人）；虚构队红狼保持 11 人。
+- 实现计划：spec 直接实现。提交区间（dev）：后端 `26a5057`（is_starter 列 + 48 队真实 26 人 seed + verify 脚本）、守卫修复 `04a2b47`（合并 `f2406ee`，空库/最小结构库兼容）、前端 `24f3207`（首发/替补分组展示 + PlayerGrid/PlayerRowList）。
+- 数据源：维基 squads 页（48×26=1248 人）+ 分组页 lineup（每队小组赛首战首发 11）。解析要点：`nat fs g player` 模板、lineup 表格含 subon 替补标记（首发=无 subon）、RWB/LWB 三字母位置、disambig 名字归一化、Curaçao 重音队名归一化。
+- 语义：`is_starter` = 球队级"小组赛首战首发"快照；比赛级首发见 014（match_lineups）。
+- `npm run check`：通过（前端 148 + 后端 111 + build + format:check）。verify 10/10。
+- 人工验收：待执行（球队详情页首发/替补分组观感）。
+- 已知限制：无换人事件模型；虚构队红狼保持 11 人（is_starter 全 1）；巴西旧 11 人被真实 26 人替换（自愈逻辑按队检查数量）。
