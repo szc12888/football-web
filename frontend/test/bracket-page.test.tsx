@@ -108,6 +108,18 @@ describe("BracketPage", () => {
     expect(screen.getAllByText("未开始").length).toBeGreaterThan(0);
   });
 
+  test("match cards link to match detail pages", async () => {
+    server.use(
+      http.get("*/api/bracket", () => HttpResponse.json(mockBracketData)),
+    );
+    render(<BracketPage />);
+    const link = await screen.findByRole("link", { name: "查看比赛 1 详情" });
+    expect(link).toHaveAttribute("href", "/matches/1");
+    expect(
+      screen.getByRole("link", { name: "查看比赛 2 详情" }),
+    ).toHaveAttribute("href", "/matches/2");
+  });
+
   test("shows empty state when no rounds data", async () => {
     server.use(
       http.get("*/api/bracket", () => HttpResponse.json({ data: [] })),

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import type { BracketMatch, BracketRound, Tournament } from "@/lib/types";
 import { ErrorState } from "@/components/ErrorState";
@@ -125,8 +126,10 @@ function MatchCardHtml({
   );
   const finished = st === "finished" && (homeWon || awayWon);
   return (
-    <div
-      className={`absolute z-[1] w-[232px] overflow-hidden rounded-xl border-[1.5px] shadow-sm transition-all hover:-translate-y-0.5 ${finished ? "border-emerald-600 bg-white shadow-[0_0_20px_rgba(27,140,62,0.26)] dark:bg-slate-900" : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"}`}
+    <Link
+      href={`/matches/${m.id}`}
+      aria-label={`查看比赛 ${m.id} 详情`}
+      className={`absolute z-[1] block w-[232px] overflow-hidden rounded-xl border-[1.5px] shadow-sm transition-all hover:-translate-y-0.5 ${finished ? "border-emerald-600 bg-white shadow-[0_0_20px_rgba(27,140,62,0.26)] dark:bg-slate-900" : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"} ${focusRing}`}
       style={cardStyle(r, cAbs)}
     >
       <div className="flex h-5 items-center justify-between px-2.5 pt-1">
@@ -149,7 +152,7 @@ function MatchCardHtml({
           VS
         </span>
       )}
-    </div>
+    </Link>
   );
 }
 
