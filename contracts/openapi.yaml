@@ -217,6 +217,98 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
+  /api/matches/{id}/lineup:
+    get:
+      operationId: getMatchLineup
+      summary: 该场首发（公开）
+      description: 返回该场比赛的首发球员列表；starters 为空数组表示未设定
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: 该场首发（含 matchStatus，空数组 = 未设定）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchLineupResponse"
+        "404":
+          description: 比赛不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+  /api/admin/matches/{id}/lineup:
+    put:
+      operationId: updateMatchLineup
+      summary: 全量替换该场首发（admin，仅 scheduled）
+      description: 传入列表即最终首发（0-11 人，全量替换语义）；比赛开赛后返回 409 MATCH_LINEUP_LOCKED
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MatchLineupInput"
+      responses:
+        "200":
+          description: 更新后的首发
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchLineupResponse"
+        "400":
+          description: 参数错误 / 首发列表非法 INVALID_LINEUP / 球员不属于该场 PLAYER_NOT_IN_MATCH
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "403":
+          description: 非 admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: 比赛不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "409":
+          description: 比赛已开赛，首发已锁定 MATCH_LINEUP_LOCKED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
   /api/matches/{matchId}/comments:
     get:
       summary: 按比赛分页查询评论（公开）
@@ -1367,7 +1459,7 @@ components:
           type: integer
     ErrorBody:
       type: object
-      description: 统一错误结构；错误码含 MATCH_NOT_FOUND、FAVORITE_TARGET_NOT_FOUND、PREDICTION_LOCKED、COMMENT_NOT_FOUND（404，评论不存在）等
+      description: 统一错误结构；错误码含 MATCH_NOT_FOUND、FAVORITE_TARGET_NOT_FOUND、PREDICTION_LOCKED、COMMENT_NOT_FOUND（404，评论不存在）、MATCH_LINEUP_LOCKED（409，首发已锁定）、INVALID_LINEUP / PLAYER_NOT_IN_MATCH（400，首发校验）等
       required: [error]
       properties:
         error:
@@ -1674,6 +1766,34 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/Player"
+    MatchLineup:
+      type: object
+      required: [starters, matchStatus]
+      properties:
+        starters:
+          type: array
+          items:
+            $ref: "#/components/schemas/Player"
+          description: 该场首发（空数组 = 未设定）
+        matchStatus:
+          $ref: "#/components/schemas/MatchStatus"
+    MatchLineupResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/MatchLineup"
+    MatchLineupInput:
+      type: object
+      required: [starterPlayerIds]
+      properties:
+        starterPlayerIds:
+          type: array
+          maxItems: 11
+          items:
+            type: integer
+            minimum: 1
+      description: 全量替换语义：传入列表即最终首发（0-11 人）
     Prediction:
       type: object
       required:

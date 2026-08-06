@@ -33,6 +33,9 @@ export const ERROR_CODES = {
   FAVORITE_NOT_FOUND: "FAVORITE_NOT_FOUND",
   PREDICTION_LOCKED: "PREDICTION_LOCKED",
   COMMENT_NOT_FOUND: "COMMENT_NOT_FOUND",
+  MATCH_LINEUP_LOCKED: "MATCH_LINEUP_LOCKED",
+  INVALID_LINEUP: "INVALID_LINEUP",
+  PLAYER_NOT_IN_MATCH: "PLAYER_NOT_IN_MATCH",
 } as const;
 
 export function notFound(code: string, label: string): AppError {
@@ -133,4 +136,28 @@ export function predictionLocked(): AppError {
 
 export function commentNotFound(): AppError {
   return new AppError(ERROR_CODES.COMMENT_NOT_FOUND, 404, "评论不存在");
+}
+
+export function lineupLocked(): AppError {
+  return new AppError(
+    ERROR_CODES.MATCH_LINEUP_LOCKED,
+    409,
+    "比赛已开赛，首发已锁定",
+  );
+}
+
+export function invalidLineup(): AppError {
+  return new AppError(
+    ERROR_CODES.INVALID_LINEUP,
+    400,
+    "首发列表无效：需为 0-11 个正整数球员 ID",
+  );
+}
+
+export function playerNotInMatch(): AppError {
+  return new AppError(
+    ERROR_CODES.PLAYER_NOT_IN_MATCH,
+    400,
+    "球员不属于该场比赛的双方球队",
+  );
 }
