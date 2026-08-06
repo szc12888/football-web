@@ -2,10 +2,12 @@ import {
   Body,
   Controller,
   Del,
+  Get,
   Inject,
   Param,
   Patch,
   Post,
+  Query,
 } from "@midwayjs/core";
 import {
   PlayerAdminService,
@@ -21,6 +23,12 @@ const POSITIONS = new Set(["GK", "DF", "MF", "FW"]);
 function parsePlayerId(raw: string): number {
   const n = Number(raw);
   if (!Number.isInteger(n) || n < 1) throw invalidQuery("球员 id 必须为正整数");
+  return n;
+}
+
+function parseLinkId(raw: string): number {
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1) throw invalidQuery("linkId 必须为正整数");
   return n;
 }
 
@@ -69,6 +77,15 @@ function parseIsStarter(raw: unknown): boolean {
   return raw;
 }
 
+/** 019b BR-08：photoUrl 可选、不校验格式（null 清除照片，>500 字符拒绝）。 */
+function parsePhotoUrl(raw: unknown): string | null {
+  if (raw === null) return null;
+  if (typeof raw !== "string")
+    throw invalidQuery("photoUrl 必须为字符串或 null");
+  if (raw.length > 500) throw invalidQuery("photoUrl 不能超过 500 字符");
+  return raw;
+}
+
 function parsePlayerCreateInput(body: unknown): PlayerCreateInput {
   if (!body || typeof body !== "object") throw invalidQuery("请求体无效");
   const b = body as Record<string, unknown>;
@@ -81,6 +98,7 @@ function parsePlayerCreateInput(body: unknown): PlayerCreateInput {
   };
   if (b.isStarter !== undefined) result.isStarter = parseIsStarter(b.isStarter);
   if (b.playerId !== undefined) result.playerId = parseProfileId(b.playerId);
+  if (b.photoUrl !== undefined) result.photoUrl = parsePhotoUrl(b.photoUrl);
   return result;
 }
 
@@ -95,14 +113,47 @@ function parsePlayerUpdateInput(body: unknown): PlayerUpdateInput {
   if (b.position !== undefined) result.position = parsePosition(b.position);
   if (b.number !== undefined) result.number = parseNumber(b.number);
   if (b.isStarter !== undefined) result.isStarter = parseIsStarter(b.isStarter);
+  if (b.photoUrl !== undefined) result.photoUrl = parsePhotoUrl(b.photoUrl);
   if (Object.keys(result).length === 0) throw invalidQuery("至少传一个字段");
   return result;
+}
+
+/** 019b BR-02：admin 档案列表分页参数（page/pageSize/q，规则同公开端点）。 */
+function parsePlayerListFilters(
+  query: Record<string, string | string[] | undefined>,
+): { page: number; pageSize: number; q?: string } {
+  const raw = (key: string): string | undefined => {
+    const v = query[key];
+    return Array.isArray(v) ? v[0] : v;
+  };
+  const page = raw("page") === undefined ? 1 : Number(raw("page"));
+  const pageSize = raw("pageSize") === undefined ? 20 : Number(raw("pageSize"));
+  if (!Number.isInteger(page) || page < 1)
+    throw invalidQuery("page 必须为正整数");
+  if (!Number.isInteger(pageSize) || pageSize < 1)
+    throw invalidQuery("pageSize 必须为正整数");
+  const q = raw("q");
+  return {
+    page,
+    pageSize,
+    q: q === undefined || q === "" ? undefined : q,
+  };
 }
 
 @Controller("/api/admin/players")
 export class AdminPlayerController {
   @Inject()
   playerAdminService: PlayerAdminService;
+
+  /** 019b BR-02：admin 全局档案列表（分页 + q），{ data, pagination }。 */
+  @Get("/")
+  async list(
+    ctx: AuthedContext,
+    @Query() query: Record<string, string | string[] | undefined>,
+  ) {
+    requireRole(ctx, "admin");
+    return this.playerAdminService.listProfiles(parsePlayerListFilters(query));
+  }
 
   @Post("/")
   async create(ctx: AuthedContext, @Body() body: unknown) {
@@ -134,6 +185,20 @@ export class AdminPlayerController {
     const cascadeRaw = ctx.query?.cascade as string | undefined;
     const cascade = cascadeRaw === "1" || cascadeRaw === "true";
     this.playerAdminService.removePlayer(parsePlayerId(params.id), cascade);
+    ctx.status = 204;
+  }
+}
+
+/** 019b BR-05：按关联行 id 移除单条参赛关联（档案保留；match_lineups 引用不受影响）。 */
+@Controller("/api/admin/player-links")
+export class AdminPlayerLinkController {
+  @Inject()
+  playerAdminService: PlayerAdminService;
+
+  @Del("/:linkId")
+  async remove(ctx: AuthedContext, @Param() params: { linkId: string }) {
+    requireRole(ctx, "admin");
+    this.playerAdminService.removeLink(parseLinkId(params.linkId));
     ctx.status = 204;
   }
 }

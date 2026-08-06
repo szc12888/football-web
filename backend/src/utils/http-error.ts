@@ -41,6 +41,7 @@ export const ERROR_CODES = {
   PLAYER_NOT_FOUND: "PLAYER_NOT_FOUND",
   PLAYER_NUMBER_TAKEN: "PLAYER_NUMBER_TAKEN",
   PLAYER_IN_USE: "PLAYER_IN_USE",
+  PLAYER_LINK_NOT_FOUND: "PLAYER_LINK_NOT_FOUND",
   INVALID_IMPORT: "INVALID_IMPORT",
   TOURNAMENT_NAME_TAKEN: "TOURNAMENT_NAME_TAKEN",
   MATCH_DUPLICATE: "MATCH_DUPLICATE",
@@ -196,6 +197,10 @@ export function playerInUse(): AppError {
     409,
     "该球员被赛事名单或首发记录引用，确认后级联清除（?cascade=1 会清除其全部历史首发记录，不可恢复）",
   );
+}
+
+export function playerLinkNotFound(): AppError {
+  return new AppError(ERROR_CODES.PLAYER_LINK_NOT_FOUND, 404, "参赛关联不存在");
 }
 
 export function tournamentNameTaken(): AppError {

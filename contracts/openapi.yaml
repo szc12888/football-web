@@ -743,6 +743,77 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
   /api/admin/players:
+    get:
+      operationId: listAdminPlayers
+      summary: 全局球员档案列表（admin，019b：分页 + q 姓名模糊搜索，每条档案 + 完整参赛摘要 + photoUrl）
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: 页码（默认 1）
+          schema:
+            type: integer
+            minimum: 1
+        - name: pageSize
+          in: query
+          required: false
+          description: 每页条数（默认 20，上限 100）
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: q
+          in: query
+          required: false
+          description: 按球员名模糊搜索
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 分页档案列表（summary 按 tournament_players.id DESC，最新关联在前）
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PlayerProfile"
+                  pagination:
+                    type: object
+                    required: [page, pageSize, total]
+                    properties:
+                      page: { type: integer }
+                      pageSize: { type: integer }
+                      total: { type: integer }
+        "400":
+          description: 参数错误（page/pageSize 非正整数）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "403":
+          description: 非 admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
     post:
       operationId: createPlayer
       summary: 创建球员（admin，018：档案 + 赛事级关联行；playerId 可复用档案）
@@ -766,7 +837,7 @@ paths:
                   data:
                     $ref: "#/components/schemas/Player"
         "400":
-          description: 参数错误（name 空/超长、position 非法、number 非 1-99 整数、id 非法）
+          description: 参数错误（name 空/超长、position 非法、number 非 1-99 整数、id 非法、photoUrl 超 500 字符）
           content:
             application/json:
               schema:
@@ -909,6 +980,53 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
         "409":
           description: 存在赛事关联行或 match_lineups 引用且未级联（PLAYER_IN_USE；提示 ?cascade=1 清除全部历史首发记录不可恢复）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+  /api/admin/player-links/{linkId}:
+    delete:
+      operationId: removePlayerLink
+      summary: 按关联行 id 移除单条参赛关联（admin，019b BR-05；档案保留，match_lineups 引用不受影响）
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: linkId
+          in: path
+          required: true
+          description: tournament_players 关联行 id（同一档案同赛事同队可有多条不同号码关联行，需按 id 唯一定位）
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "204":
+          description: 关联行已删除（档案与首发引用保留）
+        "400":
+          description: 参数错误（linkId 非正整数）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "403":
+          description: 非 admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: 关联行不存在（PLAYER_LINK_NOT_FOUND）
           content:
             application/json:
               schema:
@@ -2371,7 +2489,7 @@ components:
           type: integer
     ErrorBody:
       type: object
-      description: 统一错误结构；错误码含 MATCH_NOT_FOUND、FAVORITE_TARGET_NOT_FOUND、PREDICTION_LOCKED、COMMENT_NOT_FOUND（404，评论不存在）、MATCH_LINEUP_LOCKED（409，首发已锁定）、INVALID_LINEUP / PLAYER_NOT_IN_MATCH（400，首发校验，018 起按（赛事, 队伍）归属校验）、TEAM_NAME_TAKEN（409，队名已存在）、TEAM_IN_USE（409，球队被引用）、PLAYER_NOT_FOUND（404，球员档案不存在）、PLAYER_NUMBER_TAKEN（409，同（赛事, 队伍, 号码）冲突）、PLAYER_IN_USE（409，球员被赛事名单或首发记录引用；?cascade=1 会清除其全部历史首发记录，不可恢复）、INVALID_IMPORT（400，导入记录校验失败，错误清单见 ImportErrorBody）、TOURNAMENT_NAME_TAKEN（409，赛事名已存在）、MATCH_DUPLICATE（409，相同赛事/主队/客队/开赛时间已存在）、INVALID_MATCH（400，新建比赛校验失败：主客同队/kickoffAt 非法/status 非 scheduled）等
+      description: 统一错误结构；错误码含 MATCH_NOT_FOUND、FAVORITE_TARGET_NOT_FOUND、PREDICTION_LOCKED、COMMENT_NOT_FOUND（404，评论不存在）、MATCH_LINEUP_LOCKED（409，首发已锁定）、INVALID_LINEUP / PLAYER_NOT_IN_MATCH（400，首发校验，018 起按（赛事, 队伍）归属校验）、TEAM_NAME_TAKEN（409，队名已存在）、TEAM_IN_USE（409，球队被引用）、PLAYER_NOT_FOUND（404，球员档案不存在）、PLAYER_NUMBER_TAKEN（409，同（赛事, 队伍, 号码）冲突）、PLAYER_IN_USE（409，球员被赛事名单或首发记录引用；?cascade=1 会清除其全部历史首发记录，不可恢复）、PLAYER_LINK_NOT_FOUND（404，参赛关联行不存在，019b 按 linkId 移除）、INVALID_IMPORT（400，导入记录校验失败，错误清单见 ImportErrorBody）、TOURNAMENT_NAME_TAKEN（409，赛事名已存在）、MATCH_DUPLICATE（409，相同赛事/主队/客队/开赛时间已存在）、INVALID_MATCH（400，新建比赛校验失败：主客同队/kickoffAt 非法/status 非 scheduled）等
       required: [error]
       properties:
         error:
@@ -2579,6 +2697,11 @@ components:
         isStarter:
           type: boolean
           default: false
+        photoUrl:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: 019b：档案照片 URL（可选，不校验格式；复用档案时也写入档案）
         playerId:
           type: integer
           minimum: 1
@@ -2609,6 +2732,11 @@ components:
           maximum: 99
         isStarter:
           type: boolean
+        photoUrl:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: 019b：更新档案照片 URL（null 清除照片）
         description: number/position/isStarter 对该球员全部赛事关联行生效；号码冲突按 (tournament, team, number) 逐行检查
     MatchResultLog:
       type: object

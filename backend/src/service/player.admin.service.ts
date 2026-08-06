@@ -13,6 +13,7 @@ import {
   invalidQuery,
   notFound,
   playerInUse,
+  playerLinkNotFound,
   playerNumberTaken,
 } from "../utils/http-error";
 
@@ -23,6 +24,8 @@ export interface PlayerCreateInput {
   position: PlayerPosition;
   number: number;
   isStarter?: boolean;
+  /** 019b：档案照片 URL（可选，不校验格式；null 视为不传）。 */
+  photoUrl?: string | null;
   /** 复用档案（018 BR-01）：传则只建关联行；不传则新建档案 + 关联行。 */
   playerId?: number;
 }
@@ -35,6 +38,8 @@ export interface PlayerUpdateInput {
   position?: PlayerPosition;
   number?: number;
   isStarter?: boolean;
+  /** 019b：更新档案照片 URL（null 清除照片）。 */
+  photoUrl?: string | null;
 }
 
 type LinkRow = {
@@ -97,9 +102,17 @@ export class PlayerAdminService {
     this.assertNumberFree(input.tournamentId, input.teamId, input.number);
     if (playerId === undefined) {
       const r = db
-        .prepare("INSERT INTO players (name) VALUES (?) RETURNING id")
-        .get(input.name) as { id: number };
+        .prepare(
+          "INSERT INTO players (name, photo_url) VALUES (?, ?) RETURNING id",
+        )
+        .get(input.name, input.photoUrl ?? null) as { id: number };
       playerId = r.id;
+    } else if (input.photoUrl !== undefined) {
+      // 019b BR-08：photoUrl 是档案级字段，复用档案时也写入档案
+      db.prepare("UPDATE players SET photo_url = ? WHERE id = ?").run(
+        input.photoUrl,
+        playerId,
+      );
     }
     db.prepare(
       `INSERT INTO tournament_players
@@ -131,6 +144,12 @@ export class PlayerAdminService {
     if (input.name !== undefined) {
       db.prepare("UPDATE players SET name = ? WHERE id = ?").run(
         input.name,
+        id,
+      );
+    }
+    if (input.photoUrl !== undefined) {
+      db.prepare("UPDATE players SET photo_url = ? WHERE id = ?").run(
+        input.photoUrl,
         id,
       );
     }
@@ -209,6 +228,58 @@ export class PlayerAdminService {
         }
       }
     }
+  }
+
+  /**
+   * 019b BR-02：admin 全局档案列表（分页 + q 姓名模糊搜索）。
+   * 档案按 name ASC, id ASC（与公开 019a 列表一致）；summary 按
+   * tournament_players.id DESC（最新关联在前，tp.id 主键序即插入序）。
+   */
+  listProfiles(filters: { page: number; pageSize: number; q?: string }): {
+    data: PlayerProfile[];
+    pagination: { page: number; pageSize: number; total: number };
+  } {
+    const db = this.database.database;
+    const pageSize = Math.min(filters.pageSize, 100);
+    const like =
+      filters.q === undefined || filters.q === "" ? null : `%${filters.q}%`;
+    const total = (
+      db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM players WHERE ? IS NULL OR name LIKE ?",
+        )
+        .get(like, like) as { n: number }
+    ).n;
+    const rows = db
+      .prepare(
+        `SELECT id, name, photo_url FROM players
+         WHERE ? IS NULL OR name LIKE ?
+         ORDER BY name ASC, id ASC LIMIT ? OFFSET ?`,
+      )
+      .all(like, like, pageSize, (filters.page - 1) * pageSize) as Array<{
+      id: number;
+      name: string;
+      photo_url: string | null;
+    }>;
+    const data = rows.length === 0 ? [] : this.attachSummaries(rows);
+    return {
+      data,
+      pagination: { page: filters.page, pageSize, total },
+    };
+  }
+
+  /**
+   * 019b BR-05：按关联行 id 移除单条参赛关联；档案与 match_lineups 引用保留
+   * （首发引用 player_id，与关联行独立）。关联行不存在 → 404 PLAYER_LINK_NOT_FOUND。
+   */
+  removeLink(linkId: number): void {
+    const db = this.database.database;
+    const row = db
+      .prepare("SELECT id FROM tournament_players WHERE id = ?")
+      .get(linkId);
+    if (row === undefined)
+      throw notFound(ERROR_CODES.PLAYER_LINK_NOT_FOUND, "参赛关联");
+    db.prepare("DELETE FROM tournament_players WHERE id = ?").run(linkId);
   }
 
   private assertPlayerExists(id: number): void {
@@ -310,5 +381,48 @@ export class PlayerAdminService {
       isStarter: row.is_starter === 1,
       createdAt: new Date(`${row.created_at.replace(" ", "T")}Z`).toISOString(),
     };
+  }
+
+  /** 019b：给一批档案挂完整履历（summary 按 tp.id DESC，最新关联在前）。 */
+  private attachSummaries(
+    rows: Array<{ id: number; name: string; photo_url: string | null }>,
+  ): PlayerProfile[] {
+    const ids = rows.map((r) => r.id);
+    const placeholders = ids.map(() => "?").join(",");
+    const linkRows = this.database.database
+      .prepare(
+        `SELECT p.id, tp.tournament_id, t.name AS tournament_name,
+                tp.team_id, te.name AS team_name, tp.number, tp.position, tp.is_starter
+         FROM tournament_players tp
+         JOIN tournaments t ON t.id = tp.tournament_id
+         JOIN teams te ON te.id = tp.team_id
+         JOIN players p ON p.id = tp.player_id
+         WHERE tp.player_id IN (${placeholders})
+         ORDER BY p.id, tp.id DESC`,
+      )
+      .all(...ids) as Array<ProfileRow & { id: number }>;
+    const byId = new Map<number, PlayerProfile>();
+    for (const r of rows) {
+      byId.set(r.id, {
+        id: r.id,
+        name: r.name,
+        photoUrl: r.photo_url,
+        summary: [],
+      });
+    }
+    for (const r of linkRows) {
+      const profile = byId.get(r.id);
+      if (profile === undefined || r.team_name === null) continue;
+      profile.summary.push({
+        tournamentId: r.tournament_id!,
+        tournamentName: r.tournament_name ?? "",
+        teamId: r.team_id ?? 0,
+        teamName: r.team_name,
+        number: r.number ?? 0,
+        position: (r.position ?? "GK") as PlayerPosition,
+        isStarter: r.is_starter === 1,
+      });
+    }
+    return rows.map((r) => byId.get(r.id)!);
   }
 }
