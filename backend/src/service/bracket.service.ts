@@ -15,6 +15,9 @@ export class BracketService {
                 m.home_team_id AS homeTeamId, m.away_team_id AS awayTeamId,
                 h.name AS homeTeamName, a.name AS awayTeamName,
                 m.home_score AS homeScore, m.away_score AS awayScore,
+                m.penalty_winner_team_id AS penaltyWinnerTeamId,
+                m.penalty_home_score AS penaltyHomeScore,
+                m.penalty_away_score AS penaltyAwayScore,
                 m.status, m.round, m.stage, m.kickoff_at AS kickoffAt
          FROM matches m
          JOIN teams h ON m.home_team_id = h.id

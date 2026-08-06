@@ -80,7 +80,7 @@ function updateMatchWithPenalty(
 ): void {
   const db = new DatabaseSync(dbPath);
   db.prepare(
-    `UPDATE matches SET home_score = ?, away_score = ?,
+    `UPDATE matches SET status = 'finished', home_score = ?, away_score = ?,
        penalty_winner_team_id = ?, penalty_home_score = ?, penalty_away_score = ?
      WHERE id = ?`,
   ).run(homeScore, awayScore, winnerTeamId, homePen, awayPen, matchId);
@@ -131,6 +131,26 @@ test("AC-01: penalty shootout columns exposed on match detail, null on regular m
     assert.equal(d2.penaltyWinnerTeamId, null);
     assert.equal(d2.penaltyHomeScore, null);
     assert.equal(d2.penaltyAwayScore, null);
+    // bracket 端点同样携带 penalty 字段（示例杯 Semifinals match 7 → 点球）
+    updateMatchWithPenalty(7, 1, 1, 1, 3, 4);
+    const br = await fetch(`${baseUrl}/api/bracket?tournamentId=1`);
+    assert.equal(br.status, 200);
+    const bracket = (await br.json()).data as Array<{
+      label: string;
+      matches: Array<{
+        id: number;
+        penaltyWinnerTeamId: number | null;
+        penaltyHomeScore: number | null;
+        penaltyAwayScore: number | null;
+      }>;
+    }>;
+    const sf = bracket.find((r) => r.label === "Semifinals");
+    assert.ok(sf, "Semifinals round present");
+    const m7 = sf!.matches.find((m) => m.id === 7);
+    assert.ok(m7, "match 7 in bracket");
+    assert.equal(m7!.penaltyWinnerTeamId, 1);
+    assert.equal(m7!.penaltyHomeScore, 3);
+    assert.equal(m7!.penaltyAwayScore, 4);
   } finally {
     stopServer();
   }
