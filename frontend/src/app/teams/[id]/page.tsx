@@ -23,9 +23,10 @@ function PlayerBadges({ players }: { players: Player[] }) {
   return (
     <div className="flex flex-wrap gap-2">
       {sortPlayers(players).map((p) => (
-        <div
+        <Link
           key={p.id}
-          className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-2 pr-3 hover:border-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-emerald-500"
+          href={`/players/${p.id}`}
+          className={`flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-2 pr-3 transition-colors hover:border-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-emerald-500 ${focusRing}`}
         >
           <span
             className={`flex h-7 w-7 flex-none items-center justify-center rounded-lg font-mono text-xs font-bold tabular-nums ${
@@ -42,7 +43,7 @@ function PlayerBadges({ players }: { players: Player[] }) {
           <span className="flex-none rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
             {p.position}
           </span>
-        </div>
+        </Link>
       ))}
     </div>
   );

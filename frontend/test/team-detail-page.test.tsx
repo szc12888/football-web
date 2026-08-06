@@ -158,6 +158,24 @@ describe("teams/[id] page", () => {
     expect(container.textContent).toContain("9");
   });
 
+  test("019a: 球员徽章链接到 /players/{id}", async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce({ data: detail });
+    const Page = (await import("@/app/teams/[id]/page")).default;
+    render(await Page({ params: Promise.resolve({ id: "1" }) }));
+    expect(screen.getByRole("link", { name: /阿力/ })).toHaveAttribute(
+      "href",
+      "/players/1",
+    );
+    expect(screen.getByRole("link", { name: /赵盾/ })).toHaveAttribute(
+      "href",
+      "/players/2",
+    );
+    expect(screen.getByRole("link", { name: /孙策/ })).toHaveAttribute(
+      "href",
+      "/players/3",
+    );
+  });
+
   test("AC-F2: shows tournament chips linking to tournament page", async () => {
     vi.mocked(apiGet).mockResolvedValueOnce({ data: detail });
     const Page = (await import("@/app/teams/[id]/page")).default;

@@ -106,6 +106,8 @@ export interface Player {
   position: PlayerPosition;
   number: number;
   isStarter: boolean;
+  /** 头像链接（相对路径或绝对 URL，坏图前端回退首字母） */
+  photoUrl?: string | null;
   createdAt: string;
 }
 
@@ -149,6 +151,7 @@ export interface PlayerSummaryEntry {
 export interface PlayerSearchItem {
   id: number;
   name: string;
+  photoUrl?: string | null;
   summary: PlayerSummaryEntry[];
 }
 

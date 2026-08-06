@@ -57,9 +57,10 @@ function PlayerRowList({
       )}
       <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
         {players.map((p) => (
-          <div
+          <Link
             key={p.id}
-            className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-slate-50 dark:hover:bg-slate-800"
+            href={`/players/${p.id}`}
+            className={`flex items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800 ${focusRing}`}
           >
             <span
               className={`flex h-7 w-7 flex-none items-center justify-center rounded-lg font-mono text-xs font-bold tabular-nums ${
@@ -73,7 +74,7 @@ function PlayerRowList({
             <span className="truncate text-[13.5px] text-slate-900 dark:text-white">
               {p.name}
             </span>
-          </div>
+          </Link>
         ))}
       </div>
     </div>
@@ -207,9 +208,10 @@ function TeamCard({
           ) : (
             <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
               {lineupStarters.map((p) => (
-                <div
+                <Link
                   key={p.id}
-                  className="flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  href={`/players/${p.id}`}
+                  className={`flex items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800 ${focusRing}`}
                 >
                   <span
                     className={`flex h-7 w-7 flex-none items-center justify-center rounded-lg font-mono text-xs font-bold tabular-nums ${
@@ -226,7 +228,7 @@ function TeamCard({
                   <span className="ml-auto flex-none rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                     {p.position}
                   </span>
-                </div>
+                </Link>
               ))}
             </div>
           )}

@@ -359,6 +359,35 @@ describe("matches/[id] page", () => {
   });
 });
 
+describe("019a player links", () => {
+  test("019a: 该场首发与名单球员链接到 /players/{id}", async () => {
+    const homeStarters = Array.from({ length: 11 }, (_, i) =>
+      starterPlayer(101 + i, 1, "MF", i + 1),
+    );
+    mockDetailFlow([{}, {}], { starters: homeStarters });
+    const Page = (await import("@/app/matches/[id]/page")).default;
+    render(await Page({ params: Promise.resolve({ id: "1" }) }));
+    // 该场首发区球员
+    expect(screen.getByRole("link", { name: /球员101/ })).toHaveAttribute(
+      "href",
+      "/players/101",
+    );
+    expect(screen.getByRole("link", { name: /球员111/ })).toHaveAttribute(
+      "href",
+      "/players/111",
+    );
+    // 该赛事名单区球员（首发/替补分组行）
+    expect(screen.getByRole("link", { name: /阿力/ })).toHaveAttribute(
+      "href",
+      "/players/1",
+    );
+    expect(screen.getByRole("link", { name: /赵盾/ })).toHaveAttribute(
+      "href",
+      "/players/2",
+    );
+  });
+});
+
 describe("014 lineup (AC-06)", () => {
   test("AC-06: 有该场首发时主客队各 11 人展示", async () => {
     const homeStarters = Array.from({ length: 11 }, (_, i) =>

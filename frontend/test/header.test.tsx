@@ -73,6 +73,19 @@ describe("Header", () => {
     expect(screen.getByText("登出")).toBeInTheDocument();
   });
 
+  test("019a: 导航含「球员」入口指向 /players", () => {
+    vi.mocked(useUser).mockReturnValue({
+      user: null,
+      loading: false,
+      refetch: vi.fn(),
+    });
+    render(<Header />);
+    expect(screen.getByRole("link", { name: "球员" })).toHaveAttribute(
+      "href",
+      "/players",
+    );
+  });
+
   test("shows skeleton while loading", () => {
     vi.mocked(useUser).mockReturnValue({
       user: null,
