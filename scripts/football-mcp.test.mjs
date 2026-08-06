@@ -288,7 +288,9 @@ test("AC-04: wrong credentials -> MCP_AUTH_FAILED, no infinite retry", async () 
 
 test("AC-10: missing credentials -> MCP_CREDENTIALS_NOT_CONFIGURED, public tools still work", async () => {
   const url = await startTestBackend();
-  startServer({ MCP_BACKEND_URL: url }); // 无 MCP_USERNAME/MCP_PASSWORD
+  // 显式清空凭据：本机系统环境变量可能已配置 MCP_USERNAME/MCP_PASSWORD
+  // （009 验收时设置），会污染"未配置凭据"场景
+  startServer({ MCP_BACKEND_URL: url, MCP_USERNAME: "", MCP_PASSWORD: "" });
   await request("initialize", {
     protocolVersion: "2024-11-05",
     capabilities: {},
