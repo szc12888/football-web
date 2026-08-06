@@ -34,6 +34,7 @@ export interface Match {
 }
 
 export interface MatchListFilters {
+  id?: number;
   tournamentId?: number;
   teamId?: number;
   status?: MatchStatus;

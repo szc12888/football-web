@@ -49,6 +49,13 @@ export class MatchService {
 
     const where: string[] = [];
     const params: Array<string | number> = [];
+    if (filters.id !== undefined) {
+      if (!Number.isInteger(filters.id) || filters.id < 1) {
+        throw invalidQuery("id 必须为正整数");
+      }
+      where.push("id = ?");
+      params.push(filters.id);
+    }
     if (filters.tournamentId !== undefined) {
       if (!Number.isFinite(filters.tournamentId) || filters.tournamentId < 1) {
         throw invalidQuery("tournamentId 必须为正整数");

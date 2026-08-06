@@ -180,6 +180,34 @@ test("GET /api/matches?teamId=1 hits home or away (AC-09)", async () => {
   }
 });
 
+test("GET /api/matches?id= filters by match id (012 AC-01)", async () => {
+  await startServer();
+  try {
+    const res = await fetch(`${baseUrl}/api/matches?id=83`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.data.length, 1);
+    assert.equal(body.data[0].id, 83);
+    assert.equal(body.pagination.total, 1);
+    // 不存在 id → 空列表
+    const missing = await fetch(`${baseUrl}/api/matches?id=99999`);
+    const missingBody = await missing.json();
+    assert.equal(missingBody.data.length, 0);
+    assert.equal(missingBody.pagination.total, 0);
+    // 非法 id → 400
+    const bad = await fetch(`${baseUrl}/api/matches?id=abc`);
+    assert.equal(bad.status, 400);
+    // 与其他过滤组合
+    const combo = await fetch(`${baseUrl}/api/matches?id=83&status=finished`);
+    assert.equal(combo.status, 200);
+    const comboBody = await combo.json();
+    assert.equal(comboBody.data.length, 1);
+    assert.equal(comboBody.data[0].status, "finished");
+  } finally {
+    stopServer();
+  }
+});
+
 test("GET /api/matches/:id 404 (AC-10)", async () => {
   await startServer();
   try {

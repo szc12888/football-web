@@ -127,6 +127,11 @@ paths:
       operationId: listMatches
       summary: 比赛列表
       parameters:
+        - name: id
+          in: query
+          description: 按比赛 ID 精确过滤（可选）
+          schema:
+            type: integer
         - name: tournamentId
           in: query
           schema:
