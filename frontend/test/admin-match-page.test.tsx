@@ -52,6 +52,7 @@ const matchRow = {
 
 const player = (id: number, teamId: number, name: string) => ({
   id,
+  tournamentId: 1,
   teamId,
   name,
   position: "MF" as const,
@@ -95,7 +96,13 @@ function mockFetchAdmin() {
               logoUrl: null,
               createdAt: "",
               tournaments: [],
-              players: [player(101, 1, "主队球员1")],
+              players: [
+                {
+                  tournamentId: 1,
+                  tournamentName: "示例超级杯",
+                  players: [player(101, 1, "主队球员1")],
+                },
+              ],
             },
           }),
         } as unknown as Response);
@@ -112,7 +119,13 @@ function mockFetchAdmin() {
               logoUrl: null,
               createdAt: "",
               tournaments: [],
-              players: [player(201, 2, "客队球员1")],
+              players: [
+                {
+                  tournamentId: 1,
+                  tournamentName: "示例超级杯",
+                  players: [player(201, 2, "客队球员1")],
+                },
+              ],
             },
           }),
         } as unknown as Response);

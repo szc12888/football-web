@@ -83,11 +83,13 @@ function TeamCard({
   team,
   form,
   role,
+  matchTournamentId,
   lineupStarters,
 }: {
   team: TeamDetail;
   form: FormItem[];
   role: "主队" | "客队";
+  matchTournamentId: number;
   lineupStarters: Player[];
 }) {
   const formClass: Record<FormItem["result"], string> = {
@@ -95,7 +97,10 @@ function TeamCard({
     平: "bg-slate-500 text-white",
     负: "bg-rose-600 text-white",
   };
-  const players = team.players ?? [];
+  const group = (team.players ?? []).find(
+    (g) => g.tournamentId === matchTournamentId,
+  );
+  const players = group?.players ?? [];
   const tournaments = team.tournaments ?? [];
   const teamName = team.name ?? "";
   return (
@@ -237,7 +242,7 @@ function TeamCard({
           </div>
           {players.length === 0 ? (
             <div className="rounded-xl border-1.5 border-dashed border-slate-300 px-3 py-5 text-center text-[13px] text-slate-400 dark:border-slate-600 dark:text-slate-500">
-              暂无球员数据
+              该赛事暂无球员名单
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -437,12 +442,14 @@ export default async function MatchDetailPage({
           team={home}
           form={homeForm}
           role="主队"
+          matchTournamentId={match.tournamentId}
           lineupStarters={homeLineup}
         />
         <TeamCard
           team={away}
           form={awayForm}
           role="客队"
+          matchTournamentId={match.tournamentId}
           lineupStarters={awayLineup}
         />
       </section>

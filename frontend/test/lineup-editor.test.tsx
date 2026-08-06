@@ -35,6 +35,7 @@ const makePlayer = (
   number = id % 100,
 ): Player => ({
   id,
+  tournamentId: 1,
   teamId,
   name,
   position,
@@ -57,7 +58,7 @@ const teamDetail = (id: number, players: Player[]): TeamDetail => ({
   logoUrl: null,
   createdAt: "",
   tournaments: [],
-  players,
+  players: [{ tournamentId: 1, tournamentName: "示例超级杯", players }],
 });
 
 type FetchOpts = {

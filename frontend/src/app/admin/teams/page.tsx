@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useUser } from "@/lib/auth-context";
 import { apiDelete } from "@/lib/api.client";
 import { ApiError } from "@/lib/api-error";
-import type { Player, Team } from "@/lib/types";
+import type { PlayerLinkRow, Team } from "@/lib/types";
 import { ErrorState } from "@/components/ErrorState";
 import { TeamFormModal } from "@/components/TeamFormModal";
 import { PlayerFormModal } from "@/components/PlayerFormModal";
@@ -13,10 +13,12 @@ import { focusRing } from "@/lib/focus-ring";
 
 type TeamModalState = { mode: "create" } | { mode: "edit"; team: Team } | null;
 type PlayerModalState =
-  { mode: "create"; teamId: number } | { mode: "edit"; player: Player } | null;
+  | { mode: "create"; teamId: number; teamName: string }
+  | { mode: "edit"; player: PlayerLinkRow }
+  | null;
 type ConfirmState =
   | { kind: "team"; team: Team }
-  | { kind: "player"; player: Player; teamId: number }
+  | { kind: "player"; player: PlayerLinkRow; teamId: number }
   | null;
 
 const smallBtn = `rounded-full border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 ${focusRing}`;
@@ -31,7 +33,9 @@ export default function AdminTeamsPage() {
   const [listError, setListError] = useState("");
 
   const [expandedId, setExpandedId] = useState<number | null>(null);
-  const [playersMap, setPlayersMap] = useState<Record<number, Player[]>>({});
+  const [playersMap, setPlayersMap] = useState<Record<number, PlayerLinkRow[]>>(
+    {},
+  );
   const [playersError, setPlayersError] = useState<Record<number, string>>({});
   const [loadingPlayerId, setLoadingPlayerId] = useState<number | null>(null);
 
@@ -70,7 +74,7 @@ export default function AdminTeamsPage() {
     try {
       const res = await fetch(`/api/players?teamId=${teamId}`);
       if (!res.ok) throw new Error();
-      const body = (await res.json()) as { data: Player[] };
+      const body = (await res.json()) as { data: PlayerLinkRow[] };
       setPlayersMap((prev) => ({ ...prev, [teamId]: body.data }));
       setPlayersError((prev) => {
         const next = { ...prev };
@@ -129,15 +133,17 @@ export default function AdminTeamsPage() {
         void fetchTeams();
       } else {
         const path = cascade
-          ? `/api/admin/players/${confirm.player.id}?cascade=1`
-          : `/api/admin/players/${confirm.player.id}`;
+          ? `/api/admin/players/${confirm.player.playerId}?cascade=1`
+          : `/api/admin/players/${confirm.player.playerId}`;
         const { player, teamId } = confirm;
         await apiDelete(path);
         setConfirm(null);
         setCascade(false);
         setPlayersMap((prev) => ({
           ...prev,
-          [teamId]: (prev[teamId] ?? []).filter((p) => p.id !== player.id),
+          [teamId]: (prev[teamId] ?? []).filter(
+            (p) => p.playerId !== player.playerId,
+          ),
         }));
         showToast("已删除球员", "success");
       }
@@ -253,7 +259,11 @@ export default function AdminTeamsPage() {
                       </span>
                       <button
                         onClick={() =>
-                          setPlayerModal({ mode: "create", teamId: team.id })
+                          setPlayerModal({
+                            mode: "create",
+                            teamId: team.id,
+                            teamName: team.name,
+                          })
                         }
                         className={`rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 ${focusRing}`}
                       >
@@ -288,9 +298,12 @@ export default function AdminTeamsPage() {
                       <div className="space-y-1.5">
                         {playersMap[team.id].map((p) => (
                           <div
-                            key={p.id}
+                            key={p.playerId}
                             className="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900"
                           >
+                            <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                              #{p.playerId}
+                            </span>
                             <span className="flex h-7 w-7 flex-none items-center justify-center rounded-lg border border-slate-200 bg-white font-mono text-xs font-bold tabular-nums text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">
                               {p.number}
                             </span>
@@ -364,7 +377,23 @@ export default function AdminTeamsPage() {
               ? playerModal.player.teamId
               : playerModal.teamId
           }
-          initial={playerModal.mode === "edit" ? playerModal.player : null}
+          teamName={
+            playerModal.mode === "edit"
+              ? playerModal.player.teamName
+              : playerModal.teamName
+          }
+          initial={
+            playerModal.mode === "edit"
+              ? {
+                  id: playerModal.player.playerId,
+                  teamId: playerModal.player.teamId,
+                  name: playerModal.player.name,
+                  position: playerModal.player.position,
+                  number: playerModal.player.number,
+                  isStarter: playerModal.player.isStarter,
+                }
+              : null
+          }
           onClose={() => setPlayerModal(null)}
           onSaved={() => {
             const teamId =

@@ -36,20 +36,30 @@ const redWolf = {
   ],
   players: [
     {
-      id: 1,
-      teamId: 1,
-      name: "阿力",
-      position: "GK",
-      number: 1,
-      createdAt: "",
-    },
-    {
-      id: 2,
-      teamId: 1,
-      name: "赵盾",
-      position: "DF",
-      number: 2,
-      createdAt: "",
+      tournamentId: 1,
+      tournamentName: "示例超级杯",
+      players: [
+        {
+          id: 1,
+          tournamentId: 1,
+          teamId: 1,
+          name: "阿力",
+          position: "GK",
+          number: 1,
+          isStarter: true,
+          createdAt: "",
+        },
+        {
+          id: 2,
+          tournamentId: 1,
+          teamId: 1,
+          name: "赵盾",
+          position: "DF",
+          number: 2,
+          isStarter: false,
+          createdAt: "",
+        },
+      ],
     },
   ],
 };
@@ -236,7 +246,7 @@ describe("matches/[id] page", () => {
       await Page({ params: Promise.resolve({ id: "1" }) }),
     );
     expect(container.textContent).toContain("红狼");
-    expect(screen.getAllByText("暂无球员数据").length).toBe(2);
+    expect(screen.getAllByText("该赛事暂无球员名单").length).toBe(2);
     expect(screen.getAllByText("暂无完赛记录").length).toBe(1);
   });
 
@@ -258,11 +268,50 @@ describe("matches/[id] page", () => {
     expect(screen.getByLabelText("2 比 1")).toBeInTheDocument();
   });
 
+  test("AC-10: 球队卡名单取该场比赛赛事的球员分组", async () => {
+    vi.mocked(apiGet)
+      .mockResolvedValueOnce(matchData())
+      .mockResolvedValueOnce({
+        data: {
+          ...redWolf,
+          players: [
+            ...redWolf.players,
+            {
+              tournamentId: 99,
+              tournamentName: "其他赛事",
+              players: [
+                {
+                  id: 50,
+                  tournamentId: 99,
+                  teamId: 1,
+                  name: "外赛事球员",
+                  position: "MF",
+                  number: 7,
+                  isStarter: true,
+                  createdAt: "",
+                },
+              ],
+            },
+          ],
+        },
+      })
+      .mockResolvedValueOnce({ data: blueEagle })
+      .mockResolvedValueOnce(formResponse(1))
+      .mockResolvedValueOnce(formResponse(2))
+      .mockResolvedValueOnce(lineupResponse());
+    const Page = (await import("@/app/matches/[id]/page")).default;
+    render(await Page({ params: Promise.resolve({ id: "1" }) }));
+    // 该赛事（tournamentId=1）名单球员显示
+    expect(screen.getByText("阿力")).toBeInTheDocument();
+    // 其他赛事分组不显示
+    expect(screen.queryByText("外赛事球员")).not.toBeInTheDocument();
+  });
+
   test("AC-F3: empty players shows placeholder", async () => {
     mockDetailFlow([{}, {}]);
     const Page = (await import("@/app/matches/[id]/page")).default;
     render(await Page({ params: Promise.resolve({ id: "1" }) }));
-    expect(screen.getByText("暂无球员数据")).toBeInTheDocument();
+    expect(screen.getByText("该赛事暂无球员名单")).toBeInTheDocument();
   });
 
   test("AC-22: scheduled match hides score", async () => {

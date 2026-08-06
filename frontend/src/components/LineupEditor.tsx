@@ -130,8 +130,14 @@ export function LineupEditor({
           { data: TeamDetail },
         ];
         setLineup(lineupBody.data);
-        setHome(homeBody.data.players ?? []);
-        setAway(awayBody.data.players ?? []);
+        const homeGroup = (homeBody.data.players ?? []).find(
+          (g) => g.tournamentId === match.tournamentId,
+        );
+        const awayGroup = (awayBody.data.players ?? []).find(
+          (g) => g.tournamentId === match.tournamentId,
+        );
+        setHome(homeGroup?.players ?? []);
+        setAway(awayGroup?.players ?? []);
         setTeamNames({
           home: homeBody.data.name ?? "",
           away: awayBody.data.name ?? "",
@@ -144,7 +150,7 @@ export function LineupEditor({
         setLoading(false);
       }
     },
-    [match.id, match.homeTeamId, match.awayTeamId],
+    [match.id, match.tournamentId, match.homeTeamId, match.awayTeamId],
   );
 
   useEffect(() => {

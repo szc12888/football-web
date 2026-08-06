@@ -48,22 +48,46 @@ const detail = {
   ],
   players: [
     {
-      id: 1,
-      teamId: 1,
-      name: "阿力",
-      position: "GK",
-      number: 1,
-      isStarter: true,
-      createdAt: "",
+      tournamentId: 1,
+      tournamentName: "示例超级杯",
+      players: [
+        {
+          id: 1,
+          tournamentId: 1,
+          teamId: 1,
+          name: "阿力",
+          position: "GK",
+          number: 1,
+          isStarter: true,
+          createdAt: "",
+        },
+        {
+          id: 2,
+          tournamentId: 1,
+          teamId: 1,
+          name: "赵盾",
+          position: "DF",
+          number: 2,
+          isStarter: false,
+          createdAt: "",
+        },
+      ],
     },
     {
-      id: 2,
-      teamId: 1,
-      name: "赵盾",
-      position: "DF",
-      number: 2,
-      isStarter: false,
-      createdAt: "",
+      tournamentId: 2,
+      tournamentName: "2026 世界杯",
+      players: [
+        {
+          id: 3,
+          tournamentId: 2,
+          teamId: 1,
+          name: "孙策",
+          position: "FW",
+          number: 9,
+          isStarter: true,
+          createdAt: "",
+        },
+      ],
     },
   ],
 };
@@ -79,27 +103,59 @@ describe("teams/[id] page", () => {
     expect(container.textContent).toContain("RED");
   });
 
-  test("AC-F1: shows player list grouped by position", async () => {
+  test("AC-F1: shows player list grouped by tournament (AC-10)", async () => {
     vi.mocked(apiGet).mockResolvedValueOnce({ data: detail });
     const Page = (await import("@/app/teams/[id]/page")).default;
     render(await Page({ params: Promise.resolve({ id: "1" }) }));
     expect(screen.getByText("球员名单")).toBeInTheDocument();
-    expect(screen.getByText("门将")).toBeInTheDocument();
-    expect(screen.getByText("后卫")).toBeInTheDocument();
+    // 组标题「赛事名 · N 人」
+    expect(screen.getByText("示例超级杯 · 2 人")).toBeInTheDocument();
+    expect(screen.getByText("2026 世界杯 · 1 人")).toBeInTheDocument();
     expect(screen.getByText("阿力")).toBeInTheDocument();
     expect(screen.getByText("赵盾")).toBeInTheDocument();
-    expect(screen.getByText("共 2 人")).toBeInTheDocument();
+    expect(screen.getByText("孙策")).toBeInTheDocument();
+    expect(screen.getByText("共 3 人")).toBeInTheDocument();
   });
 
-  test("013 AC-04: starters shown first, substitutes collapsible", async () => {
+  test("AC-10: 两个赛事组各显各自球员，无首发/替补分组", async () => {
     vi.mocked(apiGet).mockResolvedValueOnce({ data: detail });
     const Page = (await import("@/app/teams/[id]/page")).default;
     render(await Page({ params: Promise.resolve({ id: "1" }) }));
-    // 首发 1 人徽章 + 替补折叠标题
-    expect(screen.getByText("首发 1 人")).toBeInTheDocument();
-    expect(screen.getByText("替补 1 人")).toBeInTheDocument();
-    // 首发球员可见（阿力 isStarter），替补球员在 details 内
-    expect(screen.getByText("阿力")).toBeInTheDocument();
+    // 赛事组标题成对出现
+    expect(screen.getByText("示例超级杯 · 2 人")).toBeInTheDocument();
+    expect(screen.getByText("2026 世界杯 · 1 人")).toBeInTheDocument();
+    // 无首发/替补分组徽章与折叠标题
+    expect(screen.queryByText(/首发/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/替补/)).not.toBeInTheDocument();
+  });
+
+  test("AC-10: 无球员的赛事组不显示", async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce({
+      data: {
+        ...detail,
+        players: [
+          ...detail.players,
+          { tournamentId: 3, tournamentName: "空赛事", players: [] },
+        ],
+      },
+    });
+    const Page = (await import("@/app/teams/[id]/page")).default;
+    render(await Page({ params: Promise.resolve({ id: "1" }) }));
+    expect(screen.queryByText("空赛事")).not.toBeInTheDocument();
+    expect(screen.getByText("示例超级杯 · 2 人")).toBeInTheDocument();
+  });
+
+  test("AC-10: 组内球员徽章显示号码与位置缩写", async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce({ data: detail });
+    const Page = (await import("@/app/teams/[id]/page")).default;
+    const { container } = render(
+      await Page({ params: Promise.resolve({ id: "1" }) }),
+    );
+    // 位置缩写 GK/DF/FW 出现（组内不设分组标题，徽章带缩写）
+    expect(container.textContent).toContain("GK");
+    expect(container.textContent).toContain("DF");
+    expect(container.textContent).toContain("FW");
+    expect(container.textContent).toContain("9");
   });
 
   test("AC-F2: shows tournament chips linking to tournament page", async () => {

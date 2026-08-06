@@ -1,9 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { apiPatch, apiPost } from "@/lib/api.client";
 import { ApiError } from "@/lib/api-error";
-import type { Player, PlayerPosition } from "@/lib/types";
+import type {
+  Player,
+  PlayerPosition,
+  PlayerSearchItem,
+  Tournament,
+} from "@/lib/types";
 import { focusRing } from "@/lib/focus-ring";
 
 const POSITION_OPTIONS: Array<{ value: PlayerPosition; label: string }> = [
@@ -16,14 +21,21 @@ const POSITION_OPTIONS: Array<{ value: PlayerPosition; label: string }> = [
 const inputClass =
   "w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500";
 
+const SEARCH_DEBOUNCE_MS = 300;
+
 export function PlayerFormModal({
   teamId,
+  teamName,
   initial,
   onClose,
   onSaved,
 }: {
   teamId: number;
-  initial: Player | null;
+  teamName?: string;
+  initial: Pick<
+    Player,
+    "id" | "teamId" | "name" | "position" | "number" | "isStarter"
+  > | null;
   onClose: () => void;
   onSaved: (player: Player) => void;
 }) {
@@ -33,14 +45,79 @@ export function PlayerFormModal({
   );
   const [number, setNumber] = useState(initial ? String(initial.number) : "");
   const [isStarter, setIsStarter] = useState(initial?.isStarter ?? false);
+  const [tournamentId, setTournamentId] = useState<number | null>(null);
+  const [tournaments, setTournaments] = useState<Tournament[]>([]);
+  const [searchResults, setSearchResults] = useState<PlayerSearchItem[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [selectedArchive, setSelectedArchive] =
+    useState<PlayerSearchItem | null>(null);
+  const [showOptions, setShowOptions] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (initial) return;
+    let cancelled = false;
+    fetch("/api/tournaments?pageSize=100")
+      .then((res) => (res.ok ? res.json() : { data: [] }))
+      .then((body: { data: Tournament[] }) => {
+        if (!cancelled) setTournaments(body.data);
+      })
+      .catch(() => {
+        if (!cancelled) setTournaments([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initial]);
+
+  /* eslint-disable react-hooks/set-state-in-effect -- 防抖搜索需要同步重置搜索结果 */
+  useEffect(() => {
+    if (initial || selectedArchive) {
+      setSearchResults([]);
+      setSearching(false);
+      return;
+    }
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setSearchResults([]);
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    const timer = setTimeout(() => {
+      fetch(`/api/players?q=${encodeURIComponent(trimmed)}`)
+        .then((res) => (res.ok ? res.json() : { data: [] }))
+        .then((body: { data: PlayerSearchItem[] }) =>
+          setSearchResults(body.data),
+        )
+        .catch(() => setSearchResults([]))
+        .finally(() => setSearching(false));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [name, selectedArchive, initial]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  const pickArchive = (item: PlayerSearchItem) => {
+    setSelectedArchive(item);
+    setName(item.name);
+    setShowOptions(false);
+  };
+
+  const pickNew = () => {
+    setSelectedArchive(null);
+    setShowOptions(false);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {
       setError("请输入球员姓名");
+      return;
+    }
+    if (!initial && tournamentId === null) {
+      setError("请选择参赛赛事");
       return;
     }
     const num = Number(number);
@@ -64,11 +141,13 @@ export function PlayerFormModal({
         );
       } else {
         body = await apiPost<{ data: Player }>("/api/admin/players", {
+          tournamentId,
           teamId,
           name: trimmed,
           position,
           number: num,
           isStarter,
+          ...(selectedArchive ? { playerId: selectedArchive.id } : {}),
         });
       }
       onSaved(body.data);
@@ -98,7 +177,12 @@ export function PlayerFormModal({
           </h2>
           {initial && (
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              所属球队不可变更
+              所属球队与赛事不可变更
+            </p>
+          )}
+          {!initial && teamName && (
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              所属队伍：{teamName}（不可变更）
             </p>
           )}
         </div>
@@ -113,6 +197,35 @@ export function PlayerFormModal({
                 {error}
               </p>
             )}
+            {!initial && (
+              <div>
+                <label
+                  htmlFor="player-tournament"
+                  className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  参赛赛事
+                </label>
+                <select
+                  id="player-tournament"
+                  value={tournamentId ?? ""}
+                  onChange={(e) =>
+                    setTournamentId(
+                      e.target.value === "" ? null : Number(e.target.value),
+                    )
+                  }
+                  className={`${inputClass} ${focusRing}`}
+                >
+                  <option value="" disabled>
+                    {tournaments.length === 0 ? "加载赛事中..." : "请选择赛事"}
+                  </option>
+                  {tournaments.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} · {t.year}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div>
               <label
                 htmlFor="player-name"
@@ -123,10 +236,92 @@ export function PlayerFormModal({
               <input
                 id="player-name"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="如：张三"
-                className={`${inputClass} ${focusRing}`}
+                disabled={initial !== null}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setSelectedArchive(null);
+                  setShowOptions(true);
+                }}
+                onFocus={() => setShowOptions(true)}
+                onBlur={() => {
+                  setTimeout(() => setShowOptions(false), 150);
+                }}
+                placeholder={
+                  initial ? name : "输入名字搜索已有档案，或直接输入新名字"
+                }
+                className={`${inputClass} ${focusRing} ${initial ? "opacity-60" : ""}`}
               />
+              {!initial && showOptions && (
+                <div className="mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                  {searching && (
+                    <p className="border-b border-slate-100 px-3.5 py-2.5 text-[12px] text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                      搜索中...
+                    </p>
+                  )}
+                  {!searching &&
+                    searchResults.length === 0 &&
+                    name.trim() !== "" && (
+                      <p className="border-b border-slate-100 px-3.5 py-2.5 text-[12px] text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                        未找到同名档案
+                      </p>
+                    )}
+                  {searchResults.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        pickArchive(item);
+                      }}
+                      className="block w-full border-b border-slate-100 px-3.5 py-2.5 text-left transition-colors hover:bg-emerald-50 dark:border-slate-800 dark:hover:bg-emerald-500/10"
+                    >
+                      <span className="block text-[13px] font-semibold text-slate-900 dark:text-white">
+                        {item.name}
+                      </span>
+                      {item.summary.length === 0 ? (
+                        <span className="mt-0.5 block text-[11px] text-slate-400 dark:text-slate-500">
+                          暂无参赛记录
+                        </span>
+                      ) : (
+                        <span className="mt-0.5 line-clamp-3 block">
+                          {item.summary.slice(0, 3).map((s, i) => (
+                            <span
+                              key={i}
+                              className="block text-[11px] text-slate-500 dark:text-slate-400"
+                            >
+                              {s.tournamentName}/{s.teamName} #{s.number}{" "}
+                              {s.position}
+                            </span>
+                          ))}
+                          {item.summary.length > 3 && (
+                            <span className="block text-[11px] text-slate-400 dark:text-slate-500">
+                              …共 {item.summary.length} 项参赛记录
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      pickNew();
+                    }}
+                    className="flex w-full items-center gap-2 bg-emerald-50 px-3.5 py-2.5 text-left transition-colors hover:bg-emerald-100 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20"
+                  >
+                    <span
+                      className="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white"
+                      aria-hidden="true"
+                    >
+                      +
+                    </span>
+                    <span className="text-[13px] font-semibold text-emerald-700 dark:text-emerald-400">
+                      新增球员（创建新档案）
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
             <div>
               <label

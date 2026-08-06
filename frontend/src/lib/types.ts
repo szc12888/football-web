@@ -98,7 +98,9 @@ export interface BracketRound {
 export type PlayerPosition = "GK" | "DF" | "MF" | "FW";
 
 export interface Player {
+  /** 全局档案 id */
   id: number;
+  tournamentId: number;
   teamId: number;
   name: string;
   position: PlayerPosition;
@@ -107,9 +109,47 @@ export interface Player {
   createdAt: string;
 }
 
+/** GET /api/teams/:id 的 players 字段：按赛事分组的名单 */
+export interface TeamPlayerGroup {
+  tournamentId: number;
+  tournamentName: string;
+  players: Player[];
+}
+
 export interface TeamDetail extends Team {
   tournaments: Tournament[];
-  players: Player[];
+  players: TeamPlayerGroup[];
+}
+
+/** GET /api/players?teamId= 关联行（不去重），admin 球员列表数据源 */
+export interface PlayerLinkRow {
+  playerId: number;
+  tournamentId: number;
+  tournamentName: string;
+  teamId: number;
+  teamName: string;
+  name: string;
+  number: number;
+  position: PlayerPosition;
+  isStarter: boolean;
+}
+
+/** 档案参赛摘要条目 */
+export interface PlayerSummaryEntry {
+  tournamentId: number;
+  tournamentName: string;
+  teamId: number;
+  teamName: string;
+  number: number;
+  position: PlayerPosition;
+  isStarter: boolean;
+}
+
+/** GET /api/players?q= 搜索结果：全局档案 + 完整参赛摘要 */
+export interface PlayerSearchItem {
+  id: number;
+  name: string;
+  summary: PlayerSummaryEntry[];
 }
 
 export interface MatchLineup {

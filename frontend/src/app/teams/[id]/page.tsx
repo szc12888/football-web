@@ -10,55 +10,38 @@ import { Skeleton } from "@/components/Skeleton";
 import { focusRing } from "@/lib/focus-ring";
 
 const POSITION_ORDER: PlayerPosition[] = ["GK", "DF", "MF", "FW"];
-const POSITION_LABELS: Record<PlayerPosition, string> = {
-  GK: "门将",
-  DF: "后卫",
-  MF: "中场",
-  FW: "前锋",
-};
 
-function PlayerGrid({
-  groups,
-}: {
-  groups: Array<{ pos: PlayerPosition; players: Player[] }>;
-}) {
+function sortPlayers(players: Player[]): Player[] {
+  return [...players].sort(
+    (a, b) =>
+      POSITION_ORDER.indexOf(a.position) - POSITION_ORDER.indexOf(b.position) ||
+      a.number - b.number,
+  );
+}
+
+function PlayerBadges({ players }: { players: Player[] }) {
   return (
-    <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-      {groups.map((group) => (
+    <div className="flex flex-wrap gap-2">
+      {sortPlayers(players).map((p) => (
         <div
-          key={group.pos}
-          className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800"
+          key={p.id}
+          className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-2 pr-3 hover:border-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-emerald-500"
         >
-          <div className="flex items-baseline gap-2 border-b border-slate-200 bg-white px-3.5 py-2.5 dark:border-slate-700 dark:bg-slate-900">
-            <span className="text-sm font-semibold text-slate-900 dark:text-white">
-              {POSITION_LABELS[group.pos]}
-            </span>
-            <span className="font-mono text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              {group.pos}
-            </span>
-            <span className="ml-auto text-[11px] text-slate-400 dark:text-slate-500">
-              {group.players.length}
-            </span>
-          </div>
-          {group.players.map((p) => (
-            <div
-              key={p.id}
-              className="flex items-center gap-2.5 border-b border-slate-200 px-3.5 py-2 last:border-b-0 hover:bg-white dark:border-slate-700 dark:hover:bg-slate-900"
-            >
-              <span
-                className={`flex h-[27px] w-[27px] flex-none items-center justify-center rounded-lg font-mono text-xs font-semibold tabular-nums ${
-                  p.position === "GK"
-                    ? "border border-emerald-600/30 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400"
-                    : "border border-slate-200 bg-white text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400"
-                }`}
-              >
-                {p.number}
-              </span>
-              <span className="text-sm font-medium text-slate-900 dark:text-white">
-                {p.name}
-              </span>
-            </div>
-          ))}
+          <span
+            className={`flex h-7 w-7 flex-none items-center justify-center rounded-lg font-mono text-xs font-bold tabular-nums ${
+              p.position === "GK"
+                ? "border border-emerald-600/30 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400"
+                : "border border-slate-200 bg-white text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400"
+            }`}
+          >
+            {p.number}
+          </span>
+          <span className="text-[13px] font-medium text-slate-900 dark:text-white">
+            {p.name}
+          </span>
+          <span className="flex-none rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+            {p.position}
+          </span>
         </div>
       ))}
     </div>
@@ -81,16 +64,13 @@ export default async function TeamDetailPage({
     if (err instanceof ApiError && err.status === 404) notFound();
     throw err;
   }
-  const players = team.players ?? [];
+  const playerGroups = team.players ?? [];
   const tournaments = team.tournaments ?? [];
   const teamName = team.name ?? "";
-  const starters = players.filter((p) => p.isStarter);
-  const subs = players.filter((p) => !p.isStarter);
-  const groupsOf = (list: typeof players) =>
-    POSITION_ORDER.map((pos) => ({
-      pos,
-      players: list.filter((p) => p.position === pos),
-    })).filter((g) => g.players.length > 0);
+  const totalPlayers = playerGroups.reduce(
+    (sum, group) => sum + group.players.length,
+    0,
+  );
 
   return (
     <main className="mx-auto max-w-[1120px] px-5 pb-12 sm:px-6">
@@ -144,7 +124,7 @@ export default async function TeamDetailPage({
                 </span>
               </div>
               <p className="mt-1 text-[13px] text-slate-500 dark:text-slate-400">
-                {players.length} 名球员 · 参赛 {tournaments.length} 项赛事
+                {totalPlayers} 名球员 · 参赛 {tournaments.length} 项赛事
               </p>
             </div>
             <div className="flex-none">
@@ -180,11 +160,11 @@ export default async function TeamDetailPage({
             球员名单
           </h2>
           <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-0.5 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
-            共 {players.length} 人
+            共 {totalPlayers} 人
           </span>
         </div>
         <div className="px-5 pb-6 pt-3.5">
-          {players.length === 0 ? (
+          {totalPlayers === 0 ? (
             <div className="px-4 py-11 text-center">
               <div
                 className="mx-auto mb-3.5 flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-700 dark:bg-slate-800"
@@ -212,37 +192,24 @@ export default async function TeamDetailPage({
               </p>
             </div>
           ) : (
-            <div className="space-y-5">
-              <div>
-                <div className="mb-2 flex items-center gap-2">
-                  <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-semibold text-white">
-                    首发 {starters.length} 人
-                  </span>
-                  <span className="text-[12px] text-slate-400 dark:text-slate-500">
-                    小组赛首战首发阵容
-                  </span>
-                </div>
-                <PlayerGrid groups={groupsOf(starters)} />
-              </div>
-              {subs.length > 0 && (
-                <details className="group">
-                  <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:border-emerald-600 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-emerald-500 [&::-webkit-details-marker]:hidden">
-                    <span className="rounded-full bg-slate-500 px-2.5 py-0.5 text-xs font-semibold text-white">
-                      替补 {subs.length} 人
-                    </span>
-                    点击展开
-                    <span
-                      aria-hidden="true"
-                      className="ml-auto transition-transform group-open:rotate-180"
-                    >
-                      ▾
-                    </span>
-                  </summary>
-                  <div className="mt-3">
-                    <PlayerGrid groups={groupsOf(subs)} />
+            <div className="space-y-4">
+              {playerGroups
+                .filter((group) => group.players.length > 0)
+                .map((group) => (
+                  <div
+                    key={group.tournamentId}
+                    className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800"
+                  >
+                    <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-700 dark:bg-slate-900">
+                      <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                        {group.tournamentName} · {group.players.length} 人
+                      </span>
+                    </div>
+                    <div className="p-3.5">
+                      <PlayerBadges players={group.players} />
+                    </div>
                   </div>
-                </details>
-              )}
+                ))}
             </div>
           )}
         </div>

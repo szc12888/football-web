@@ -1,8 +1,8 @@
-import { describe, test, expect, vi, beforeEach } from "vitest";
+﻿import { describe, test, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api-error";
-import type { Player, Team } from "@/lib/types";
+import type { Player, PlayerLinkRow, Team } from "@/lib/types";
 
 vi.mock("@/lib/auth-context", () => ({ useUser: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -47,6 +47,7 @@ const team = (id: number, name: string, shortName: string): Team => ({
 
 const player = (id: number, teamId: number, name: string): Player => ({
   id,
+  tournamentId: 1,
   teamId,
   name,
   position: "MF",
@@ -55,37 +56,101 @@ const player = (id: number, teamId: number, name: string): Player => ({
   createdAt: "",
 });
 
+const linkRow = (
+  playerId: number,
+  teamId: number,
+  name: string,
+): PlayerLinkRow => ({
+  playerId,
+  tournamentId: 1,
+  tournamentName: "示例超级杯",
+  teamId,
+  teamName: "红狼",
+  name,
+  number: playerId % 100,
+  position: "MF",
+  isStarter: true,
+});
+
 const teams = [team(1, "红狼", "RED"), team(2, "蓝鹰", "BLU")];
-const teamPlayers = [player(101, 1, "张三"), player(102, 1, "李四")];
+const teamPlayers = [linkRow(101, 1, "张三"), linkRow(102, 1, "李四")];
+
+const tournaments = [
+  { id: 1, name: "示例超级杯", year: "2026", country: "CN", createdAt: "" },
+  { id: 2, name: "2026 世界杯", year: "2026", country: "US", createdAt: "" },
+];
 
 function mockFetchAdmin() {
-  vi.spyOn(globalThis, "fetch").mockImplementation(
-    (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.startsWith("/api/teams?")) {
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          json: async () => ({
-            data: teams,
-            pagination: { page: 1, pageSize: 100, total: 2 },
-          }),
-        } as unknown as Response);
-      }
-      if (url.startsWith("/api/players?teamId=1")) {
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          json: async () => ({ data: teamPlayers }),
-        } as unknown as Response);
-      }
+  const spy = vi.spyOn(globalThis, "fetch");
+  spy.mockImplementation((input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.startsWith("/api/teams?")) {
       return Promise.resolve({
-        ok: false,
-        status: 404,
-        json: async () => ({}),
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: teams,
+          pagination: { page: 1, pageSize: 100, total: 2 },
+        }),
       } as unknown as Response);
-    },
-  );
+    }
+    if (url.startsWith("/api/players?teamId=1")) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: teamPlayers }),
+      } as unknown as Response);
+    }
+    if (url.startsWith("/api/players?q=")) {
+      const query = decodeURIComponent(url.split("q=")[1] ?? "");
+      const matches =
+        query === "张三"
+          ? [
+              {
+                id: 101,
+                name: "张三",
+                summary: [
+                  {
+                    tournamentId: 1,
+                    tournamentName: "示例超级杯",
+                    teamId: 1,
+                    teamName: "红狼",
+                    number: 8,
+                    position: "MF",
+                    isStarter: true,
+                  },
+                  {
+                    tournamentId: 2,
+                    tournamentName: "2026 世界杯",
+                    teamId: 1,
+                    teamName: "红狼",
+                    number: 10,
+                    position: "FW",
+                    isStarter: false,
+                  },
+                ],
+              },
+            ]
+          : [];
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: matches }),
+      } as unknown as Response);
+    }
+    if (url.startsWith("/api/tournaments")) {
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: tournaments }),
+      } as unknown as Response);
+    }
+    return Promise.resolve({
+      ok: false,
+      status: 404,
+      json: async () => ({}),
+    } as unknown as Response);
+  });
 }
 
 async function renderPage() {
@@ -205,7 +270,7 @@ describe("admin/teams 球队 CRUD（015 AC-02..AC-05）", () => {
 });
 
 describe("admin/teams 球员 CRUD（015 AC-06..AC-08）", () => {
-  test("展开球队显示球员列表", async () => {
+  test("展开球队显示球员列表（含档案 id 角标，AC-11）", async () => {
     await renderPage();
     await userEvent.click(
       screen.getByRole("button", { name: "查看 红狼 球员" }),
@@ -213,9 +278,11 @@ describe("admin/teams 球员 CRUD（015 AC-06..AC-08）", () => {
 
     expect(await screen.findByText("张三")).toBeInTheDocument();
     expect(screen.getByText("李四")).toBeInTheDocument();
+    expect(screen.getByText("#101")).toBeInTheDocument();
+    expect(screen.getByText("#102")).toBeInTheDocument();
   });
 
-  test("添加球员成功：POST body 含 teamId 并刷新球员列表", async () => {
+  test("添加球员成功（选「新增球员」新建档案）：POST body 含 tournamentId 且无 playerId", async () => {
     mockedApiPost.mockResolvedValue({
       data: player(103, 1, "王五"),
     });
@@ -225,20 +292,105 @@ describe("admin/teams 球员 CRUD（015 AC-06..AC-08）", () => {
     await screen.findByText("张三");
 
     await user.click(screen.getByRole("button", { name: "添加球员" }));
+    await user.selectOptions(screen.getByLabelText("参赛赛事"), "1");
     await user.type(screen.getByLabelText("姓名"), "王五");
+    // combobox 出现「新增球员（创建新档案）」固定项
+    await screen.findByRole("button", {
+      name: /新增球员（创建新档案）/,
+    });
+    await user.click(
+      screen.getByRole("button", { name: /新增球员（创建新档案）/ }),
+    );
     await user.selectOptions(screen.getByLabelText("位置"), "FW");
     await user.type(screen.getByLabelText("号码"), "9");
     await user.click(screen.getByRole("button", { name: "创建球员" }));
 
     await waitFor(() => expect(mockedApiPost).toHaveBeenCalledTimes(1));
-    expect(mockedApiPost).toHaveBeenCalledWith("/api/admin/players", {
+    const posted = mockedApiPost.mock.calls[0][1] as Record<string, unknown>;
+    expect(posted).toMatchObject({
+      tournamentId: 1,
       teamId: 1,
       name: "王五",
       position: "FW",
       number: 9,
       isStarter: false,
     });
+    expect(posted).not.toHaveProperty("playerId");
     expect(await screen.findByText("已添加球员")).toBeInTheDocument();
+  });
+
+  test("combobox：输入名字列出同名档案 + 参赛摘要（AC-11）", async () => {
+    mockedApiPost.mockResolvedValue({ data: player(103, 1, "张三") });
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(screen.getByRole("button", { name: "查看 红狼 球员" }));
+    await screen.findByText("张三");
+
+    await user.click(screen.getByRole("button", { name: "添加球员" }));
+    const nameInput = screen.getByLabelText("姓名");
+    await user.type(nameInput, "张三");
+
+    // 防抖搜索后列出档案项 + 底部固定「新增球员」项
+    expect(
+      await screen.findByRole("button", { name: /新增球员（创建新档案）/ }),
+    ).toBeInTheDocument();
+    // 等待防抖搜索完成，档案项出现（按名字开头精确匹配，排除「编辑球员 张三」按钮）
+    const archive = await screen.findByRole("button", { name: /^张三/ });
+    expect(archive).toBeInTheDocument();
+    // 摘要：赛事/队伍 #号码 位置
+    expect(archive.textContent).toContain("示例超级杯/红狼 #8 MF");
+    expect(archive.textContent).toContain("2026 世界杯/红狼 #10 FW");
+  });
+
+  test("combobox：选已有档案提交带 playerId（只建关联行，AC-11）", async () => {
+    mockedApiPost.mockResolvedValue({ data: player(101, 1, "张三") });
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(screen.getByRole("button", { name: "查看 红狼 球员" }));
+    await screen.findByText("张三");
+
+    await user.click(screen.getByRole("button", { name: "添加球员" }));
+    await user.selectOptions(screen.getByLabelText("参赛赛事"), "1");
+    await user.type(screen.getByLabelText("姓名"), "张三");
+    await screen.findByRole("button", { name: /新增球员（创建新档案）/ });
+    // 选档案项（排除底部新增项与「编辑球员 张三」按钮）
+    const archive = await screen.findByRole("button", { name: /^张三/ });
+    await user.click(archive);
+    // 选档案后输入框回填档案名，combobox 收起
+    expect(
+      screen.queryByRole("button", { name: /新增球员（创建新档案）/ }),
+    ).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("号码"), "8");
+    await user.click(screen.getByRole("button", { name: "创建球员" }));
+
+    await waitFor(() => expect(mockedApiPost).toHaveBeenCalledTimes(1));
+    expect(mockedApiPost).toHaveBeenCalledWith("/api/admin/players", {
+      tournamentId: 1,
+      teamId: 1,
+      name: "张三",
+      position: "MF",
+      number: 8,
+      isStarter: false,
+      playerId: 101,
+    });
+    expect(await screen.findByText("已添加球员")).toBeInTheDocument();
+  });
+
+  test("combobox：无结果时只显示「新增球员」项", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(screen.getByRole("button", { name: "查看 红狼 球员" }));
+    await screen.findByText("张三");
+
+    await user.click(screen.getByRole("button", { name: "添加球员" }));
+    await user.type(screen.getByLabelText("姓名"), "查无此人");
+
+    expect(
+      await screen.findByRole("button", { name: /新增球员（创建新档案）/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /查无此人/ }),
+    ).not.toBeInTheDocument();
   });
 
   test("添加球员 409 PLAYER_NUMBER_TAKEN 弹窗显示错误", async () => {
@@ -251,7 +403,12 @@ describe("admin/teams 球员 CRUD（015 AC-06..AC-08）", () => {
     await screen.findByText("张三");
 
     await user.click(screen.getByRole("button", { name: "添加球员" }));
+    await user.selectOptions(screen.getByLabelText("参赛赛事"), "1");
     await user.type(screen.getByLabelText("姓名"), "王五");
+    await screen.findByRole("button", { name: /新增球员（创建新档案）/ });
+    await user.click(
+      screen.getByRole("button", { name: /新增球员（创建新档案）/ }),
+    );
     await user.type(screen.getByLabelText("号码"), "8");
     await user.click(screen.getByRole("button", { name: "创建球员" }));
 
