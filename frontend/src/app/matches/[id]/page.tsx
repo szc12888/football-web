@@ -11,6 +11,7 @@ import type {
 } from "@/lib/types";
 import { StatusBadge } from "@/components/StatusBadge";
 import { FavoriteButton } from "@/components/FavoriteButton";
+import { MatchAdminPanel } from "@/components/MatchAdminPanel";
 import { PredictSection } from "@/components/PredictSection";
 import { CommentSection } from "@/components/CommentSection";
 import { formatKickoffAt } from "@/lib/format";
@@ -334,7 +335,10 @@ export default async function MatchDetailPage({
         <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-600 to-emerald-500" />
         <div className="mb-4 flex items-center justify-between">
           <StatusBadge status={match.status} />
-          <FavoriteButton type="match" targetId={match.id} />
+          <div className="flex items-center gap-2">
+            <MatchAdminPanel match={match} />
+            <FavoriteButton type="match" targetId={match.id} />
+          </div>
         </div>
         <div className="flex items-center justify-center gap-6 py-1 sm:gap-10">
           <Link

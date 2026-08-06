@@ -71,6 +71,22 @@ type FetchOpts = {
 function mockFetchEditor(opts: FetchOpts = {}) {
   vi.spyOn(globalThis, "fetch").mockImplementation(
     (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        // 017c：AddPlayerForm 添加球员
+        return Promise.resolve({
+          ok: true,
+          status: 201,
+          json: async () => ({
+            data: makePlayer(
+              999,
+              Number(new URL(String(input)).searchParams.get("x") ?? 1),
+              "新球员",
+              "DF",
+              30,
+            ),
+          }),
+        } as unknown as Response);
+      }
       if (init?.method === "PUT") {
         const putStatus = opts.putStatus ?? 200;
         return Promise.resolve({
@@ -277,5 +293,80 @@ describe("LineupEditor 编辑首发（014 AC-06）", () => {
 
     expect(await screen.findByText("加载首发信息失败")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "重试" })).toBeInTheDocument();
+  });
+});
+
+describe("LineupEditor 添加球员（017c）", () => {
+  test("空队显示添加球员入口，提交后出现在名单并可勾选首发", async () => {
+    mockFetchEditor();
+    // 让两队球员为空（teamDetail 返回空）
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      (input: RequestInfo | URL, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          return Promise.resolve({
+            ok: true,
+            status: 201,
+            json: async () => ({
+              data: makePlayer(999, 1, "新球员", "DF", 30),
+            }),
+          } as unknown as Response);
+        }
+        const url = String(input);
+        if (url.endsWith("/api/matches/1/lineup")) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              data: { starters: [], matchStatus: "scheduled" },
+            }),
+          } as unknown as Response);
+        }
+        if (url === "/api/teams/1" || url === "/api/teams/2") {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              data: teamDetail(url === "/api/teams/1" ? 1 : 2, []),
+            }),
+          } as unknown as Response);
+        }
+        return Promise.resolve({
+          ok: false,
+          status: 404,
+          json: async () => ({}),
+        } as unknown as Response);
+      },
+    );
+    render(
+      <LineupEditor match={makeMatch()} onClose={vi.fn()} onSaved={vi.fn()} />,
+    );
+
+    const addButtons = await screen.findAllByRole("button", {
+      name: "+ 添加球员",
+    });
+    await userEvent.click(addButtons[0]);
+
+    await userEvent.type(screen.getByLabelText("球员姓名"), "新球员");
+    await userEvent.type(screen.getByLabelText("号码"), "30");
+    await userEvent.click(screen.getByRole("button", { name: "添加球员" }));
+
+    expect(
+      await screen.findByRole("checkbox", { name: "选择 新球员" }),
+    ).toBeInTheDocument();
+    // POST 带比赛赛事 + 该队
+    const postCall = vi
+      .mocked(globalThis.fetch)
+      .mock.calls.find(([, init]) => init?.method === "POST");
+    expect(postCall?.[0]).toBe("/api/admin/players");
+    expect(JSON.parse(String(postCall?.[1]?.body))).toEqual(
+      expect.objectContaining({
+        tournamentId: 1,
+        teamId: 1,
+        name: "新球员",
+        number: 30,
+        position: "MF",
+        isStarter: false,
+      }),
+    );
   });
 });

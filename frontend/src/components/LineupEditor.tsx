@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { apiPut } from "@/lib/api.client";
+import { apiPost, apiPut } from "@/lib/api.client";
 import { ApiError } from "@/lib/api-error";
 import type { Match, MatchLineup, Player, TeamDetail } from "@/lib/types";
 import { ErrorState } from "@/components/ErrorState";
@@ -9,20 +9,160 @@ import { focusRing } from "@/lib/focus-ring";
 
 const MAX_STARTERS = 11;
 
+const POSITIONS = ["GK", "DF", "MF", "FW"] as const;
+
+/** 内联"添加球员"小表单：自动绑定当前比赛赛事 + 该队。 */
+function AddPlayerForm({
+  tournamentId,
+  teamId,
+  onAdded,
+}: {
+  tournamentId: number;
+  teamId: number;
+  onAdded: (p: Player) => void;
+}) {
+  const [name, setName] = useState("");
+  const [position, setPosition] = useState<(typeof POSITIONS)[number]>("MF");
+  const [number, setNumber] = useState("");
+  const [isStarter, setIsStarter] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = async () => {
+    if (busy) return;
+    const trimmed = name.trim();
+    const num = Number(number);
+    if (!trimmed) {
+      setError("请输入球员姓名");
+      return;
+    }
+    if (!Number.isInteger(num) || num < 1 || num > 99) {
+      setError("号码须为 1-99 的整数");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const body = await apiPost<{ data: Player }>("/api/admin/players", {
+        tournamentId,
+        teamId,
+        name: trimmed,
+        position,
+        number: num,
+        isStarter,
+      });
+      onAdded(body.data);
+      setName("");
+      setNumber("");
+      setIsStarter(false);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "PLAYER_NUMBER_TAKEN") {
+        setError("该队此号码已被占用");
+      } else {
+        setError(
+          err instanceof ApiError || err instanceof Error
+            ? err.message
+            : "网络错误，请重试",
+        );
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-2 space-y-2 rounded-xl border border-emerald-600/30 bg-emerald-50/50 p-3 dark:border-emerald-500/30 dark:bg-emerald-500/5">
+      {error && (
+        <p
+          role="alert"
+          className="text-[12px] font-medium text-rose-600 dark:text-rose-400"
+        >
+          {error}
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <input
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            setError("");
+          }}
+          placeholder="球员姓名"
+          aria-label="球员姓名"
+          maxLength={100}
+          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] focus:border-emerald-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-white"
+        />
+        <div className="grid grid-cols-3 gap-2">
+          <select
+            value={position}
+            onChange={(e) =>
+              setPosition(e.target.value as (typeof POSITIONS)[number])
+            }
+            aria-label="位置"
+            className="rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-[13px] focus:border-emerald-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-white"
+          >
+            {POSITIONS.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+          <input
+            value={number}
+            onChange={(e) => {
+              setNumber(e.target.value);
+              setError("");
+            }}
+            placeholder="号码"
+            aria-label="号码"
+            inputMode="numeric"
+            maxLength={2}
+            className="rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-[13px] focus:border-emerald-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-white"
+          />
+          <label className="flex cursor-pointer items-center justify-center gap-1 text-[12px] font-medium text-slate-600 dark:text-slate-300">
+            <input
+              type="checkbox"
+              checked={isStarter}
+              onChange={(e) => setIsStarter(e.target.checked)}
+              className="accent-emerald-600"
+            />
+            首发
+          </label>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={() => void submit()}
+        disabled={busy}
+        className={`w-full rounded-full bg-emerald-600 px-3 py-1.5 text-[13px] font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 ${focusRing}`}
+      >
+        {busy ? "添加中..." : "添加球员"}
+      </button>
+    </div>
+  );
+}
+
 function PlayerGroup({
   title,
   players,
   selected,
   locked,
   onToggle,
+  tournamentId,
+  teamId,
+  onPlayerAdded,
 }: {
   title: string;
   players: Player[];
   selected: ReadonlySet<number>;
   locked: boolean;
   onToggle: (id: number) => void;
+  tournamentId: number;
+  teamId: number;
+  onPlayerAdded: (p: Player) => void;
 }) {
   const count = players.filter((p) => selected.has(p.id)).length;
+  const [adding, setAdding] = useState(false);
   return (
     <fieldset>
       <legend className="flex items-center gap-2 text-[13px] font-semibold text-slate-700 dark:text-slate-300">
@@ -79,6 +219,28 @@ function PlayerGroup({
               </label>
             );
           })}
+        </div>
+      )}
+      {!locked && (
+        <div className="mt-2">
+          {adding ? (
+            <AddPlayerForm
+              tournamentId={tournamentId}
+              teamId={teamId}
+              onAdded={(p) => {
+                onPlayerAdded(p);
+                setAdding(false);
+              }}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className={`rounded-full border border-emerald-600/50 px-3 py-1.5 text-[13px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 dark:border-emerald-500/40 dark:text-emerald-400 dark:hover:bg-emerald-500/10 ${focusRing}`}
+            >
+              + 添加球员
+            </button>
+          )}
         </div>
       )}
     </fieldset>
@@ -275,6 +437,9 @@ export function LineupEditor({
                 selected={selected}
                 locked={locked}
                 onToggle={togglePlayer}
+                tournamentId={match.tournamentId}
+                teamId={match.homeTeamId}
+                onPlayerAdded={(p) => setHome((prev) => [...prev, p])}
               />
               <PlayerGroup
                 title={`客队 · ${teamNames.away}`}
@@ -282,6 +447,9 @@ export function LineupEditor({
                 selected={selected}
                 locked={locked}
                 onToggle={togglePlayer}
+                tournamentId={match.tournamentId}
+                teamId={match.awayTeamId}
+                onPlayerAdded={(p) => setAway((prev) => [...prev, p])}
               />
             </div>
             <div className="flex gap-2.5 border-t border-slate-200 px-5 py-4 dark:border-slate-800">
