@@ -222,3 +222,69 @@ test("AC-07: seed idempotent across two starts", async () => {
     } catch {}
   }
 });
+
+test("AC-09: legacy db (011-era) upgrades on startup", async () => {
+  // 模拟 013 之前的旧库：players 表无 is_starter 列（matches 已带 penalty 列，
+  // 即 011 之后 013 之前的状态）。此前 DatabaseService.initialize 会在此类库上
+  // 因 squad seed INSERT 引用 is_starter 而启动失败
+  // （"table players has no column named is_starter"，后端无法启动）。
+  const dbDir = mkdtempSync(join(tmpdir(), "013-legacy-"));
+  const dbPath = join(dbDir, "legacy.sqlite");
+  const db = new DatabaseSync(dbPath);
+  db.exec(`
+    CREATE TABLE tournaments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, year TEXT NOT NULL,
+      country TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE teams (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, short_name TEXT NOT NULL,
+      logo_url TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE matches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, tournament_id INTEGER NOT NULL REFERENCES tournaments(id),
+      home_team_id INTEGER NOT NULL REFERENCES teams(id), away_team_id INTEGER NOT NULL REFERENCES teams(id),
+      kickoff_at TEXT NOT NULL, status TEXT NOT NULL,
+      home_score INTEGER, away_score INTEGER,
+      penalty_winner_team_id INTEGER NULL, penalty_home_score INTEGER NULL, penalty_away_score INTEGER NULL,
+      stage TEXT, round TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE players (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, team_id INTEGER NOT NULL REFERENCES teams(id),
+      name TEXT NOT NULL, position TEXT NOT NULL, number INTEGER NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    INSERT INTO tournaments (id, name, year, country) VALUES (1, '示例超级杯', '2026', 'CN');
+    INSERT INTO teams (id, name, short_name) VALUES
+      (1, '红狼', 'RED'), (5, 'Algeria', 'ALG'), (6, 'Argentina', 'ARG'),
+      (7, 'Australia', 'AUS'), (8, 'Austria', 'AUT');
+    INSERT INTO matches (id, tournament_id, home_team_id, away_team_id, kickoff_at, status, stage, round) VALUES
+      (1, 1, 1, 5, '2026-08-01T10:00:00Z', 'scheduled', 'Group A', '1');
+    INSERT INTO players (team_id, name, position, number) VALUES
+      (1, '旧球员一号', 'GK', 1), (1, '旧球员二号', 'FW', 9);
+  `);
+  db.close();
+  try {
+    await startAndStop(dbPath);
+    const upgraded = new DatabaseSync(dbPath);
+    const playerCols = (
+      upgraded.prepare("PRAGMA table_info(players)").all() as Array<{
+        name: string;
+      }>
+    ).map((c) => c.name);
+    const matchCols = (
+      upgraded.prepare("PRAGMA table_info(matches)").all() as Array<{
+        name: string;
+      }>
+    ).map((c) => c.name);
+    assert.ok(playerCols.includes("is_starter"), "players.is_starter added");
+    assert.ok(
+      matchCols.includes("penalty_winner_team_id"),
+      "matches penalty columns retained",
+    );
+    upgraded.close();
+  } finally {
+    try {
+      rmSync(dbDir, { force: true, recursive: true });
+    } catch {}
+  }
+});

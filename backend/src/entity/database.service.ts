@@ -172,6 +172,42 @@ export class DatabaseService {
 
     db.exec(`DELETE FROM sessions WHERE expires_at < CURRENT_TIMESTAMP`);
 
+    // 旧库兼容（AC-08）：CREATE TABLE IF NOT EXISTS 不会给已存在表加列，
+    // 检测 matches 缺 penalty 列则 ALTER 补齐；幂等（列已存在则跳过）。
+    // 必须在所有 seed 之前执行——seed INSERT 引用新列，旧库若未补列会直接抛
+    // "table X has no column named Y"（players.is_starter 曾导致后端启动失败）。
+    // 已知限制：SQLite 的 ALTER ADD COLUMN 无法追加 CHECK 约束，
+    // 旧库升级后点球一致性依赖应用层约定（新库 DDL 含 CHECK）。
+    // 表存在性守卫：空库/最小结构测试库可能没有 matches/players 表（PRAGMA 返回空）。
+    const tableExists = (name: string): boolean =>
+      db
+        .prepare(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+        )
+        .get(name) !== undefined;
+    const matchCols = (
+      db.prepare("PRAGMA table_info(matches)").all() as Array<{ name: string }>
+    ).map((c) => c.name);
+    if (
+      tableExists("matches") &&
+      !matchCols.includes("penalty_winner_team_id")
+    ) {
+      db.exec(
+        `ALTER TABLE matches ADD COLUMN penalty_winner_team_id INTEGER NULL REFERENCES teams(id)`,
+      );
+      db.exec(`ALTER TABLE matches ADD COLUMN penalty_home_score INTEGER NULL`);
+      db.exec(`ALTER TABLE matches ADD COLUMN penalty_away_score INTEGER NULL`);
+    }
+
+    const playerCols = (
+      db.prepare("PRAGMA table_info(players)").all() as Array<{ name: string }>
+    ).map((c) => c.name);
+    if (tableExists("players") && !playerCols.includes("is_starter")) {
+      db.exec(
+        `ALTER TABLE players ADD COLUMN is_starter INTEGER NOT NULL DEFAULT 0`,
+      );
+    }
+
     const total =
       (
         db.prepare("SELECT COUNT(*) AS n FROM tournaments").get() as {
@@ -660,40 +696,6 @@ export class DatabaseService {
           );
         }
       }
-    }
-
-    // 旧库兼容（AC-08）：CREATE TABLE IF NOT EXISTS 不会给已存在表加列，
-    // 检测 matches 缺 penalty 列则 ALTER 补齐；幂等（列已存在则跳过）。
-    // 已知限制：SQLite 的 ALTER ADD COLUMN 无法追加 CHECK 约束，
-    // 旧库升级后点球一致性依赖应用层约定（新库 DDL 含 CHECK）。
-    // 表存在性守卫：空库/最小结构测试库可能没有 matches/players 表（PRAGMA 返回空）。
-    const tableExists = (name: string): boolean =>
-      db
-        .prepare(
-          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
-        )
-        .get(name) !== undefined;
-    const matchCols = (
-      db.prepare("PRAGMA table_info(matches)").all() as Array<{ name: string }>
-    ).map((c) => c.name);
-    if (
-      tableExists("matches") &&
-      !matchCols.includes("penalty_winner_team_id")
-    ) {
-      db.exec(
-        `ALTER TABLE matches ADD COLUMN penalty_winner_team_id INTEGER NULL REFERENCES teams(id)`,
-      );
-      db.exec(`ALTER TABLE matches ADD COLUMN penalty_home_score INTEGER NULL`);
-      db.exec(`ALTER TABLE matches ADD COLUMN penalty_away_score INTEGER NULL`);
-    }
-
-    const playerCols = (
-      db.prepare("PRAGMA table_info(players)").all() as Array<{ name: string }>
-    ).map((c) => c.name);
-    if (tableExists("players") && !playerCols.includes("is_starter")) {
-      db.exec(
-        `ALTER TABLE players ADD COLUMN is_starter INTEGER NOT NULL DEFAULT 0`,
-      );
     }
 
     this.database = db;
