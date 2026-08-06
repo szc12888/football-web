@@ -64,12 +64,19 @@ function request(method, params) {
     server?.stdin?.write(
       JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n",
     );
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       if (pending.has(id)) {
         pending.delete(id);
         reject(new Error(`timeout waiting for ${method}`));
       }
     }, 5000);
+    // resolve 后清理定时器，避免进程事件循环滞留
+    const origResolve = resolve;
+    pending.set(id, (msg) => {
+      pending.delete(id);
+      clearTimeout(timer);
+      origResolve(msg);
+    });
   });
 }
 
@@ -124,16 +131,20 @@ async function startTestBackend() {
     } catch {}
     await new Promise((res) => setTimeout(res, 150));
   }
+  // 健康检查失败：清理子进程防孤立，再抛错
+  backend?.kill("SIGTERM");
+  backend = null;
   throw new Error("backend did not become healthy");
 }
 
 function stopTestBackend() {
   backend?.kill("SIGTERM");
   backend = null;
-  if (backendDbPath) {
+  if (backendDbDir) {
     try {
-      rmSync(backendDbPath, { force: true });
+      rmSync(backendDbDir, { recursive: true, force: true });
     } catch {}
+    backendDbDir = "";
     backendDbPath = "";
   }
 }

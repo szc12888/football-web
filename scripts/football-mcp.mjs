@@ -106,8 +106,13 @@ function wrap(fn) {
         content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
       };
     } catch (err) {
+      // 错误码拼入输出文本，便于 Agent 程序化分支（MCP_AUTH_FAILED /
+      // MCP_CREDENTIALS_NOT_CONFIGURED / MCP_BACKEND_UNREACHABLE / 后端业务码）
+      const code = err?.code ? `（错误码 ${err.code}）` : "";
       return {
-        content: [{ type: "text", text: err?.message ?? String(err) }],
+        content: [
+          { type: "text", text: `${err?.message ?? String(err)}${code}` },
+        ],
         isError: true,
       };
     }
@@ -270,8 +275,15 @@ server.registerTool(
 server.registerTool(
   "football_list_my_predictions",
   {
-    description: "分页查询我的全部预测（需登录）",
-    inputSchema: { ...PAGE },
+    description:
+      "分页查询我的全部预测（需登录，result 可选过滤 hit/miss/pending）",
+    inputSchema: {
+      result: z
+        .enum(["hit", "miss", "pending"])
+        .optional()
+        .describe("按预测结果过滤"),
+      ...PAGE,
+    },
   },
   wrap(async (args) =>
     callApi(`/api/me/predictions${toQuery(args)}`, { auth: true }),
