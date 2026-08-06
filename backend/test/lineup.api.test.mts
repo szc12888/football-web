@@ -127,6 +127,9 @@ test("AC-01: real world cup group match returns 22 seeded starters", async () =>
     const away = b.starters.filter((p) => p.teamId === 43);
     assert.equal(home.length, 11);
     assert.equal(away.length, 11);
+    // 018：starters 为关联行视角 Player，携带 tournamentId
+    assert.equal(home[0].tournamentId, 2);
+    assert.equal(away[0].tournamentId, 2);
     // 位置排序：GK 在最前；与维基真实首发一致
     assert.equal(home[0].position, "GK");
     assert.ok(home.some((p) => p.name === "Raúl Rangel"));
@@ -135,6 +138,7 @@ test("AC-01: real world cup group match returns 22 seeded starters", async () =>
     for (const p of b.starters) {
       assert.equal(typeof p.id, "number");
       assert.equal(typeof p.teamId, "number");
+      assert.equal(typeof p.tournamentId, "number");
       assert.equal(typeof p.name, "string");
       assert.equal(typeof p.position, "string");
       assert.equal(typeof p.number, "number");
@@ -222,6 +226,30 @@ test("AC-04: PUT validation - foreign player / duplicates / count / elements", a
     // 非数组
     const notArray = await putLineup(admin, 5, { starterPlayerIds: "abc" });
     assert.equal(notArray.status, 400);
+  } finally {
+    stopServer();
+  }
+});
+
+test("018 AC-07: PUT 引用跨赛事球员 → 400 PLAYER_NOT_IN_MATCH", async () => {
+  await startServer();
+  try {
+    const admin = await loginAs("admin", "admin12345");
+    // match 5 属赛事 1（红狼 vs 金狮）；取世界杯（赛事 2）球员 id
+    const wc = await fetch(`${baseUrl}/api/players?tournamentId=2&teamId=35`);
+    assert.equal(wc.status, 200);
+    const wcb = (await wc.json()) as { data: Array<{ playerId: number }> };
+    assert.ok(wcb.data.length > 0);
+    const wcPlayerId = wcb.data[0].playerId;
+
+    // 赛事 1 的比赛中混入赛事 2 的球员 → 400
+    const r = await putLineup(admin, 5, { starterPlayerIds: [1, wcPlayerId] });
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).error.code, "PLAYER_NOT_IN_MATCH");
+
+    // 球员所属 (赛事, 队伍) 校验通过：红狼球员 id 1-3 仍可正常写入
+    const ok = await putLineup(admin, 5, { starterPlayerIds: [1, 2, 3] });
+    assert.equal(ok.status, 200);
   } finally {
     stopServer();
   }

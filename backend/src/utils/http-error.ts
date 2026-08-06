@@ -195,7 +195,7 @@ export function playerInUse(): AppError {
   return new AppError(
     ERROR_CODES.PLAYER_IN_USE,
     409,
-    "该球员存在于首发名单，确认后级联清除",
+    "该球员被赛事名单或首发记录引用，确认后级联清除（?cascade=1 会清除其全部历史首发记录，不可恢复）",
   );
 }
 

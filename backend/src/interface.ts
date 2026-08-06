@@ -166,8 +166,11 @@ export interface PagedFavorites {
 
 export type PlayerPosition = "GK" | "DF" | "MF" | "FW";
 
+/** 球员（赛事级关联行视角，018）：id = 档案 id（player_id），
+ * teamId/tournamentId/number/position/isStarter 均来自 tournament_players 关联行。 */
 export interface Player {
   id: number;
+  tournamentId: number;
   teamId: number;
   name: string;
   position: PlayerPosition;
@@ -176,9 +179,47 @@ export interface Player {
   createdAt: string;
 }
 
+/** 档案参赛摘要条目（BR-07：combobox 上下文，始终完整携带）。 */
+export interface PlayerSummaryEntry {
+  tournamentId: number;
+  tournamentName: string;
+  teamId: number;
+  teamName: string;
+  number: number;
+  position: PlayerPosition;
+  isStarter: boolean;
+}
+
+/** 全局球员档案 + 完整参赛摘要（q 搜索 / PATCH 响应）。 */
+export interface PlayerProfile {
+  id: number;
+  name: string;
+  summary: PlayerSummaryEntry[];
+}
+
+/** GET /api/players?teamId= 的关联行条目（不去重，含赛事名/队名）。 */
+export interface PlayerLink {
+  playerId: number;
+  tournamentId: number;
+  tournamentName: string;
+  teamId: number;
+  teamName: string;
+  name: string;
+  number: number;
+  position: PlayerPosition;
+  isStarter: boolean;
+}
+
+/** TeamDetail.players 按赛事分组（BR-07）。 */
+export interface TeamPlayerGroup {
+  tournamentId: number;
+  tournamentName: string;
+  players: Player[];
+}
+
 export interface TeamDetail extends Team {
   tournaments: Tournament[];
-  players: Player[];
+  players: TeamPlayerGroup[];
 }
 
 export interface Prediction {

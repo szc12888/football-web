@@ -274,7 +274,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/MatchLineupResponse"
         "400":
-          description: 参数错误 / 首发列表非法 INVALID_LINEUP / 球员不属于该场 PLAYER_NOT_IN_MATCH
+          description: 参数错误 / 首发列表非法 INVALID_LINEUP / 球员不属于该场比赛的（赛事, 队伍）PLAYER_NOT_IN_MATCH
           content:
             application/json:
               schema:
@@ -704,7 +704,7 @@ paths:
   /api/admin/players:
     post:
       operationId: createPlayer
-      summary: 创建球员（admin）
+      summary: 创建球员（admin，018：档案 + 赛事级关联行；playerId 可复用档案）
       security:
         - cookieAuth: []
       requestBody:
@@ -715,7 +715,7 @@ paths:
               $ref: "#/components/schemas/PlayerCreateInput"
       responses:
         "201":
-          description: 创建成功
+          description: 创建成功（关联行视角 Player）
           content:
             application/json:
               schema:
@@ -725,7 +725,7 @@ paths:
                   data:
                     $ref: "#/components/schemas/Player"
         "400":
-          description: 参数错误（name 空/超长、position 非法、number 非 1-99 整数）
+          description: 参数错误（name 空/超长、position 非法、number 非 1-99 整数、id 非法）
           content:
             application/json:
               schema:
@@ -743,13 +743,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
         "404":
-          description: teamId 指向的球队不存在（TEAM_NOT_FOUND）
+          description: teamId（TEAM_NOT_FOUND）/ tournamentId（TOURNAMENT_NOT_FOUND）/ playerId 档案（PLAYER_NOT_FOUND）不存在
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
         "409":
-          description: 同队号码冲突（PLAYER_NUMBER_TAKEN）
+          description: 同 (tournament, team, number) 号码冲突（PLAYER_NUMBER_TAKEN）
           content:
             application/json:
               schema:
@@ -763,13 +763,14 @@ paths:
   /api/admin/players/{id}:
     patch:
       operationId: updatePlayer
-      summary: 更新球员（admin，部分更新 name/position/number/isStarter；不接受换队）
+      summary: 更新球员（admin，id = 档案 id；name 改档案，number/position/isStarter 对全部关联行生效；拒绝换赛事/换队）
       security:
         - cookieAuth: []
       parameters:
         - name: id
           in: path
           required: true
+          description: 全局档案 id（player_id）
           schema:
             type: integer
       requestBody:
@@ -780,7 +781,7 @@ paths:
               $ref: "#/components/schemas/PlayerUpdateInput"
       responses:
         "200":
-          description: 更新后的球员
+          description: 更新后的档案 + 完整参赛摘要（PlayerProfile）
           content:
             application/json:
               schema:
@@ -788,9 +789,9 @@ paths:
                 required: [data]
                 properties:
                   data:
-                    $ref: "#/components/schemas/Player"
+                    $ref: "#/components/schemas/PlayerProfile"
         "400":
-          description: 参数错误 / 空 body / 尝试变更 teamId
+          description: 参数错误 / 空 body / 携带 tournamentId 或 teamId（018 拒绝变更）
           content:
             application/json:
               schema:
@@ -808,13 +809,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
         "404":
-          description: 球员不存在（PLAYER_NOT_FOUND）
+          description: 档案不存在（PLAYER_NOT_FOUND）
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
         "409":
-          description: 号码冲突（PLAYER_NUMBER_TAKEN）
+          description: 关联行号码冲突（PLAYER_NUMBER_TAKEN）
           content:
             application/json:
               schema:
@@ -827,19 +828,20 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
     delete:
       operationId: removePlayer
-      summary: 删除球员（admin；被首发引用时默认拒绝，cascade=1 级联清除首发引用）
+      summary: 删除球员档案（admin；存在赛事关联行或首发引用时默认拒绝，cascade=1 级联清除）
       security:
         - cookieAuth: []
       parameters:
         - name: id
           in: path
           required: true
+          description: 全局档案 id（player_id）
           schema:
             type: integer
         - name: cascade
           in: query
           required: false
-          description: 传 1/true 时级联清除该球员在 match_lineups 中的引用后再删除
+          description: 传 1/true 时事务内按序清除：match_lineups → tournament_players → players。会清除该球员全部历史首发记录，不可恢复
           schema:
             type: string
             enum: [1, true]
@@ -859,13 +861,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
         "404":
-          description: 球员不存在（PLAYER_NOT_FOUND）
+          description: 档案不存在（PLAYER_NOT_FOUND）
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
         "409":
-          description: 被 match_lineups 引用且未级联（PLAYER_IN_USE）
+          description: 存在赛事关联行或 match_lineups 引用且未级联（PLAYER_IN_USE；提示 ?cascade=1 清除全部历史首发记录不可恢复）
           content:
             application/json:
               schema:
@@ -937,9 +939,12 @@ paths:
         仅 admin 可调用。body 为顶层 JSON 数组（空数组非法）。每条记录独立校验，
         全部合法才统一落库（事务，BR-07）；任一记录非法 → 400 INVALID_IMPORT +
         错误清单（index/field/message），不产生任何写入。业务键已存在（赛事/球队按
-        name，球员按 teamId+number，比赛按 tournamentId+homeTeamId+awayTeamId+
-        kickoffAt）→ 跳过计 skipped。球员与库内同 (teamId, number) 且名字不同 →
-        该条号码冲突错误。
+        name，球员按 tournamentId+teamId+number，比赛按 tournamentId+homeTeamId+
+        awayTeamId+kickoffAt）→ 跳过计 skipped。
+        players（018 改造）：条目含 id（必填，-1=新建档案 / 正整数=复用档案）+
+        tournamentName（必填，解析 tournamentId）；复用档案须档案存在且 name 与
+        档案一致（否则该条 error"档案不存在"/"id 与名字不匹配"）；幂等键
+        (tournament_id, team_id, number) 优先于 id 语义（BR-03）。
       security:
         - cookieAuth: []
       parameters:
@@ -1106,17 +1111,37 @@ paths:
   /api/players:
     get:
       operationId: listPlayers
-      summary: 球队球员列表
+      summary: 球员列表（018：关联行 / 档案 + 参赛摘要三模式）
+      description: |
+        018 BR-07 语义：
+        - teamId 单独传 → tournament_players 关联行列表（不去重），每条含
+          playerId/tournamentId/tournamentName/teamId/teamName/name/number/position/isStarter；
+        - teamId + tournamentId 同传 → 仅该赛事该队伍的关联行（0-26 行）；
+        - 均不传 → 全局档案列表（q 可选按名字模糊搜），每档案强制携带完整
+          参赛摘要 summary（q 不传也返回），供 admin 表单 combobox 使用；
+        - tournamentId 单独传 → 400。
       parameters:
         - name: teamId
           in: query
-          required: true
+          required: false
           schema:
             type: integer
             minimum: 1
+        - name: tournamentId
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: q
+          in: query
+          required: false
+          description: 按档案名字模糊搜索（与 teamId 互斥，仅档案模式生效）
+          schema:
+            type: string
       responses:
         "200":
-          description: 球员列表
+          description: 球员列表（teamId 模式为 PlayerLink[]，否则 PlayerProfile[]）
           content:
             application/json:
               schema:
@@ -1126,9 +1151,11 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: "#/components/schemas/Player"
+                      anyOf:
+                        - $ref: "#/components/schemas/PlayerLink"
+                        - $ref: "#/components/schemas/PlayerProfile"
         "400":
-          description: 缺 teamId / 非法
+          description: teamId/tournamentId 非法 / tournamentId 未与 teamId 同传
           content:
             application/json:
               schema:
@@ -1980,7 +2007,7 @@ components:
           type: integer
     ErrorBody:
       type: object
-      description: 统一错误结构；错误码含 MATCH_NOT_FOUND、FAVORITE_TARGET_NOT_FOUND、PREDICTION_LOCKED、COMMENT_NOT_FOUND（404，评论不存在）、MATCH_LINEUP_LOCKED（409，首发已锁定）、INVALID_LINEUP / PLAYER_NOT_IN_MATCH（400，首发校验）、TEAM_NAME_TAKEN（409，队名已存在）、TEAM_IN_USE（409，球队被引用）、PLAYER_NOT_FOUND（404，球员不存在）、PLAYER_NUMBER_TAKEN（409，同队号码冲突）、PLAYER_IN_USE（409，球员被首发引用）、INVALID_IMPORT（400，导入记录校验失败，错误清单见 ImportErrorBody）、TOURNAMENT_NAME_TAKEN（409，赛事名已存在）、MATCH_DUPLICATE（409，相同赛事/主队/客队/开赛时间已存在）、INVALID_MATCH（400，新建比赛校验失败：主客同队/kickoffAt 非法/status 非 scheduled）等
+      description: 统一错误结构；错误码含 MATCH_NOT_FOUND、FAVORITE_TARGET_NOT_FOUND、PREDICTION_LOCKED、COMMENT_NOT_FOUND（404，评论不存在）、MATCH_LINEUP_LOCKED（409，首发已锁定）、INVALID_LINEUP / PLAYER_NOT_IN_MATCH（400，首发校验，018 起按（赛事, 队伍）归属校验）、TEAM_NAME_TAKEN（409，队名已存在）、TEAM_IN_USE（409，球队被引用）、PLAYER_NOT_FOUND（404，球员档案不存在）、PLAYER_NUMBER_TAKEN（409，同（赛事, 队伍, 号码）冲突）、PLAYER_IN_USE（409，球员被赛事名单或首发记录引用；?cascade=1 会清除其全部历史首发记录，不可恢复）、INVALID_IMPORT（400，导入记录校验失败，错误清单见 ImportErrorBody）、TOURNAMENT_NAME_TAKEN（409，赛事名已存在）、MATCH_DUPLICATE（409，相同赛事/主队/客队/开赛时间已存在）、INVALID_MATCH（400，新建比赛校验失败：主客同队/kickoffAt 非法/status 非 scheduled）等
       required: [error]
       properties:
         error:
@@ -2164,9 +2191,13 @@ components:
           maxLength: 500
     PlayerCreateInput:
       type: object
-      required: [teamId, name, position, number]
+      required: [tournamentId, teamId, name, position, number]
       additionalProperties: false
       properties:
+        tournamentId:
+          type: integer
+          minimum: 1
+          description: 赛事 id（018：号码/位置/首发为赛事级，必填）
         teamId:
           type: integer
           minimum: 1
@@ -2174,6 +2205,7 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+          description: 球员名（新建档案时写入档案；复用档案时须与档案名一致）
         position:
           $ref: "#/components/schemas/PlayerPosition"
         number:
@@ -2183,19 +2215,28 @@ components:
         isStarter:
           type: boolean
           default: false
+        playerId:
+          type: integer
+          minimum: 1
+          description: 018 复用档案：传则校验档案存在且只建关联行；不传则新建档案 + 关联行
     PlayerUpdateInput:
       type: object
       additionalProperties: false
       minProperties: 1
       properties:
+        tournamentId:
+          type: integer
+          minimum: 1
+          description: 018：PATCH 拒绝赛事变更——只要携带即 400 拒绝
         teamId:
           type: integer
           minimum: 1
-          description: 不接受换队——与现有 teamId 不同则 400 拒绝；相同则忽略
+          description: 018：PATCH 拒绝球队变更——只要携带即 400 拒绝
         name:
           type: string
           minLength: 1
           maxLength: 100
+          description: 改名直接改档案名（允许重名、不查重、不合并），对全部关联行生效
         position:
           $ref: "#/components/schemas/PlayerPosition"
         number:
@@ -2204,6 +2245,7 @@ components:
           maximum: 99
         isStarter:
           type: boolean
+        description: number/position/isStarter 对该球员全部赛事关联行生效；号码冲突按 (tournament, team, number) 逐行检查
     MatchResultLog:
       type: object
       required:
@@ -2386,17 +2428,91 @@ components:
       enum: [GK, DF, MF, FW]
     Player:
       type: object
-      required: [id, teamId, name, position, number, isStarter, createdAt]
+      description: 018 关联行视角：id = 档案 id（player_id），其余字段来自 tournament_players 关联行
+      required:
+        [id, tournamentId, teamId, name, position, number, isStarter, createdAt]
       properties:
-        id: { type: integer }
-        teamId: { type: integer }
+        id: { type: integer, description: 全局档案 id（player_id） }
+        tournamentId: { type: integer, description: 关联行赛事 }
+        teamId: { type: integer, description: 关联行队伍 }
         name: { type: string }
         position: { $ref: "#/components/schemas/PlayerPosition" }
-        number: { type: integer }
+        number:
+          type: integer
+          description: 赛事级号码
         isStarter:
           type: boolean
-          description: 是否为该队小组赛首战首发（11 人；其余 15 人为大名单替补）
-        createdAt: { type: string, format: date-time }
+          description: 赛事级首发标记（原 013 快照语义：该赛事该队小组赛首战首发）
+        createdAt:
+          { type: string, format: date-time, description: 关联行创建时间 }
+    PlayerSummaryEntry:
+      type: object
+      description: 档案参赛摘要条目（018 BR-07：combobox 上下文，始终完整携带）
+      required:
+        [
+          tournamentId,
+          tournamentName,
+          teamId,
+          teamName,
+          number,
+          position,
+          isStarter,
+        ]
+      properties:
+        tournamentId: { type: integer }
+        tournamentName: { type: string }
+        teamId: { type: integer }
+        teamName: { type: string }
+        number: { type: integer }
+        position: { $ref: "#/components/schemas/PlayerPosition" }
+        isStarter: { type: boolean }
+    PlayerProfile:
+      type: object
+      description: 全局球员档案 + 完整参赛摘要（GET /api/players q 搜索 / 015 PATCH 响应）
+      required: [id, name, summary]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        summary:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlayerSummaryEntry"
+    PlayerLink:
+      type: object
+      description: GET /api/players?teamId= 的关联行条目（不去重，含赛事名/队名）
+      required:
+        [
+          playerId,
+          tournamentId,
+          tournamentName,
+          teamId,
+          teamName,
+          name,
+          number,
+          position,
+          isStarter,
+        ]
+      properties:
+        playerId: { type: integer }
+        tournamentId: { type: integer }
+        tournamentName: { type: string }
+        teamId: { type: integer }
+        teamName: { type: string }
+        name: { type: string }
+        number: { type: integer }
+        position: { $ref: "#/components/schemas/PlayerPosition" }
+        isStarter: { type: boolean }
+    TeamPlayerGroup:
+      type: object
+      description: TeamDetail.players 的赛事分组
+      required: [tournamentId, tournamentName, players]
+      properties:
+        tournamentId: { type: integer }
+        tournamentName: { type: string }
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/Player"
     ImportError:
       type: object
       description: 单条记录的校验错误（index 为顶层数组中的序号，从 0 开始）
@@ -2461,8 +2577,9 @@ components:
                 $ref: "#/components/schemas/Tournament"
             players:
               type: array
+              description: 018：球员按赛事分组（组按赛事 id 升序，组内位置/号码排序）
               items:
-                $ref: "#/components/schemas/Player"
+                $ref: "#/components/schemas/TeamPlayerGroup"
     MatchLineup:
       type: object
       required: [starters, matchStatus]

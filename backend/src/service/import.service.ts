@@ -47,6 +47,9 @@ interface ParsedTeam {
 }
 
 interface ParsedPlayer {
+  /** 目标档案 id；-1 = 新建档案（018 BR-02）。 */
+  playerId: number;
+  tournamentId: number;
   teamId: number;
   name: string;
   position: PlayerPosition;
@@ -188,8 +191,9 @@ function parseStatus(ctx: RowContext, v: unknown): MatchStatus | null {
  * 赛事数据批量导入（016）：校验先行 + 全部合法才统一落库（BR-07）。
  * 每行独立校验并收集错误（index/field/message）；任一非法 → 整体失败
  * 且不产生任何写入。幂等：业务键已存在（库内或本批次内）→ 跳过计 skipped。
- * players 的号码冲突与幂等判定：同 (teamId, number) 且名字一致视为同一
- * 球员重复导入（跳过）；名字不一致视为号码冲突（错误，BR-05/AC-04）。
+ * players（018 改造）：条目含 id（-1=新建档案 / 正整数=复用档案）+ tournamentName；
+ * 幂等键 (tournament_id, team_id, number) 优先于 id 语义（BR-03）；
+ * 复用档案须档案存在且 name 与档案一致（BR-02，否则该条 error）。
  */
 @Provide()
 export class ImportService {
@@ -323,43 +327,51 @@ export class ImportService {
     const errors: ImportError[] = [];
     const parsed: ParsedPlayer[] = [];
     const teamCache = new Map<string, number>();
-    const seenKeys = new Map<string, string>();
+    const tournamentCache = new Map<string, number>();
+    const seenKeys = new Set<string>();
     let skipped = 0;
     const db = this.database.database;
-    const existingByTeamNumber = db.prepare(
-      "SELECT name FROM players WHERE team_id = ? AND number = ?",
+    const existingByKey = db.prepare(
+      `SELECT 1 FROM tournament_players
+       WHERE tournament_id = ? AND team_id = ? AND number = ?`,
+    );
+    const profileByName = db.prepare(
+      "SELECT id, name FROM players WHERE id = ?",
     );
 
     for (let i = 0; i < rows.length; i++) {
       const ctx = new RowContext(i);
-      const p = this.parsePlayer(ctx, rows[i], teamCache);
+      const p = this.parsePlayer(ctx, rows[i], teamCache, tournamentCache);
       if (ctx.errors.length > 0) {
         errors.push(...ctx.errors);
         continue;
       }
-      const key = `${p!.teamId}:${p!.number}`;
-      const existing = existingByTeamNumber.get(p!.teamId, p!.number) as
-        { name: string } | undefined;
-      if (existing !== undefined) {
-        if (existing.name === p!.name) {
-          skipped++;
-          continue;
-        }
-        ctx.err("number", "该球队已存在相同号码的球员");
-        errors.push(...ctx.errors);
+      // 018 BR-03：幂等键 (tournament_id, team_id, number) 优先于 id 语义
+      const key = `${p!.tournamentId}:${p!.teamId}:${p!.number}`;
+      if (
+        existingByKey.get(p!.tournamentId, p!.teamId, p!.number) !==
+          undefined ||
+        seenKeys.has(key)
+      ) {
+        skipped++;
         continue;
       }
-      const seenName = seenKeys.get(key);
-      if (seenName !== undefined) {
-        if (seenName === p!.name) {
-          skipped++;
+      // 018 BR-02：id 为具体数字 → 校验档案存在且 name 匹配
+      if (p!.playerId !== -1) {
+        const profile = profileByName.get(p!.playerId) as
+          { name: string } | undefined;
+        if (profile === undefined) {
+          ctx.err("id", "档案不存在");
+          errors.push(...ctx.errors);
           continue;
         }
-        ctx.err("number", "批次内已存在相同号码的球员");
-        errors.push(...ctx.errors);
-        continue;
+        if (profile.name !== p!.name) {
+          ctx.err("id", "id 与名字不匹配");
+          errors.push(...ctx.errors);
+          continue;
+        }
       }
-      seenKeys.set(key, p!.name);
+      seenKeys.add(key);
       parsed.push(p!);
     }
 
@@ -369,12 +381,29 @@ export class ImportService {
     db.exec("BEGIN IMMEDIATE");
     let ok = false;
     try {
-      const insert = db.prepare(
-        `INSERT INTO players (team_id, name, position, number, is_starter)
-         VALUES (?, ?, ?, ?, ?)`,
+      const insertPlayer = db.prepare(
+        "INSERT INTO players (name) VALUES (?) RETURNING id",
       );
-      for (const p of parsed)
-        insert.run(p.teamId, p.name, p.position, p.number, p.isStarter ? 1 : 0);
+      const insertLink = db.prepare(
+        `INSERT INTO tournament_players
+           (tournament_id, team_id, player_id, number, position, is_starter)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      );
+      for (const p of parsed) {
+        let playerId = p.playerId;
+        if (playerId === -1) {
+          const r = insertPlayer.get(p.name) as { id: number };
+          playerId = r.id;
+        }
+        insertLink.run(
+          p.tournamentId,
+          p.teamId,
+          playerId,
+          p.number,
+          p.position,
+          p.isStarter ? 1 : 0,
+        );
+      }
       db.exec("COMMIT");
       ok = true;
     } finally {
@@ -511,12 +540,33 @@ export class ImportService {
     ctx: RowContext,
     raw: unknown,
     teamCache: Map<string, number>,
+    tournamentCache: Map<string, number>,
   ): ParsedPlayer | null {
     const row = asRow(raw);
     if (!row) {
       ctx.err("body", "导入行必须为 JSON 对象");
       return null;
     }
+    // 018 BR-02：id 必填，-1 = 新建档案；正整数 = 复用档案
+    const idRaw = row.id;
+    let playerId = -1;
+    if (idRaw === -1) {
+      playerId = -1;
+    } else if (
+      typeof idRaw === "number" &&
+      Number.isInteger(idRaw) &&
+      idRaw >= 1
+    ) {
+      playerId = idRaw;
+    } else {
+      ctx.err("id", "id 必须为 -1（新建档案）或正整数（复用档案）");
+    }
+    const tournamentName = requiredName(
+      ctx,
+      row,
+      "tournamentName",
+      "tournamentName",
+    );
     const teamName = requiredName(ctx, row, "teamName", "teamName");
     const name = requiredName(ctx, row, "name", "name");
     const position = parsePosition(ctx, row.position);
@@ -529,13 +579,21 @@ export class ImportService {
         isStarter = row.isStarter;
       }
     }
+    let tournamentId = -1;
     let teamId = -1;
+    if (tournamentName !== null) {
+      tournamentId = this.resolveTournamentId(tournamentName, tournamentCache);
+      if (tournamentId < 0)
+        ctx.err("tournamentName", `赛事 ${tournamentName} 不存在`);
+    }
     if (teamName !== null) {
       teamId = this.resolveTeamId(teamName, teamCache);
       if (teamId < 0) ctx.err("teamName", `球队 ${teamName} 不存在`);
     }
     if (!ctx.ok) return null;
     return {
+      playerId,
+      tournamentId,
       teamId,
       name: name!,
       position: position!,

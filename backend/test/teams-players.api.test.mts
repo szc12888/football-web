@@ -53,7 +53,7 @@ function stopServer(): void {
   }
 }
 
-test("AC-01/AC-02: GET /api/teams/:id returns TeamDetail with tournaments and players", async () => {
+test("AC-01/AC-02: GET /api/teams/:id returns TeamDetail with tournaments and grouped players", async () => {
   await startServer();
   try {
     const r1 = await fetch(`${baseUrl}/api/teams/1`);
@@ -63,23 +63,49 @@ test("AC-01/AC-02: GET /api/teams/:id returns TeamDetail with tournaments and pl
     assert.equal(t1.shortName, "RED");
     assert.ok(Array.isArray(t1.tournaments));
     assert.ok(t1.tournaments.some((t: { id: number }) => t.id === 1));
+    // 018：players 按赛事分组 [{ tournamentId, tournamentName, players }]
     assert.ok(Array.isArray(t1.players));
-    assert.equal(t1.players.length, 11);
-    assert.equal(t1.players[0].position, "GK");
-    assert.equal(t1.players[1].position, "DF");
+    assert.equal(t1.players.length, 1, "红狼仅示例超级杯一组");
+    const group1 = t1.players.find(
+      (g: { tournamentId: number }) => g.tournamentId === 1,
+    );
+    assert.ok(group1, "红狼球员应挂在赛事 1 分组");
+    assert.equal(group1.tournamentName, "示例超级杯");
+    assert.equal(group1.players.length, 11);
+    assert.equal(group1.players[0].position, "GK");
+    assert.equal(group1.players[1].position, "DF");
     const r11 = await fetch(`${baseUrl}/api/teams/11`);
     const t11 = (await r11.json()).data;
     assert.equal(t11.name, "Brazil");
     assert.ok(t11.tournaments.some((t: { id: number }) => t.id === 2));
+    const wcGroup = t11.players.find(
+      (g: { tournamentId: number }) => g.tournamentId === 2,
+    );
+    assert.ok(wcGroup, "巴西球员应挂在赛事 2 分组");
     // 013：真实世界杯队 26 人大名单（11 首发 + 15 替补）
-    assert.equal(t11.players.length, 26);
-    assert.equal(t11.players.filter((p) => p.isStarter).length, 11);
-    assert.ok(t11.players.slice(0, 11).every((p) => p.isStarter));
-    assert.ok(t11.players.slice(11).every((p) => !p.isStarter));
+    assert.equal(wcGroup.players.length, 26);
+    assert.equal(
+      wcGroup.players.filter((p: { isStarter: boolean }) => p.isStarter).length,
+      11,
+    );
+    assert.ok(
+      wcGroup.players
+        .slice(0, 11)
+        .every((p: { isStarter: boolean }) => p.isStarter),
+    );
+    assert.ok(
+      wcGroup.players
+        .slice(11)
+        .every((p: { isStarter: boolean }) => !p.isStarter),
+    );
     const r6 = await fetch(`${baseUrl}/api/teams/6`);
     const t6 = (await r6.json()).data;
     assert.equal(t6.name, "Argentina");
-    assert.equal(t6.players.length, 26);
+    const argGroup = t6.players.find(
+      (g: { tournamentId: number }) => g.tournamentId === 2,
+    );
+    assert.ok(argGroup);
+    assert.equal(argGroup.players.length, 26);
   } finally {
     stopServer();
   }
@@ -130,9 +156,10 @@ test("AC-05: tournament teams 404 and 400", async () => {
   }
 });
 
-test("AC-06: GET /api/players?teamId= sorted by position", async () => {
+test("AC-06: GET /api/players teamId/tournamentId/q 语义（018 BR-07）", async () => {
   await startServer();
   try {
+    // teamId 单独 → 关联行列表（不去重），每条含赛事/队名
     const ok = await fetch(`${baseUrl}/api/players?teamId=1`);
     assert.equal(ok.status, 200);
     const body = await ok.json();
@@ -142,6 +169,11 @@ test("AC-06: GET /api/players?teamId= sorted by position", async () => {
       body.data.slice(1, 5).map((p: { position: string }) => p.position),
       ["DF", "DF", "DF", "DF"],
     );
+    assert.equal(body.data[0].tournamentId, 1);
+    assert.equal(body.data[0].tournamentName, "示例超级杯");
+    assert.equal(body.data[0].teamId, 1);
+    assert.equal(body.data[0].teamName, "红狼");
+    assert.equal(typeof body.data[0].playerId, "number");
     const empty = await fetch(`${baseUrl}/api/players?teamId=5`);
     // 013：Algeria 真实 26 人（不再是空队）
     assert.equal((await empty.json()).data.length, 26);
@@ -157,8 +189,50 @@ test("AC-06: GET /api/players?teamId= sorted by position", async () => {
     assert.ok(
       argBody.data.slice(11).every((p: { isStarter: boolean }) => !p.isStarter),
     );
-    const missing = await fetch(`${baseUrl}/api/players`);
-    assert.equal(missing.status, 400);
+    // tournamentId + teamId 同传 → 该赛事该队；红狼不在世界杯 → 0
+    const inSample = await fetch(
+      `${baseUrl}/api/players?teamId=1&tournamentId=1`,
+    );
+    assert.equal((await inSample.json()).data.length, 11);
+    const inWc = await fetch(`${baseUrl}/api/players?teamId=1&tournamentId=2`);
+    assert.equal((await inWc.json()).data.length, 0);
+    // tournamentId 单独传 → 400
+    const solo = await fetch(`${baseUrl}/api/players?tournamentId=1`);
+    assert.equal(solo.status, 400);
+    // q → 档案模糊搜 + 完整参赛摘要（BR-07）
+    const q = await fetch(
+      `${baseUrl}/api/players?q=${encodeURIComponent("Messi")}`,
+    );
+    assert.equal(q.status, 200);
+    const qb = (await q.json()) as {
+      data: Array<{
+        id: number;
+        name: string;
+        summary: Array<{
+          tournamentId: number;
+          tournamentName: string;
+          teamId: number;
+          teamName: string;
+          number: number;
+          position: string;
+          isStarter: boolean;
+        }>;
+      }>;
+    };
+    const messi = qb.data.find((p) => p.name.includes("Messi"));
+    assert.ok(messi, "q 应命中 Messi 档案");
+    assert.equal(messi!.summary.length, 1, "梅西仅世界杯一条参赛记录");
+    assert.equal(messi!.summary[0].tournamentId, 2);
+    assert.equal(messi!.summary[0].tournamentName, "2026 世界杯");
+    assert.equal(messi!.summary[0].teamName, "Argentina");
+    // 不传参数 → 全部档案（1259 条）且每条强制携带 summary（BR-07）
+    const all = await fetch(`${baseUrl}/api/players`);
+    assert.equal(all.status, 200);
+    const ab = (await all.json()) as {
+      data: Array<{ id: number; name: string; summary: unknown[] }>;
+    };
+    assert.equal(ab.data.length, 1259);
+    assert.ok(ab.data.every((p) => Array.isArray(p.summary)));
     const bad = await fetch(`${baseUrl}/api/players?teamId=abc`);
     assert.equal(bad.status, 400);
   } finally {
@@ -218,13 +292,16 @@ test("AC-07: seed idempotent across two starts", async () => {
   try {
     await startAndStop(dbPath);
     const players1 = countRows(dbPath, "players");
+    const tp1 = countRows(dbPath, "tournament_players");
     const tt1 = countRows(dbPath, "tournament_teams");
-    // 013：红狼 11 + 世界杯 48×26 = 1259
+    // 018：1259 档案（红狼 11 + 世界杯 48×26=1248）+ 1259 关联行
     assert.equal(players1, 1259);
+    assert.equal(tp1, 1259);
     assert.equal(tt1, 52);
     const createdAt1 = createdAtSnapshot(dbPath);
     await startAndStop(dbPath);
     assert.equal(countRows(dbPath, "players"), players1);
+    assert.equal(countRows(dbPath, "tournament_players"), tp1);
     assert.equal(countRows(dbPath, "tournament_teams"), tt1);
     // 回归：seed 幂等必须"零改动"——若自愈条件误判（如按行数比较单行
     // 大字符串恒为 1）会每启动重插全队，created_at 全部刷新，此处抓出。
@@ -237,10 +314,9 @@ test("AC-07: seed idempotent across two starts", async () => {
 });
 
 test("AC-09: legacy db (011-era) upgrades on startup", async () => {
-  // 模拟 013 之前的旧库：players 表无 is_starter 列（matches 已带 penalty 列，
-  // 即 011 之后 013 之前的状态）。此前 DatabaseService.initialize 会在此类库上
-  // 因 squad seed INSERT 引用 is_starter 而启动失败
-  // （"table players has no column named is_starter"，后端无法启动）。
+  // 模拟 013 之前的旧库：players 表仍含 team_id 列（无 is_starter）。
+  // 018：players 旧结构（含 team_id）→ 启动时 DROP 重建为"全局档案 +
+  // tournament_players 关联表"（用户确认无迁移，直接重建）。
   const dbDir = mkdtempSync(join(tmpdir(), "013-legacy-"));
   const dbPath = join(dbDir, "legacy.sqlite");
   const db = new DatabaseSync(dbPath);
@@ -268,10 +344,9 @@ test("AC-09: legacy db (011-era) upgrades on startup", async () => {
     );
     INSERT INTO tournaments (id, name, year, country) VALUES (1, '示例超级杯', '2026', 'CN');
     INSERT INTO teams (id, name, short_name) VALUES
-      (1, '红狼', 'RED'), (5, 'Algeria', 'ALG'), (6, 'Argentina', 'ARG'),
-      (7, 'Australia', 'AUS'), (8, 'Austria', 'AUT');
+      (1, '红狼', 'RED'), (2, '蓝鹰', 'BLU'), (3, '绿隼', 'GRN'), (4, '金狮', 'GLD');
     INSERT INTO matches (id, tournament_id, home_team_id, away_team_id, kickoff_at, status, stage, round) VALUES
-      (1, 1, 1, 5, '2026-08-01T10:00:00Z', 'scheduled', 'Group A', '1');
+      (1, 1, 1, 2, '2026-08-01T10:00:00Z', 'scheduled', 'Group A', '1');
     INSERT INTO players (team_id, name, position, number) VALUES
       (1, '旧球员一号', 'GK', 1), (1, '旧球员二号', 'FW', 9);
   `);
@@ -289,7 +364,23 @@ test("AC-09: legacy db (011-era) upgrades on startup", async () => {
         name: string;
       }>
     ).map((c) => c.name);
-    assert.ok(playerCols.includes("is_starter"), "players.is_starter added");
+    const tpCols = (
+      upgraded.prepare("PRAGMA table_info(tournament_players)").all() as Array<{
+        name: string;
+      }>
+    ).map((c) => c.name);
+    // 018：players 重建为档案（仅 id/name/created_at），旧列全部移除
+    assert.ok(!playerCols.includes("team_id"), "players.team_id dropped");
+    assert.ok(!playerCols.includes("position"), "players.position dropped");
+    assert.ok(!playerCols.includes("is_starter"), "players.is_starter dropped");
+    assert.ok(playerCols.includes("name"), "players.name retained");
+    // tournament_players 关联表就位
+    assert.ok(tpCols.includes("tournament_id"));
+    assert.ok(tpCols.includes("team_id"));
+    assert.ok(tpCols.includes("player_id"));
+    assert.ok(tpCols.includes("number"));
+    assert.ok(tpCols.includes("position"));
+    assert.ok(tpCols.includes("is_starter"));
     assert.ok(
       matchCols.includes("penalty_winner_team_id"),
       "matches penalty columns retained",

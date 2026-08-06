@@ -164,6 +164,17 @@ export class DatabaseService {
       CREATE INDEX IF NOT EXISTS idx_comments_match_id ON comments(match_id, id);
     `);
 
+    // 018：旧 players 结构（含 team_id 列）→ 直接重建（用户确认无迁移，无历史手动数据）。
+    // 必须在 CREATE TABLE 之前执行；空库/最小结构测试库无 players 表则跳过。
+    const legacyPlayerCols = (
+      db.prepare("PRAGMA table_info(players)").all() as Array<{ name: string }>
+    ).map((c) => c.name);
+    if (legacyPlayerCols.includes("team_id")) {
+      db.exec("DROP TABLE IF EXISTS match_lineups");
+      db.exec("DROP TABLE IF EXISTS tournament_players");
+      db.exec("DROP TABLE IF EXISTS players");
+    }
+
     db.exec(`
       CREATE TABLE IF NOT EXISTS tournament_teams (
         tournament_id INTEGER NOT NULL REFERENCES tournaments(id),
@@ -172,14 +183,21 @@ export class DatabaseService {
       );
       CREATE TABLE IF NOT EXISTS players (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        team_id INTEGER NOT NULL REFERENCES teams(id),
         name TEXT NOT NULL,
-        position TEXT NOT NULL CHECK(position IN ('GK','DF','MF','FW')),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE TABLE IF NOT EXISTS tournament_players (
+        tournament_id INTEGER NOT NULL REFERENCES tournaments(id),
+        team_id INTEGER NOT NULL REFERENCES teams(id),
+        player_id INTEGER NOT NULL REFERENCES players(id),
         number INTEGER NOT NULL,
+        position TEXT NOT NULL CHECK(position IN ('GK','DF','MF','FW')),
         is_starter INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        UNIQUE(team_id, number)
+        UNIQUE(tournament_id, team_id, number)
       );
+      CREATE INDEX IF NOT EXISTS idx_tp_tournament ON tournament_players(tournament_id);
+      CREATE INDEX IF NOT EXISTS idx_tp_player ON tournament_players(player_id);
       CREATE TABLE IF NOT EXISTS match_lineups (
         match_id INTEGER NOT NULL REFERENCES matches(id),
         player_id INTEGER NOT NULL REFERENCES players(id),
@@ -217,14 +235,8 @@ export class DatabaseService {
       db.exec(`ALTER TABLE matches ADD COLUMN penalty_away_score INTEGER NULL`);
     }
 
-    const playerCols = (
-      db.prepare("PRAGMA table_info(players)").all() as Array<{ name: string }>
-    ).map((c) => c.name);
-    if (tableExists("players") && !playerCols.includes("is_starter")) {
-      db.exec(
-        `ALTER TABLE players ADD COLUMN is_starter INTEGER NOT NULL DEFAULT 0`,
-      );
-    }
+    // 018：players 已重建为全局档案（仅 id/name/created_at），013 时代的
+    // is_starter 列属于旧结构不再补列（旧库若含 team_id 列已在上方 DROP 重建）。
 
     const total =
       (
@@ -695,23 +707,104 @@ export class DatabaseService {
         rows: `(39, 'Orlando Mosquera', 'GK', 22, 1),(39, 'César Blackman', 'DF', 2, 1),(39, 'José Córdoba', 'DF', 3, 1),(39, 'Jiovany Ramos', 'DF', 13, 1),(39, 'Carlos Harvey', 'DF', 14, 1),(39, 'Andrés Andrade', 'DF', 16, 1),(39, 'Michael Amir Murillo', 'DF', 23, 1),(39, 'Cristian Martínez', 'MF', 6, 1),(39, 'José Luis Rodríguez', 'MF', 7, 1),(39, 'Yoel Bárcenas', 'MF', 11, 1),(39, 'Cecilio Waterman', 'FW', 18, 1),(39, 'Luis Mejía', 'GK', 1, 0),(39, 'César Samudio', 'GK', 12, 0),(39, 'Fidel Escobar', 'DF', 4, 0),(39, 'Edgardo Fariña', 'DF', 5, 0),(39, 'Eric Davis', 'DF', 15, 0),(39, 'Roderick Miller', 'DF', 25, 0),(39, 'Jorge Gutiérrez', 'DF', 26, 0),(39, 'Adalberto Carrasquilla', 'MF', 8, 0),(39, 'Ismael Díaz', 'MF', 10, 0),(39, 'Alberto Quintero', 'MF', 19, 0),(39, 'Aníbal Godoy', 'MF', 20, 0),(39, 'César Yanis', 'MF', 21, 0),(39, 'Tomás Rodríguez', 'FW', 9, 0),(39, 'José Fajardo', 'FW', 17, 0),(39, 'Azarias Londoño', 'FW', 24, 0)`,
       },
     ];
+    // 018：squadSeed 每元组 → players 档案（全局，一人一条）+ tournament_players 关联行
+    // （赛事级：号码/位置/首发）。自愈按 (tournament_id, team_id) 计数；重建时档案按
+    // "该队旧关联行 → 名字匹配 + 未占用顺序对应" 复用，不产生重复档案、不误合并
+    // （巴西两个 Danilo 各自复用旧档案）。红狼（teamId 1）挂 tournament 1，世界杯挂 2。
+    const tournamentIdOf = (teamId: number): number => (teamId === 1 ? 1 : 2);
+    const parseSquadRows = (
+      rows: string,
+    ): Array<{
+      name: string;
+      position: string;
+      number: number;
+      isStarter: number;
+    }> => {
+      const items: Array<{
+        name: string;
+        position: string;
+        number: number;
+        isStarter: number;
+      }> = [];
+      for (const m of rows.matchAll(
+        /\((\d+),\s*'((?:[^']|'')*)',\s*'([^']+)',\s*(\d+),\s*(\d+)\)/g,
+      )) {
+        items.push({
+          name: m[2].replace(/''/g, "'"),
+          position: m[3],
+          number: Number(m[4]),
+          isStarter: Number(m[5]),
+        });
+      }
+      if (items.length === 0) throw new Error(`parse squad rows failed`);
+      return items;
+    };
     // 空库/最小结构库守卫：世界杯球队 seed 不存在（teams < 5）时跳过，
-    // 避免对不存在的队 INSERT players 触发外键违反（browse AC-02 空库场景）。
+    // 避免对不存在的队 INSERT 关联行触发外键违反（browse AC-02 空库场景）。
     const squadTeamCount = (
       db.prepare("SELECT COUNT(*) AS n FROM teams").get() as { n: number }
     ).n;
     if (squadTeamCount >= 5) {
+      const insertPlayer = db.prepare(
+        "INSERT INTO players (name) VALUES (?) RETURNING id",
+      );
+      const insertLink = db.prepare(
+        `INSERT INTO tournament_players
+           (tournament_id, team_id, player_id, number, position, is_starter)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      );
+      const countLinks = db.prepare(
+        `SELECT COUNT(*) AS n FROM tournament_players
+         WHERE tournament_id = ? AND team_id = ?`,
+      );
       for (const squad of squadSeed) {
-        const n = (
-          db
-            .prepare("SELECT COUNT(*) AS n FROM players WHERE team_id = ?")
-            .get(squad.teamId) as { n: number }
-        ).n;
-        if (n !== squad.rows.split("),(").length) {
-          db.prepare("DELETE FROM players WHERE team_id = ?").run(squad.teamId);
-          db.exec(
-            `INSERT INTO players (team_id, name, position, number, is_starter) VALUES\n${squad.rows};`,
-          );
+        const tid = tournamentIdOf(squad.teamId);
+        const parsed = parseSquadRows(squad.rows);
+        const current = (countLinks.get(tid, squad.teamId) as { n: number }).n;
+        if (current === parsed.length) continue;
+        // 重建：先取该队旧关联行对应的档案（删除关联行前缓存），用于按名字复用
+        const oldPlayers = db
+          .prepare(
+            `SELECT tp.player_id AS pid, p.name AS name
+               FROM tournament_players tp JOIN players p ON p.id = tp.player_id
+               WHERE tp.tournament_id = ? AND tp.team_id = ?`,
+          )
+          .all(tid, squad.teamId) as Array<{ pid: number; name: string }>;
+        db.exec("BEGIN");
+        let ok = false;
+        try {
+          db.prepare(
+            "DELETE FROM tournament_players WHERE tournament_id = ? AND team_id = ?",
+          ).run(tid, squad.teamId);
+          const used = new Set<number>();
+          for (const item of parsed) {
+            let pid = oldPlayers.find(
+              (p) => p.name === item.name && !used.has(p.pid),
+            )?.pid;
+            if (pid === undefined) {
+              const r = insertPlayer.get(item.name) as { id: number };
+              pid = r.id;
+            }
+            used.add(pid);
+            insertLink.run(
+              tid,
+              squad.teamId,
+              pid,
+              item.number,
+              item.position,
+              item.isStarter,
+            );
+          }
+          db.exec("COMMIT");
+          ok = true;
+        } finally {
+          if (!ok) {
+            try {
+              db.exec("ROLLBACK");
+            } catch {
+              // 无活动事务或已回滚，忽略
+            }
+          }
         }
       }
     }
@@ -2970,7 +3063,8 @@ export class DatabaseService {
       const insertLineup = db.prepare(
         `INSERT OR IGNORE INTO match_lineups (match_id, player_id)
          SELECT ?, p.id FROM players p
-         WHERE p.name = ? AND p.team_id IN (?, ?)
+         JOIN tournament_players tp ON tp.player_id = p.id
+         WHERE tp.tournament_id = 2 AND p.name = ? AND tp.team_id IN (?, ?)
          LIMIT 1`,
       );
       const countLineup = db.prepare(

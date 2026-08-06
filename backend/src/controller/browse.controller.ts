@@ -56,13 +56,23 @@ export class BrowseController {
   async listPlayers(
     @Query() query: Record<string, string | string[] | undefined>,
   ) {
+    // 018 BR-07：teamId 单独 → 关联行列表（不去重）；tournamentId 须与 teamId 同传；
+    // 均未传 → 档案列表（q 可选，每档案强制携带完整 summary）。
     const teamIdRaw = single(query, "teamId");
-    if (teamIdRaw === undefined) throw invalidQuery("teamId 必填");
-    const teamId = Number(teamIdRaw);
-    if (!Number.isInteger(teamId) || teamId < 1) {
-      throw invalidQuery("teamId 必须为正整数");
+    const tournamentIdRaw = single(query, "tournamentId");
+    if (teamIdRaw !== undefined) {
+      const teamId = parseId(teamIdRaw, "teamId");
+      let tournamentId: number | undefined;
+      if (tournamentIdRaw !== undefined) {
+        tournamentId = parseId(tournamentIdRaw, "tournamentId");
+      }
+      return { data: this.teamService.listPlayerLinks(teamId, tournamentId) };
     }
-    return { data: this.teamService.listPlayers(teamId) };
+    if (tournamentIdRaw !== undefined)
+      throw invalidQuery("tournamentId 需与 teamId 同传");
+    const qRaw = single(query, "q");
+    const q = qRaw === undefined || qRaw === "" ? undefined : qRaw;
+    return { data: this.teamService.searchPlayerProfiles(q) };
   }
 
   @Get("/matches")

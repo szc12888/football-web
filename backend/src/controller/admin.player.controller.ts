@@ -30,6 +30,20 @@ function parseTeamId(raw: unknown): number {
   return n;
 }
 
+function parseTournamentId(raw: unknown): number {
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1)
+    throw invalidQuery("tournamentId 必须为正整数");
+  return n;
+}
+
+function parseProfileId(raw: unknown): number {
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1)
+    throw invalidQuery("playerId 必须为正整数");
+  return n;
+}
+
 function parseName(raw: unknown): string {
   if (typeof raw !== "string") throw invalidQuery("name 必须为字符串");
   const trimmed = raw.trim();
@@ -59,12 +73,14 @@ function parsePlayerCreateInput(body: unknown): PlayerCreateInput {
   if (!body || typeof body !== "object") throw invalidQuery("请求体无效");
   const b = body as Record<string, unknown>;
   const result: PlayerCreateInput = {
+    tournamentId: parseTournamentId(b.tournamentId),
     teamId: parseTeamId(b.teamId),
     name: parseName(b.name),
     position: parsePosition(b.position),
     number: parseNumber(b.number),
   };
   if (b.isStarter !== undefined) result.isStarter = parseIsStarter(b.isStarter);
+  if (b.playerId !== undefined) result.playerId = parseProfileId(b.playerId);
   return result;
 }
 
@@ -72,6 +88,8 @@ function parsePlayerUpdateInput(body: unknown): PlayerUpdateInput {
   if (!body || typeof body !== "object") throw invalidQuery("请求体无效");
   const b = body as Record<string, unknown>;
   const result: PlayerUpdateInput = {};
+  if (b.tournamentId !== undefined)
+    result.tournamentId = parseTournamentId(b.tournamentId);
   if (b.teamId !== undefined) result.teamId = parseTeamId(b.teamId);
   if (b.name !== undefined) result.name = parseName(b.name);
   if (b.position !== undefined) result.position = parsePosition(b.position);

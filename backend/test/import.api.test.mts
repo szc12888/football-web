@@ -196,6 +196,8 @@ test("AC-03: players 导入 201 / teamName 不存在 400 且整体不落库", as
     const adminCookie = await loginAs("admin", "admin12345");
     const goodFile = [
       {
+        id: -1,
+        tournamentName: "示例超级杯",
         teamName: "红狼",
         name: "导入球员甲",
         position: "MF",
@@ -229,7 +231,16 @@ test("AC-03: players 导入 201 / teamName 不存在 400 且整体不落库", as
     const bad = await jsonFetch(
       "/api/admin/import?type=players",
       "POST",
-      [{ teamName: "不存在队", name: "孤球员", position: "GK", number: 1 }],
+      [
+        {
+          id: -1,
+          tournamentName: "示例超级杯",
+          teamName: "不存在队",
+          name: "孤球员",
+          position: "GK",
+          number: 1,
+        },
+      ],
       adminCookie,
     );
     assert.equal(bad.status, 400);
@@ -254,23 +265,30 @@ test("AC-03: players 导入 201 / teamName 不存在 400 且整体不落库", as
   }
 });
 
-test("AC-04: players 同队号码冲突（与库内既有球员）400 + 错误条", async () => {
+test("AC-04: players 同 (tournament, team, number) 重复导入幂等 skipped（BR-03）", async () => {
   await startServer();
   try {
     const adminCookie = await loginAs("admin", "admin12345");
     const r = await jsonFetch(
       "/api/admin/import?type=players",
       "POST",
-      [{ teamName: "红狼", name: "撞号新人", position: "GK", number: 1 }],
+      [
+        {
+          id: -1,
+          tournamentName: "示例超级杯",
+          teamName: "红狼",
+          name: "撞号新人",
+          position: "GK",
+          number: 1,
+        },
+      ],
       adminCookie,
     );
-    assert.equal(r.status, 400);
-    const b = (await r.json()) as ImportErrorBody;
-    assert.equal(b.error.code, "INVALID_IMPORT");
-    assert.equal(b.error.errors.length, 1);
-    assert.equal(b.error.errors[0].index, 0);
-    assert.equal(b.error.errors[0].field, "number");
-    assert.ok(b.error.errors[0].message.includes("号码"));
+    assert.equal(r.status, 201);
+    const b = (await r.json()) as { data: ImportData };
+    assert.equal(b.data.imported.players, 0, "红狼 1 号已被占用 → 幂等跳过");
+    assert.equal(b.data.skipped, 1);
+    assert.deepEqual(b.data.errors, []);
   } finally {
     stopServer();
   }
@@ -506,6 +524,232 @@ test("AC-08: body 非数组/空数组/字符串 / type 非法 → 400 INVALID_QU
     );
     assert.equal(badType.status, 400);
     assert.equal(await errorCode(badType), "INVALID_QUERY");
+  } finally {
+    stopServer();
+  }
+});
+
+test("018 AC-05: players 导入 id 语义三态 + 整体不落库", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+
+    // ① id=-1 → 新建档案（已有同名也新建）
+    const first = await jsonFetch(
+      "/api/admin/import?type=players",
+      "POST",
+      [
+        {
+          id: -1,
+          tournamentName: "示例超级杯",
+          teamName: "红狼",
+          name: "导入同名球员",
+          position: "MF",
+          number: 50,
+        },
+      ],
+      adminCookie,
+    );
+    assert.equal(first.status, 201);
+    let b = (await first.json()) as { data: ImportData };
+    assert.equal(b.data.imported.players, 1);
+
+    const second = await jsonFetch(
+      "/api/admin/import?type=players",
+      "POST",
+      [
+        {
+          id: -1,
+          tournamentName: "示例超级杯",
+          teamName: "红狼",
+          name: "导入同名球员",
+          position: "MF",
+          number: 51,
+        },
+      ],
+      adminCookie,
+    );
+    assert.equal(second.status, 201);
+    b = (await second.json()) as { data: ImportData };
+    assert.equal(b.data.imported.players, 1, "id=-1 已有同名也新建档案");
+
+    const search = await fetch(
+      `${baseUrl}/api/players?q=${encodeURIComponent("导入同名球员")}`,
+    );
+    const sb = (await search.json()) as {
+      data: Array<{ id: number; name: string; summary: unknown[] }>;
+    };
+    assert.equal(sb.data.length, 2, "同名档案各一条");
+    const profileId = sb.data[0].id;
+
+    // ② id=具体数字且 name 匹配 → 复用档案仅加关联行
+    const reuse = await jsonFetch(
+      "/api/admin/import?type=players",
+      "POST",
+      [
+        {
+          id: profileId,
+          tournamentName: "2026 世界杯",
+          teamName: "Algeria",
+          name: "导入同名球员",
+          position: "DF",
+          number: 77,
+        },
+      ],
+      adminCookie,
+    );
+    assert.equal(reuse.status, 201);
+    b = (await reuse.json()) as { data: ImportData };
+    assert.equal(b.data.imported.players, 1);
+
+    const search2 = await fetch(
+      `${baseUrl}/api/players?q=${encodeURIComponent("导入同名球员")}`,
+    );
+    const sb2 = (await search2.json()) as {
+      data: Array<{
+        id: number;
+        summary: Array<{ tournamentName: string }>;
+      }>;
+    };
+    assert.equal(sb2.data.length, 2, "复用不新增档案");
+    const reused = sb2.data.find((p) => p.id === profileId)!;
+    assert.equal(reused.summary.length, 2, "复用档案新增关联行");
+    assert.ok(reused.summary.some((s) => s.tournamentName === "2026 世界杯"));
+
+    // ③ id 不存在 → 400 该条 error 档案不存在
+    const missing = await jsonFetch(
+      "/api/admin/import?type=players",
+      "POST",
+      [
+        {
+          id: 99999,
+          tournamentName: "示例超级杯",
+          teamName: "红狼",
+          name: "无档案球员",
+          position: "GK",
+          number: 52,
+        },
+      ],
+      adminCookie,
+    );
+    assert.equal(missing.status, 400);
+    const mb = (await missing.json()) as ImportErrorBody;
+    assert.equal(mb.error.code, "INVALID_IMPORT");
+    assert.equal(mb.error.errors.length, 1);
+    assert.equal(mb.error.errors[0].field, "id");
+    assert.ok(mb.error.errors[0].message.includes("档案不存在"));
+
+    // ④ name 不匹配 → 400 该条 error id 与名字不匹配
+    const mismatch = await jsonFetch(
+      "/api/admin/import?type=players",
+      "POST",
+      [
+        {
+          id: profileId,
+          tournamentName: "示例超级杯",
+          teamName: "红狼",
+          name: "不同名字球员",
+          position: "GK",
+          number: 53,
+        },
+      ],
+      adminCookie,
+    );
+    assert.equal(mismatch.status, 400);
+    const mb2 = (await mismatch.json()) as ImportErrorBody;
+    assert.equal(mb2.error.errors[0].field, "id");
+    assert.ok(mb2.error.errors[0].message.includes("id 与名字不匹配"));
+
+    // ⑤ 整体不落库：③④ 非法批次后 q 搜索无新增档案
+    for (const q of ["无档案球员", "不同名字球员"]) {
+      const fin = await fetch(
+        `${baseUrl}/api/players?q=${encodeURIComponent(q)}`,
+      );
+      const fbb = (await fin.json()) as { data: Array<{ name: string }> };
+      assert.equal(fbb.data.length, 0, `${q} 不得落库`);
+    }
+  } finally {
+    stopServer();
+  }
+});
+
+test("018 AC-06: 导入幂等 (tournament, team, number) skipped 优先于 id 语义", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+    // 先建档案 + 关联行（世界杯 Algeria 77 号）
+    const first = await jsonFetch(
+      "/api/admin/import?type=players",
+      "POST",
+      [
+        {
+          id: -1,
+          tournamentName: "2026 世界杯",
+          teamName: "Algeria",
+          name: "幂等测试球员",
+          position: "DF",
+          number: 77,
+        },
+      ],
+      adminCookie,
+    );
+    assert.equal(first.status, 201);
+    let b = (await first.json()) as { data: ImportData };
+    assert.equal(b.data.imported.players, 1);
+    const search = await fetch(
+      `${baseUrl}/api/players?q=${encodeURIComponent("幂等测试球员")}`,
+    );
+    const sb = (await search.json()) as { data: Array<{ id: number }> };
+    const profileId = sb.data[0].id;
+
+    // 同键重复（同 id）→ skipped
+    const dupSameId = await jsonFetch(
+      "/api/admin/import?type=players",
+      "POST",
+      [
+        {
+          id: profileId,
+          tournamentName: "2026 世界杯",
+          teamName: "Algeria",
+          name: "幂等测试球员",
+          position: "DF",
+          number: 77,
+        },
+      ],
+      adminCookie,
+    );
+    assert.equal(dupSameId.status, 201);
+    b = (await dupSameId.json()) as { data: ImportData };
+    assert.equal(b.data.imported.players, 0);
+    assert.equal(b.data.skipped, 1);
+
+    // 同键不同 id（id=-1 新建）→ 幂等键优先，仍 skipped（BR-03）
+    const dupNewId = await jsonFetch(
+      "/api/admin/import?type=players",
+      "POST",
+      [
+        {
+          id: -1,
+          tournamentName: "2026 世界杯",
+          teamName: "Algeria",
+          name: "幂等测试球员",
+          position: "DF",
+          number: 77,
+        },
+      ],
+      adminCookie,
+    );
+    assert.equal(dupNewId.status, 201);
+    b = (await dupNewId.json()) as { data: ImportData };
+    assert.equal(b.data.imported.players, 0);
+    assert.equal(b.data.skipped, 1, "幂等键优先于 id 语义");
+
+    // 档案数不变（未因 -1 新建）
+    const search2 = await fetch(
+      `${baseUrl}/api/players?q=${encodeURIComponent("幂等测试球员")}`,
+    );
+    const sb2 = (await search2.json()) as { data: Array<{ id: number }> };
+    assert.equal(sb2.data.length, 1);
   } finally {
     stopServer();
   }

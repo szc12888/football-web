@@ -1,7 +1,13 @@
 import { Inject, Provide } from "@midwayjs/core";
 import { DatabaseService } from "../entity/database.service";
 import { TeamService } from "../entity/team.service";
-import { Player, PlayerPosition } from "../interface";
+import { TournamentService } from "../entity/tournament.service";
+import {
+  Player,
+  PlayerPosition,
+  PlayerProfile,
+  PlayerSummaryEntry,
+} from "../interface";
 import {
   ERROR_CODES,
   invalidQuery,
@@ -11,14 +17,19 @@ import {
 } from "../utils/http-error";
 
 export interface PlayerCreateInput {
+  tournamentId: number;
   teamId: number;
   name: string;
   position: PlayerPosition;
   number: number;
   isStarter?: boolean;
+  /** 复用档案（018 BR-01）：传则只建关联行；不传则新建档案 + 关联行。 */
+  playerId?: number;
 }
 
 export interface PlayerUpdateInput {
+  /** 018：PATCH 拒绝 tournamentId/teamId 变更（BR-04），仅用于 400 校验。 */
+  tournamentId?: number;
   teamId?: number;
   name?: string;
   position?: PlayerPosition;
@@ -26,21 +37,36 @@ export interface PlayerUpdateInput {
   isStarter?: boolean;
 }
 
-type PlayerRow = {
-  id: number;
+type LinkRow = {
+  player_id: number;
+  tournament_id: number;
   team_id: number;
   name: string;
-  position: string;
   number: number;
+  position: string;
   is_starter: number;
   created_at: string;
 };
 
+type ProfileRow = {
+  player_id: number;
+  name: string;
+  tournament_id: number | null;
+  tournament_name: string | null;
+  team_id: number | null;
+  team_name: string | null;
+  number: number | null;
+  position: string | null;
+  is_starter: number | null;
+};
+
 /**
- * 球员管理（admin）：创建/更新/删除。
+ * 球员管理（admin，018）：全局档案 + 赛事级关联行（tournament_players）。
  * 校验顺序遵循 BR-08：查存在 404 → 业务校验 409 → 执行。
- * 球员创建后不可换队（BR 非目标）：PATCH 带不同 teamId 直接 400 拒绝。
- * 删除被 match_lineups 引用时默认 409，仅显式 cascade=1 才事务级联清除。
+ * - create：tournamentId/teamId/playerId 404 校验；号码冲突按 (tournament, team, number)。
+ * - update（id = player_id）：拒绝赛事/球队变更（400）；name 改档案；number/position/isStarter
+ *   对该球员全部关联行生效；号码冲突逐关联行检查。
+ * - remove：有关联行或首发引用默认 409，仅显式 cascade=1 才事务级联清除。
  */
 @Provide()
 export class PlayerAdminService {
@@ -50,66 +76,117 @@ export class PlayerAdminService {
   @Inject()
   teamService: TeamService;
 
-  /** 创建球员；teamId 不存在 404；同队号码冲突 409。 */
+  @Inject()
+  tournamentService: TournamentService;
+
+  /** 创建球员（018 BR-01/BR-04）；返回关联行视角 Player。 */
   createPlayer(input: PlayerCreateInput): Player {
     this.teamService.findById(input.teamId);
-    this.assertNumberFree(input.teamId, input.number);
+    this.tournamentService.findById(input.tournamentId);
     const db = this.database.database;
-    const r = db
-      .prepare(
-        `INSERT INTO players (team_id, name, position, number, is_starter)
-         VALUES (?, ?, ?, ?, ?)`,
-      )
-      .run(
-        input.teamId,
-        input.name,
-        input.position,
-        input.number,
-        input.isStarter ? 1 : 0,
-      );
-    return this.mapPlayer(this.findRow(Number(r.lastInsertRowid)));
-  }
-
-  /** 部分更新球员（name/position/number/isStarter）；不接受 teamId 变更；号码冲突 409。 */
-  updatePlayer(id: number, input: PlayerUpdateInput): Player {
-    const current = this.findRow(id);
-    if (input.teamId !== undefined && input.teamId !== current.team_id)
-      throw invalidQuery("不允许变更球员所属球队");
-    const number = input.number ?? current.number;
-    if (number !== current.number)
-      this.assertNumberFree(current.team_id, number, id);
-    this.database.database
-      .prepare(
-        `UPDATE players
-         SET name = ?, position = ?, number = ?, is_starter = ?
-         WHERE id = ?`,
-      )
-      .run(
-        input.name ?? current.name,
-        input.position ?? current.position,
-        number,
-        input.isStarter !== undefined
-          ? input.isStarter
-            ? 1
-            : 0
-          : current.is_starter,
-        id,
-      );
-    return this.mapPlayer(this.findRow(id));
+    let playerId = input.playerId;
+    if (playerId !== undefined) {
+      const profile = db
+        .prepare("SELECT id FROM players WHERE id = ?")
+        .get(playerId);
+      if (profile === undefined)
+        throw notFound(ERROR_CODES.PLAYER_NOT_FOUND, "球员");
+    }
+    this.assertNumberFree(input.tournamentId, input.teamId, input.number);
+    if (playerId === undefined) {
+      const r = db
+        .prepare("INSERT INTO players (name) VALUES (?) RETURNING id")
+        .get(input.name) as { id: number };
+      playerId = r.id;
+    }
+    db.prepare(
+      `INSERT INTO tournament_players
+         (tournament_id, team_id, player_id, number, position, is_starter)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(
+      input.tournamentId,
+      input.teamId,
+      playerId,
+      input.number,
+      input.position,
+      input.isStarter ? 1 : 0,
+    );
+    return this.mapPlayer(
+      this.findLinkRow(playerId, input.tournamentId, input.teamId),
+    );
   }
 
   /**
-   * 删除球员；被 match_lineups 引用且未级联 → 409 PLAYER_IN_USE；
-   * cascade=true 时事务内清引用再删（避免 FK 违反）。
+   * 部分更新球员（018 BR-04）：name 改档案名（允许重名、不查重、不合并）；
+   * number/position/isStarter 对该球员全部关联行生效（跨赛事统一）。
+   * 返回 PlayerProfile（档案 + 完整参赛摘要）。
+   */
+  updatePlayer(id: number, input: PlayerUpdateInput): PlayerProfile {
+    this.assertPlayerExists(id);
+    if (input.tournamentId !== undefined || input.teamId !== undefined)
+      throw invalidQuery("不允许变更球员所属赛事或球队");
+    const db = this.database.database;
+    if (input.name !== undefined) {
+      db.prepare("UPDATE players SET name = ? WHERE id = ?").run(
+        input.name,
+        id,
+      );
+    }
+    const links = db
+      .prepare(
+        "SELECT tournament_id, team_id FROM tournament_players WHERE player_id = ?",
+      )
+      .all(id) as Array<{ tournament_id: number; team_id: number }>;
+    if (input.number !== undefined) {
+      for (const link of links) {
+        const clash = db
+          .prepare(
+            `SELECT 1 FROM tournament_players
+             WHERE tournament_id = ? AND team_id = ? AND number = ? AND player_id <> ?
+             LIMIT 1`,
+          )
+          .get(link.tournament_id, link.team_id, input.number, id);
+        if (clash !== undefined) throw playerNumberTaken();
+      }
+    }
+    if (
+      links.length > 0 &&
+      (input.number !== undefined ||
+        input.position !== undefined ||
+        input.isStarter !== undefined)
+    ) {
+      db.prepare(
+        `UPDATE tournament_players
+         SET number = COALESCE(?, number),
+             position = COALESCE(?, position),
+             is_starter = COALESCE(?, is_starter)
+         WHERE player_id = ?`,
+      ).run(
+        input.number ?? null,
+        input.position ?? null,
+        input.isStarter === undefined ? null : input.isStarter ? 1 : 0,
+        id,
+      );
+    }
+    return this.profileOf(id);
+  }
+
+  /**
+   * 删除球员档案（018 BR-05）；存在关联行或首发引用且未级联 → 409 PLAYER_IN_USE；
+   * cascade=true 时事务内按序删除：match_lineups → tournament_players → players。
    */
   removePlayer(id: number, cascade: boolean): void {
-    this.findRow(id);
+    this.assertPlayerExists(id);
     const db = this.database.database;
-    const ref = db
+    const lineupRef = db
       .prepare("SELECT 1 FROM match_lineups WHERE player_id = ? LIMIT 1")
       .get(id);
-    if (ref !== undefined && !cascade) throw playerInUse();
-    if (ref === undefined) {
+    const linkRef = db
+      .prepare("SELECT 1 FROM tournament_players WHERE player_id = ? LIMIT 1")
+      .get(id);
+    if ((lineupRef !== undefined || linkRef !== undefined) && !cascade)
+      throw playerInUse();
+    if (lineupRef === undefined && linkRef === undefined) {
       db.prepare("DELETE FROM players WHERE id = ?").run(id);
       return;
     }
@@ -117,6 +194,7 @@ export class PlayerAdminService {
     let ok = false;
     try {
       db.prepare("DELETE FROM match_lineups WHERE player_id = ?").run(id);
+      db.prepare("DELETE FROM tournament_players WHERE player_id = ?").run(id);
       db.prepare("DELETE FROM players WHERE id = ?").run(id);
       db.exec("COMMIT");
       ok = true;
@@ -131,31 +209,92 @@ export class PlayerAdminService {
     }
   }
 
-  private findRow(id: number): PlayerRow {
+  private assertPlayerExists(id: number): void {
     const row = this.database.database
-      .prepare(
-        `SELECT id, team_id, name, position, number, is_starter, created_at
-         FROM players WHERE id = ?`,
-      )
-      .get(id) as PlayerRow | undefined;
-    if (!row) throw notFound(ERROR_CODES.PLAYER_NOT_FOUND, "球员");
-    return row;
+      .prepare("SELECT id FROM players WHERE id = ?")
+      .get(id);
+    if (row === undefined) throw notFound(ERROR_CODES.PLAYER_NOT_FOUND, "球员");
   }
 
+  /** 号码冲突按 (tournament, team, number) 判重（018 BR-04）；excludeId 排除自身。 */
   private assertNumberFree(
+    tournamentId: number,
     teamId: number,
     number: number,
     excludeId?: number,
   ): void {
     const row = this.database.database
-      .prepare("SELECT id FROM players WHERE team_id = ? AND number = ?")
-      .get(teamId, number) as { id: number } | undefined;
-    if (row !== undefined && row.id !== excludeId) throw playerNumberTaken();
+      .prepare(
+        `SELECT player_id FROM tournament_players
+         WHERE tournament_id = ? AND team_id = ? AND number = ?`,
+      )
+      .get(tournamentId, teamId, number) as { player_id: number } | undefined;
+    if (row !== undefined && row.player_id !== excludeId)
+      throw playerNumberTaken();
   }
 
-  private mapPlayer(row: PlayerRow): Player {
+  private findLinkRow(
+    playerId: number,
+    tournamentId?: number,
+    teamId?: number,
+  ): LinkRow {
+    const row = this.database.database
+      .prepare(
+        `SELECT tp.player_id, tp.tournament_id, tp.team_id, p.name,
+                tp.number, tp.position, tp.is_starter, tp.created_at
+         FROM tournament_players tp
+         JOIN players p ON p.id = tp.player_id
+         WHERE tp.player_id = ?
+           ${tournamentId !== undefined ? "AND tp.tournament_id = ?" : ""}
+           ${teamId !== undefined ? "AND tp.team_id = ?" : ""}
+         ORDER BY tp.tournament_id, tp.team_id, tp.number
+         LIMIT 1`,
+      )
+      .get(
+        ...[
+          playerId,
+          ...(tournamentId !== undefined ? [tournamentId] : []),
+          ...(teamId !== undefined ? [teamId] : []),
+        ],
+      ) as LinkRow | undefined;
+    if (row === undefined)
+      throw new Error(`player ${playerId} has no tournament_players row`);
+    return row;
+  }
+
+  private profileOf(id: number): PlayerProfile {
+    const rows = this.database.database
+      .prepare(
+        `SELECT tp.player_id, p.name, tp.tournament_id, t.name AS tournament_name,
+                tp.team_id, te.name AS team_name, tp.number, tp.position, tp.is_starter
+         FROM players p
+         LEFT JOIN tournament_players tp ON tp.player_id = p.id
+         LEFT JOIN tournaments t ON t.id = tp.tournament_id
+         LEFT JOIN teams te ON te.id = tp.team_id
+         WHERE p.id = ?
+         ORDER BY tp.tournament_id, tp.team_id, tp.number`,
+      )
+      .all(id) as ProfileRow[];
+    const summary: PlayerSummaryEntry[] = [];
+    for (const r of rows) {
+      if (r.tournament_id === null || r.team_name === null) continue;
+      summary.push({
+        tournamentId: r.tournament_id,
+        tournamentName: r.tournament_name ?? "",
+        teamId: r.team_id ?? 0,
+        teamName: r.team_name,
+        number: r.number ?? 0,
+        position: (r.position ?? "GK") as PlayerPosition,
+        isStarter: r.is_starter === 1,
+      });
+    }
+    return { id: rows[0].player_id, name: rows[0].name, summary };
+  }
+
+  private mapPlayer(row: LinkRow): Player {
     return {
-      id: row.id,
+      id: row.player_id,
+      tournamentId: row.tournament_id,
       teamId: row.team_id,
       name: row.name,
       position: row.position as PlayerPosition,
