@@ -98,7 +98,9 @@ function seedPrediction(
   const db = new DatabaseSync(dbPath);
   db.prepare(
     `INSERT INTO predictions (user_id, match_id, home_score, away_score)
-     VALUES (?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(user_id, match_id) DO UPDATE SET
+       home_score = excluded.home_score, away_score = excluded.away_score`,
   ).run(userId, matchId, homeScore, awayScore);
   db.close();
 }
@@ -159,17 +161,37 @@ test("AC-01: penalty shootout columns exposed on match detail, null on regular m
 test("AC-05: prediction hit compares only final score, ignoring shootout", async () => {
   await startServer();
   try {
-    // match 1 → 1:1 点球 3:4；alice 预测 1:1 → hit（点球不参与命中比对）
-    updateMatchWithPenalty(1, 1, 1, 1, 3, 4);
+    // match 1 → 1:1 点球 3:4（主队 home_team_id=1 为点球负者，away 队晋级）
+    // 已知：示例杯 match 1 home=1(红狼) away=2(蓝鹰)；updateMatchWithPenalty(1,1,1,2,3,4)
+    updateMatchWithPenalty(1, 1, 1, 2, 3, 4);
     const cookie = await loginAs("alice", "alice12345");
+    // ① 预测 1:1 → hit（比分命中）；方向=平 ≠ 点球胜者方向 → directionHit=false
     seedPrediction(2, 1, 1, 1);
-    const res = await (
+    const res1 = await (
       await fetch(`${baseUrl}/api/me/predictions/1`, {
         headers: { Cookie: cookie },
       })
     ).json();
-    assert.equal(res.data.result, "hit");
-    assert.equal(res.data.directionHit, true);
+    assert.equal(res1.data.result, "hit");
+    assert.equal(res1.data.directionHit, false);
+    // ② 预测 0:2（away 胜 = 点球晋级方）→ miss + directionHit=true（猜对晋级方）
+    seedPrediction(2, 1, 0, 2);
+    const res2 = await (
+      await fetch(`${baseUrl}/api/me/predictions/1`, {
+        headers: { Cookie: cookie },
+      })
+    ).json();
+    assert.equal(res2.data.result, "miss");
+    assert.equal(res2.data.directionHit, true);
+    // ③ 预测 3:0（home 胜 ≠ 点球晋级方）→ miss + directionHit=false
+    seedPrediction(2, 1, 3, 0);
+    const res3 = await (
+      await fetch(`${baseUrl}/api/me/predictions/1`, {
+        headers: { Cookie: cookie },
+      })
+    ).json();
+    assert.equal(res3.data.result, "miss");
+    assert.equal(res3.data.directionHit, false);
   } finally {
     stopServer();
   }

@@ -200,10 +200,17 @@ function computeResult(
   const actualAway = match.awayScore ?? 0;
   const hit =
     prediction.homeScore === actualHome && prediction.awayScore === actualAway;
-  if (hit) return { value: "hit", directionHit: true };
   const predDir = direction(prediction.homeScore, prediction.awayScore);
-  const actualDir = direction(actualHome, actualAway);
-  return { value: "miss", directionHit: predDir === actualDir };
+  // 点球决胜场：常规比分相同（平局）但点球分出胜负——方向按点球胜者判定。
+  // 因此点球场预测 1-1 命中但表达"平"，不算猜对胜者（directionHit=false）；
+  // 只有明确预测点球晋级方（如 0-2 = PAR 胜）才算方向猜对。
+  const actualDir =
+    match.penaltyWinnerTeamId != null
+      ? match.penaltyWinnerTeamId === match.homeTeamId
+        ? "win"
+        : "loss"
+      : direction(actualHome, actualAway);
+  return { value: hit ? "hit" : "miss", directionHit: predDir === actualDir };
 }
 
 function direction(home: number, away: number): "win" | "draw" | "loss" {
