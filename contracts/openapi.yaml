@@ -1649,13 +1649,16 @@ components:
       enum: [GK, DF, MF, FW]
     Player:
       type: object
-      required: [id, teamId, name, position, number, createdAt]
+      required: [id, teamId, name, position, number, isStarter, createdAt]
       properties:
         id: { type: integer }
         teamId: { type: integer }
         name: { type: string }
         position: { $ref: "#/components/schemas/PlayerPosition" }
         number: { type: integer }
+        isStarter:
+          type: boolean
+          description: 是否为该队小组赛首战首发（11 人；其余 15 人为大名单替补）
         createdAt: { type: string, format: date-time }
     TeamDetail:
       allOf:

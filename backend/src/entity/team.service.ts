@@ -23,6 +23,7 @@ type PlayerRow = {
   name: string;
   position: string;
   number: number;
+  is_starter: number;
   created_at: string;
 };
 
@@ -68,7 +69,7 @@ export class TeamService {
         "SELECT id, name, short_name, logo_url, created_at FROM teams WHERE id = ?",
       )
       .get(id) as TeamRow | undefined;
-    if (!row) throw notFound(ERROR_CODES.TEAM_NOT_FOUND, "球队");
+    if (!row) throw notFound(ERROR_CODES.TEAM_NOT_FOUND, "鐞冮槦");
     return mapTeam(row);
   }
 
@@ -97,9 +98,9 @@ export class TeamService {
     }));
     const playerRows = this.database.database
       .prepare(
-        `SELECT id, team_id, name, position, number, created_at
+        `SELECT id, team_id, name, position, number, is_starter, created_at
          FROM players WHERE team_id = ?
-         ORDER BY CASE position WHEN 'GK' THEN 0 WHEN 'DF' THEN 1 WHEN 'MF' THEN 2 WHEN 'FW' THEN 3 END, number`,
+         ORDER BY is_starter DESC, CASE position WHEN 'GK' THEN 0 WHEN 'DF' THEN 1 WHEN 'MF' THEN 2 WHEN 'FW' THEN 3 END, number`,
       )
       .all(id) as PlayerRow[];
     return { ...team, tournaments, players: playerRows.map(mapPlayer) };
@@ -139,9 +140,9 @@ export class TeamService {
   listPlayers(teamId: number): Player[] {
     const rows = this.database.database
       .prepare(
-        `SELECT id, team_id, name, position, number, created_at
+        `SELECT id, team_id, name, position, number, is_starter, created_at
          FROM players WHERE team_id = ?
-         ORDER BY CASE position WHEN 'GK' THEN 0 WHEN 'DF' THEN 1 WHEN 'MF' THEN 2 WHEN 'FW' THEN 3 END, number`,
+         ORDER BY is_starter DESC, CASE position WHEN 'GK' THEN 0 WHEN 'DF' THEN 1 WHEN 'MF' THEN 2 WHEN 'FW' THEN 3 END, number`,
       )
       .all(teamId) as PlayerRow[];
     return rows.map(mapPlayer);
@@ -155,6 +156,7 @@ function mapPlayer(row: PlayerRow): Player {
     name: row.name,
     position: row.position as PlayerPosition,
     number: row.number,
+    isStarter: row.is_starter === 1,
     createdAt: new Date(`${row.created_at.replace(" ", "T")}Z`).toISOString(),
   };
 }

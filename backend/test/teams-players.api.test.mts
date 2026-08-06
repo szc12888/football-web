@@ -71,10 +71,15 @@ test("AC-01/AC-02: GET /api/teams/:id returns TeamDetail with tournaments and pl
     const t11 = (await r11.json()).data;
     assert.equal(t11.name, "Brazil");
     assert.ok(t11.tournaments.some((t: { id: number }) => t.id === 2));
-    assert.equal(t11.players.length, 11);
+    // 013：真实世界杯队 26 人大名单（11 首发 + 15 替补）
+    assert.equal(t11.players.length, 26);
+    assert.equal(t11.players.filter((p) => p.isStarter).length, 11);
+    assert.ok(t11.players.slice(0, 11).every((p) => p.isStarter));
+    assert.ok(t11.players.slice(11).every((p) => !p.isStarter));
     const r6 = await fetch(`${baseUrl}/api/teams/6`);
     const t6 = (await r6.json()).data;
-    assert.deepEqual(t6.players, []);
+    assert.equal(t6.name, "Argentina");
+    assert.equal(t6.players.length, 26);
   } finally {
     stopServer();
   }
@@ -137,8 +142,21 @@ test("AC-06: GET /api/players?teamId= sorted by position", async () => {
       body.data.slice(1, 5).map((p: { position: string }) => p.position),
       ["DF", "DF", "DF", "DF"],
     );
-    const empty = await fetch(`${baseUrl}/api/players?teamId=6`);
-    assert.equal((await empty.json()).data.length, 0);
+    const empty = await fetch(`${baseUrl}/api/players?teamId=5`);
+    // 013：Algeria 真实 26 人（不再是空队）
+    assert.equal((await empty.json()).data.length, 26);
+    // 排序：首发在前
+    const arg = await fetch(`${baseUrl}/api/players?teamId=6`);
+    const argBody = await arg.json();
+    assert.equal(argBody.data.length, 26);
+    assert.ok(
+      argBody.data
+        .slice(0, 11)
+        .every((p: { isStarter: boolean }) => p.isStarter),
+    );
+    assert.ok(
+      argBody.data.slice(11).every((p: { isStarter: boolean }) => !p.isStarter),
+    );
     const missing = await fetch(`${baseUrl}/api/players`);
     assert.equal(missing.status, 400);
     const bad = await fetch(`${baseUrl}/api/players?teamId=abc`);
@@ -192,7 +210,8 @@ test("AC-07: seed idempotent across two starts", async () => {
     await startAndStop(dbPath);
     const players1 = countRows(dbPath, "players");
     const tt1 = countRows(dbPath, "tournament_teams");
-    assert.equal(players1, 22);
+    // 013：红狼 11 + 世界杯 48×26 = 1259
+    assert.equal(players1, 1259);
     assert.equal(tt1, 52);
     await startAndStop(dbPath);
     assert.equal(countRows(dbPath, "players"), players1);
