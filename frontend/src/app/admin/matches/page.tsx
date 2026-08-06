@@ -7,6 +7,7 @@ import { apiPatch } from "@/lib/api.client";
 import { ApiError } from "@/lib/api-error";
 import type { Match, MatchStatus, Pagination, Team } from "@/lib/types";
 import { ErrorState } from "@/components/ErrorState";
+import { LineupEditor } from "@/components/LineupEditor";
 import { focusRing } from "@/lib/focus-ring";
 
 const STATUS_LABELS: Record<MatchStatus, string> = {
@@ -50,6 +51,7 @@ export default function AdminMatchesPage() {
   const [listError, setListError] = useState("");
 
   const [editing, setEditing] = useState<Match | null>(null);
+  const [lineupMatch, setLineupMatch] = useState<Match | null>(null);
   const [editStatus, setEditStatus] = useState<MatchStatus>("scheduled");
   const [editHome, setEditHome] = useState("");
   const [editAway, setEditAway] = useState("");
@@ -269,7 +271,18 @@ export default function AdminMatchesPage() {
                       </span>
                     </div>
                   </div>
-                  <div className="mt-2.5 flex items-center">
+                  <div className="mt-2.5 flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setLineupMatch(m);
+                      }}
+                      aria-label={`编辑比赛 ${m.id} 首发`}
+                      className={`rounded-full border border-emerald-600/40 px-3 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 dark:border-emerald-500/40 dark:text-emerald-400 dark:hover:bg-emerald-500/10 ${focusRing}`}
+                    >
+                      编辑首发
+                    </button>
                     <span className={`ml-auto ${badgeClass(m.status)}`}>
                       {STATUS_LABELS[m.status]}
                     </span>
@@ -387,6 +400,14 @@ export default function AdminMatchesPage() {
             </form>
           </div>
         </div>
+      )}
+
+      {lineupMatch && (
+        <LineupEditor
+          match={lineupMatch}
+          onClose={() => setLineupMatch(null)}
+          onSaved={() => showToast("首发已保存", "success")}
+        />
       )}
 
       {toast && (

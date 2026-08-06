@@ -1,0 +1,149 @@
+import { describe, test, expect, vi, beforeEach } from "vitest";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+vi.mock("@/lib/auth-context", () => ({ useUser: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+vi.mock("@/lib/api.client", () => ({
+  apiPatch: vi.fn(),
+  apiPut: vi.fn(),
+}));
+
+import { useUser } from "@/lib/auth-context";
+import AdminMatchesPage from "@/app/admin/matches/page";
+
+const mockedUseUser = vi.mocked(useUser);
+
+const adminUser = {
+  user: {
+    id: 1,
+    username: "admin",
+    role: "admin" as const,
+    nickname: "管理员",
+    isActive: true,
+    createdAt: "",
+    updatedAt: "",
+  },
+  loading: false,
+  refetch: vi.fn(),
+};
+
+const matchRow = {
+  id: 1,
+  tournamentId: 1,
+  homeTeamId: 1,
+  awayTeamId: 2,
+  kickoffAt: "2026-08-10T10:00:00Z",
+  status: "scheduled",
+  homeScore: null,
+  awayScore: null,
+  penaltyWinnerTeamId: null,
+  penaltyHomeScore: null,
+  penaltyAwayScore: null,
+  stage: "Group A",
+  round: "1",
+  createdAt: "",
+};
+
+const player = (id: number, teamId: number, name: string) => ({
+  id,
+  teamId,
+  name,
+  position: "MF" as const,
+  number: id % 100,
+  isStarter: true,
+  createdAt: "",
+});
+
+function mockFetchAdmin() {
+  vi.spyOn(globalThis, "fetch").mockImplementation(
+    (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/matches?")) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: [matchRow],
+            pagination: { page: 1, pageSize: 20, total: 1 },
+          }),
+        } as unknown as Response);
+      }
+      if (url.endsWith("/api/matches/1/lineup")) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { starters: [], matchStatus: "scheduled" },
+          }),
+        } as unknown as Response);
+      }
+      if (url === "/api/teams/1") {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: {
+              id: 1,
+              name: "红狼",
+              shortName: "RED",
+              logoUrl: null,
+              createdAt: "",
+              tournaments: [],
+              players: [player(101, 1, "主队球员1")],
+            },
+          }),
+        } as unknown as Response);
+      }
+      if (url === "/api/teams/2") {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: {
+              id: 2,
+              name: "蓝鹰",
+              shortName: "BLU",
+              logoUrl: null,
+              createdAt: "",
+              tournaments: [],
+              players: [player(201, 2, "客队球员1")],
+            },
+          }),
+        } as unknown as Response);
+      }
+      return Promise.resolve({
+        ok: false,
+        status: 404,
+        json: async () => ({}),
+      } as unknown as Response);
+    },
+  );
+}
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("admin/matches 编辑首发入口（014 AC-06）", () => {
+  test("比赛行显示编辑首发按钮，点击打开编辑器且不触发比分弹窗", async () => {
+    mockedUseUser.mockReturnValue(adminUser);
+    mockFetchAdmin();
+    render(<AdminMatchesPage />);
+
+    const btn = await screen.findByRole("button", { name: /编辑比赛/ });
+    await userEvent.click(btn);
+
+    expect(
+      await screen.findByRole("heading", { name: "编辑首发" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "保存结果" }),
+    ).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("checkbox", { name: "选择 主队球员1" }),
+    ).toBeInTheDocument();
+  });
+});
