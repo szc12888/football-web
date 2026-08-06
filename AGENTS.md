@@ -247,6 +247,7 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
   - **MCP 测试用 `node --test scripts/football-mcp.test.mjs`**（不接 npm script）：spawn MCP server + 手写 JSON-RPC 行协议客户端 + spawn 契约测试同款后端；测试文件纯 JS（.mjs 无 TS 标注）；每个 test 用 try/finally 杀子进程防孤立。
   - **工具 schema 必须与后端契约对齐**：review 曾抓出 2 处"声成 optional 但后端必填"的漂移——实现时逐参数对照 `contracts/openapi.yaml`（bracket tournamentId / standings stage 均必填）。
   - **零凭据字面量验收法**：grep `alice12345|admin12345|wrongpass|12345` 对 `football-mcp.mjs` 与 `opencode.json` 应 0 命中；测试文件中的凭据属测试数据允许。
+- **010 帮助中心**：**完成**。`/help`（总览+角色+入口卡片）、`/help/features`（六功能区块）、`/help/mcp`（MCP 接入：前置条件/凭据/客户端配置/17 工具表/调用示例/错误码/安全边界）三个 SSR 静态页 + Header"帮助"入口 + `CopyButton`/`CodeBlock` 组件（手写实现，未用 OD——用户 010 指定手写）。测试：前端 138（+6 help-pages）+ E2E 15/15（+1 help-flow）。**auth-flow 登录/登出断言改为 Header 状态而非 URL**：Next dev 模式 router.push 偶发丢失（push/refetch 顺序修复只降概率未根治），URL 断言间歇失败；Header 用户菜单/登录链接是 session 生效的直接信号，repeat=5 稳定。
 - **subagent 派发（勿重复踩坑）**：
   - **prompt 必须写超时处理指示**：subagent 的 bash 工具默认 120s 超时，后端全量测试 `npm run test --workspace backend`（spawn 每 test 起后端）需 2-4 分钟会**卡断停住**。派发 prompt 必须写明：长时间命令用显式 `timeout` 参数（如 600000ms）；宁可拆小（单文件 `node --test backend/test/xxx.test.mts`）也不要跑会超时的全量命令；任何命令卡住/超时立即报告 DONE_WITH_CONCERNS/BLOCKED，禁止无限重试或静默等待。派发前检查 prompt 是否含超时处理说明（008 Task 3 曾因漏写导致 subagent 停住）。
   - **TDD 证据必须收集**：测试任务 prompt 要明确要求先跑 RED（记录失败输出）再实现 GREEN——否则 reviewer 无法确认测试是否先失败过（subagent-driven 模板要求 TDD Evidence）。

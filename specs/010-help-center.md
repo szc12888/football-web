@@ -52,15 +52,17 @@
 
 ## 验证映射
 
-| AC        | 验证方式       | 命令或可复现步骤                                     | 结果 / 证据 |
-| --------- | -------------- | ---------------------------------------------------- | ----------- |
-| AC-01..03 | 组件测试       | `npm run test --workspace frontend`（help 页面测试） | 待实现      |
-| AC-04/05  | 组件测试 + E2E | 同上 + `npx playwright test`（help-flow）            | 待实现      |
-| AC-06     | 人工验收       | 浏览器暗色/移动视口检查                              | 待实现      |
-| 全量      | npm run check  | lint + format + test + build                         | 待实现      |
+| AC        | 验证方式       | 命令或可复现步骤                                                   | 结果 / 证据 |
+| --------- | -------------- | ------------------------------------------------------------------ | ----------- |
+| AC-01..03 | 组件测试       | `npm run test --workspace frontend`（help-pages.test.tsx，6 用例） | 通过        |
+| AC-04/05  | 组件测试 + E2E | 同上 + `npx playwright test`（help-flow 1 条路径）                 | 通过        |
+| AC-06     | 人工验收       | 浏览器暗色/移动视口检查                                            | 待执行      |
+| 全量      | npm run check  | lint + format + test + build                                       | 待执行      |
 
 ## 验收记录
 
-- `npm run check`：待执行。
-- 人工验收：待实现后执行（暗色/移动端/链接跳转）。
-- 已知限制：无。
+- 实现计划：设计稿 `docs/superpowers/specs/2026-08-06-help-center-design.md`（用户确认：多页面 + 手写实现，不用 OD）。提交：`db13086`（design+spec）、`9fa4562`（实现 + 测试 + E2E）。
+- 组件测试：`help-pages.test.tsx` 6/6（/help 总览角色与入口卡片、/help/features 六个功能区块、/help/mcp 前置条件/凭据/客户端配置/17 工具表/示例/错误码/安全边界、CopyButton 复制反馈）。全量前端 138 通过。
+- E2E：15/15（新增 help-flow：Header 帮助入口 → /help → /help/features → /help/mcp 全链路；auth-flow 登录/登出断言从 URL 改为 Header 状态——Next dev 模式 router.push 偶发丢失导致 URL 断言间歇失败，Header 状态是 session 生效的直接信号，repeat=5 验证稳定）。
+- 人工验收：待执行（暗色模式、移动端无横向溢出、链接跳转）。
+- 已知限制：MCP 配置页代码块为手写展示（无语法高亮库）；CopyButton 依赖 navigator.clipboard（非 HTTPS 环境可能不可用，按钮自动降级为无反馈）。
