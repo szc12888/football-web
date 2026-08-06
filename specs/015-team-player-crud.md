@@ -58,14 +58,17 @@
 
 ## 验证映射
 
-| AC        | 验证方式            | 命令或可复现步骤                                                    | 结果 / 证据 |
-| --------- | ------------------- | ------------------------------------------------------------------- | ----------- |
-| AC-01..09 | API / Contract Test | `npm run test --workspace backend`（team-player-crud.api.test.mts） | 待实现      |
-| 前端      | 组件测试            | `npm run test --workspace frontend`（admin 管理页用例）             | 待实现      |
-| 全量      | npm run check       | lint + format + test + build                                        | 待实现      |
+| AC        | 验证方式            | 命令或可复现步骤                                                                         | 结果 / 证据 |
+| --------- | ------------------- | ---------------------------------------------------------------------------------------- | ----------- |
+| AC-01..09 | API / Contract Test | `team-player-crud.api.test.mts` 10/10（含级联 409→cascade 204、换 teamId 400、404 矩阵） | 通过        |
+| 前端      | 组件测试            | admin-teams-page 11 + header +2（18/18）                                                 | 通过        |
+| 全量      | npm run check       | lint + format + test + build                                                             | 通过        |
 
 ## 验收记录
 
-- `npm run check`：待执行。
-- 人工验收：待实现后执行（admin 建队/建球员、删除被引用球员的级联提示）。
-- 已知限制：删除球队不级联（被引用即拒绝，需先手动清理引用）；球员不可换队（删除重建）。
+- 分支 feat/015-team-player-crud（spec `e69e28b` → 后端 `df219de` → 前端 `100136d` → format `fd863d9`），已合并 dev。
+- 关键决策：createTeam 未传 shortName 默认取 name（列 NOT NULL）；PATCH 空 body 400（对齐 minProperties 约定）；删除球员本地移除不 refetch（204 后本地即服务端状态）；管理页单页 pageSize=100。
+- 语义：删除球员被 match_lineups 引用默认 409 `PLAYER_IN_USE` + 中文提示，`?cascade=1` 事务清首发再删；删除球队被 matches/tournament_teams 引用 409 `TEAM_IN_USE`（不级联）；球员不可换队（PATCH 拒绝 teamId 变更）。
+- `npm run check`：通过（后端 128 + 前端全量 + build + format:check）。
+- 人工验收：待执行（admin 建队/建球员、删除被引用球员的级联确认）。
+- 已知限制：删除球队不级联；球员换队需删除重建。
