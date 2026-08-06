@@ -28,9 +28,12 @@ type QualifiedData = {
 export function CreateMatchModal({
   onClose,
   onSaved,
+  initialTournamentId,
 }: {
   onClose: () => void;
   onSaved: () => void;
+  /** 017b AC-10：二级界面（某赛事内新建比赛）固定赛事。 */
+  initialTournamentId?: number;
 }) {
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,6 +76,14 @@ export function CreateMatchModal({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
+
+  // 017b AC-10：二级界面固定赛事（加载后自动选中且不可改）
+  useEffect(() => {
+    if (initialTournamentId && tournaments.length > 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setTournamentId(String(initialTournamentId));
+    }
+  }, [initialTournamentId, tournaments]);
 
   const effectiveStage =
     stageMode === "custom" ? customStage.trim() : stageMode;
@@ -281,7 +292,8 @@ export function CreateMatchModal({
                     setSubmitError("");
                     setNonQualifiedHint("");
                   }}
-                  className={`${inputClass} ${focusRing}`}
+                  disabled={initialTournamentId !== undefined}
+                  className={`${inputClass} ${focusRing} disabled:opacity-60`}
                 >
                   <option value="">请选择赛事</option>
                   {tournaments.map((t) => (

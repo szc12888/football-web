@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 vi.mock("@/lib/auth-context", () => ({ useUser: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
+  useParams: () => ({ id: "1" }),
 }));
 vi.mock("@/lib/api.client", () => ({
   apiGet: vi.fn(),
@@ -15,7 +16,7 @@ vi.mock("@/lib/api.client", () => ({
 
 import { apiGet } from "@/lib/api.client";
 import { useUser } from "@/lib/auth-context";
-import AdminMatchesPage from "@/app/admin/matches/page";
+import AdminTournamentMatchesPage from "@/app/admin/matches/[id]/page";
 
 const mockedUseUser = vi.mocked(useUser);
 
@@ -84,6 +85,41 @@ function mockFetchAdmin() {
           }),
         } as unknown as Response);
       }
+      if (url.startsWith("/api/tournaments/1/teams")) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: {
+              list: [
+                {
+                  id: 1,
+                  name: "红狼",
+                  shortName: "RED",
+                  logoUrl: null,
+                  createdAt: "",
+                },
+              ],
+              pagination: { total: 1 },
+            },
+          }),
+        } as unknown as Response);
+      }
+      if (url === "/api/tournaments/1") {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: {
+              id: 1,
+              name: "示例超级杯",
+              year: "2026",
+              country: "CN",
+              createdAt: "",
+            },
+          }),
+        } as unknown as Response);
+      }
       if (url === "/api/teams/1") {
         return Promise.resolve({
           ok: true,
@@ -143,11 +179,11 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("admin/matches 编辑首发入口（014 AC-06）", () => {
+describe("admin/matches/[id] 编辑首发入口（014/017b AC-10）", () => {
   test("比赛行显示编辑首发按钮，点击打开编辑器且不触发比分弹窗", async () => {
     mockedUseUser.mockReturnValue(adminUser);
     mockFetchAdmin();
-    render(<AdminMatchesPage />);
+    render(<AdminTournamentMatchesPage />);
 
     const btn = await screen.findByRole("button", { name: /编辑比赛/ });
     await userEvent.click(btn);
@@ -164,22 +200,22 @@ describe("admin/matches 编辑首发入口（014 AC-06）", () => {
   });
 });
 
-describe("admin/matches 新建比赛入口（017 AC-07）", () => {
-  test("点击新建比赛按钮打开创建弹窗", async () => {
+describe("admin/matches/[id] 新建比赛入口（017/017b AC-10）", () => {
+  test("点击新建比赛按钮打开创建弹窗，且赛事固定为该赛事", async () => {
     mockedUseUser.mockReturnValue(adminUser);
     mockFetchAdmin();
     vi.mocked(apiGet).mockResolvedValue({
       data: [
         {
           id: 1,
-          name: "2026 世界杯",
+          name: "示例超级杯",
           year: "2026",
-          country: "USA",
+          country: "CN",
           createdAt: "",
         },
       ],
     } as never);
-    render(<AdminMatchesPage />);
+    render(<AdminTournamentMatchesPage />);
 
     await screen.findByRole("button", { name: /编辑比赛/ });
     await userEvent.click(screen.getByRole("button", { name: "新建比赛" }));
@@ -187,5 +223,8 @@ describe("admin/matches 新建比赛入口（017 AC-07）", () => {
     expect(
       await screen.findByRole("heading", { name: "新建比赛" }),
     ).toBeInTheDocument();
+    const tournamentSelect = screen.getByLabelText("赛事") as HTMLSelectElement;
+    await userEvent.selectOptions(tournamentSelect, "1");
+    expect(tournamentSelect).toBeDisabled();
   });
 });
