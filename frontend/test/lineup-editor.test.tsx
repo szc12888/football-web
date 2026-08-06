@@ -370,27 +370,26 @@ describe("LineupEditor 添加球员（017c）", () => {
     );
   });
 
-  test("姓名搜索出已有档案，选档案提交带 playerId（复用）", async () => {
+  test("姓名搜索本队球员：选中自动填号码/位置，提交带 playerId（复用）", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(
       (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
-        if (url.includes("/api/players?q=")) {
+        if (url.includes("/api/players?teamId=1&q=")) {
           return Promise.resolve({
             ok: true,
             status: 200,
             json: async () => ({
               data: [
                 {
-                  id: 555,
+                  playerId: 555,
+                  tournamentId: 1,
+                  tournamentName: "示例超级杯",
+                  teamId: 1,
+                  teamName: "红狼",
                   name: "梅西",
-                  summary: [
-                    {
-                      tournamentName: "2026 世界杯",
-                      teamName: "Argentina",
-                      number: 10,
-                      position: "FW",
-                    },
-                  ],
+                  number: 10,
+                  position: "FW",
+                  isStarter: true,
                 },
               ],
             }),
@@ -441,7 +440,16 @@ describe("LineupEditor 添加球员（017c）", () => {
     await userEvent.type(screen.getByLabelText("球员姓名"), "梅西");
     const option = await screen.findByRole("option", { name: /梅西/ });
     await userEvent.click(option);
-    await userEvent.type(screen.getByLabelText("号码"), "10");
+
+    // 选中后自动填入号码与位置（可修改）
+    const numberInput = screen.getByLabelText("号码") as HTMLInputElement;
+    expect(numberInput.value).toBe("10");
+    const positionSelect = screen.getByLabelText("位置") as HTMLSelectElement;
+    expect(positionSelect.value).toBe("FW");
+    // 可修改：改成 11 号 GK
+    await userEvent.clear(numberInput);
+    await userEvent.type(numberInput, "11");
+
     await userEvent.click(screen.getByRole("button", { name: "添加球员" }));
 
     const postCall = vi
@@ -452,6 +460,7 @@ describe("LineupEditor 添加球员（017c）", () => {
         tournamentId: 1,
         teamId: 1,
         name: "梅西",
+        number: 11,
         playerId: 555,
       }),
     );

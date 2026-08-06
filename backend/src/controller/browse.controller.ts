@@ -83,7 +83,12 @@ export class BrowseController {
       if (tournamentIdRaw !== undefined) {
         tournamentId = parseId(tournamentIdRaw, "tournamentId");
       }
-      return { data: this.teamService.listPlayerLinks(teamId, tournamentId) };
+      const qRaw = single(query, "q");
+      const q = qRaw === undefined || qRaw === "" ? undefined : qRaw;
+      // teamId + q：该队球员按名字过滤（首发编辑器"该队搜索复用"）
+      return {
+        data: this.teamService.listPlayerLinks(teamId, tournamentId, q),
+      };
     }
     if (tournamentIdRaw !== undefined)
       throw invalidQuery("tournamentId 需与 teamId 同传");

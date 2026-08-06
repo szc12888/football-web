@@ -13,15 +13,17 @@ const POSITIONS = ["GK", "DF", "MF", "FW"] as const;
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-type PlayerSearchItem = {
-  id: number;
+/** 该队球员关联行（GET /api/players?teamId=&q=）：含赛事/号码/位置，选中可自动填入。 */
+type TeamPlayerLink = {
+  playerId: number;
+  tournamentId: number;
+  tournamentName: string;
+  teamId: number;
+  teamName: string;
   name: string;
-  summary: Array<{
-    tournamentName: string;
-    teamName: string;
-    number: number;
-    position: string;
-  }>;
+  number: number;
+  position: string;
+  isStarter: boolean;
 };
 
 /** 内联"添加球员"表单：自动绑定当前比赛赛事 + 该队；姓名支持搜索已有档案复用或新建。 */
@@ -40,15 +42,14 @@ function AddPlayerForm({
   const [isStarter, setIsStarter] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [results, setResults] = useState<PlayerSearchItem[]>([]);
+  const [results, setResults] = useState<TeamPlayerLink[]>([]);
   const [searching, setSearching] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
-  const [selectedArchive, setSelectedArchive] =
-    useState<PlayerSearchItem | null>(null);
+  const [selectedLink, setSelectedLink] = useState<TeamPlayerLink | null>(null);
 
   /* eslint-disable react-hooks/set-state-in-effect -- 防抖搜索需同步重置 */
   useEffect(() => {
-    if (selectedArchive) {
+    if (selectedLink) {
       setResults([]);
       setSearching(false);
       return;
@@ -61,25 +62,28 @@ function AddPlayerForm({
     }
     setSearching(true);
     const timer = setTimeout(() => {
-      fetch(`/api/players?q=${encodeURIComponent(trimmed)}`)
+      fetch(`/api/players?teamId=${teamId}&q=${encodeURIComponent(trimmed)}`)
         .then((res) => (res.ok ? res.json() : { data: [] }))
-        .then((body: { data: PlayerSearchItem[] }) => setResults(body.data))
+        .then((body: { data: TeamPlayerLink[] }) => setResults(body.data))
         .catch(() => setResults([]))
         .finally(() => setSearching(false));
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [name, selectedArchive]);
+  }, [name, selectedLink, teamId]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  const pickArchive = (item: PlayerSearchItem) => {
-    setSelectedArchive(item);
+  const pickLink = (item: TeamPlayerLink) => {
+    // 选中已有球员：自动填入姓名/号码/位置（可修改），提交复用档案
+    setSelectedLink(item);
     setName(item.name);
+    setNumber(String(item.number));
+    setPosition(item.position as (typeof POSITIONS)[number]);
     setShowOptions(false);
     setError("");
   };
 
   const pickNew = () => {
-    setSelectedArchive(null);
+    setSelectedLink(null);
     setShowOptions(false);
   };
 
@@ -105,13 +109,13 @@ function AddPlayerForm({
         position,
         number: num,
         isStarter,
-        ...(selectedArchive ? { playerId: selectedArchive.id } : {}),
+        ...(selectedLink ? { playerId: selectedLink.playerId } : {}),
       });
       onAdded(body.data);
       setName("");
       setNumber("");
       setIsStarter(false);
-      setSelectedArchive(null);
+      setSelectedLink(null);
       setResults([]);
     } catch (err) {
       if (err instanceof ApiError && err.code === "PLAYER_NUMBER_TAKEN") {
@@ -143,20 +147,20 @@ function AddPlayerForm({
           value={name}
           onChange={(e) => {
             setName(e.target.value);
-            setSelectedArchive(null);
+            setSelectedLink(null);
             setShowOptions(true);
             setError("");
           }}
           onFocus={() => setShowOptions(true)}
-          placeholder="输入姓名搜索已有球员，或直接输入新建"
+          placeholder="输入姓名搜索本队球员，或直接输入新建"
           aria-label="球员姓名"
           maxLength={100}
           className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] focus:border-emerald-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-white"
         />
-        {showOptions && name.trim() && !selectedArchive && (
+        {showOptions && name.trim() && !selectedLink && (
           <ul
             role="listbox"
-            aria-label="球员档案候选"
+            aria-label="本队球员候选"
             className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
           >
             {searching && (
@@ -175,36 +179,20 @@ function AddPlayerForm({
               </li>
             )}
             {results.map((item) => (
-              <li key={item.id}>
+              <li key={`${item.playerId}-${item.tournamentId}`}>
                 <button
                   type="button"
                   role="option"
                   aria-selected="false"
-                  onClick={() => pickArchive(item)}
+                  onClick={() => pickLink(item)}
                   className="block w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-700"
                 >
                   <span className="block text-[13px] font-medium text-slate-900 dark:text-white">
                     {item.name}
-                    {item.summary.length === 0 && (
-                      <span className="ml-1 text-[11px] font-normal text-slate-400">
-                        （无参赛记录）
-                      </span>
-                    )}
                   </span>
-                  {item.summary.length > 0 && (
-                    <span className="mt-0.5 block truncate text-[11px] text-slate-500 dark:text-slate-400">
-                      {item.summary
-                        .slice(0, 2)
-                        .map(
-                          (s) =>
-                            `${s.tournamentName}/${s.teamName} #${s.number} ${s.position}`,
-                        )
-                        .join("；")}
-                      {item.summary.length > 2
-                        ? `；等 ${item.summary.length} 条记录`
-                        : ""}
-                    </span>
-                  )}
+                  <span className="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">
+                    {item.tournamentName} #{item.number} {item.position}
+                  </span>
                 </button>
               </li>
             ))}

@@ -191,9 +191,14 @@ export class TeamService {
 
   /**
    * 018 BR-07：teamId 单独 → 全部关联行（不去重，含赛事名/队名）；
-   * tournamentId 同传 → 仅该赛事该队关联行。
+   * tournamentId 同传 → 仅该赛事该队关联行；q 同传 → 按球员名过滤（该队搜索复用）。
    */
-  listPlayerLinks(teamId: number, tournamentId?: number): PlayerLink[] {
+  listPlayerLinks(
+    teamId: number,
+    tournamentId?: number,
+    q?: string,
+  ): PlayerLink[] {
+    const like = q === undefined || q === "" ? null : `%${q}%`;
     const rows = this.database.database
       .prepare(
         `SELECT tp.player_id, tp.tournament_id, t.name AS tournament_name,
@@ -204,10 +209,13 @@ export class TeamService {
          JOIN teams te ON te.id = tp.team_id
          JOIN players p ON p.id = tp.player_id
          WHERE tp.team_id = ? ${tournamentId !== undefined ? "AND tp.tournament_id = ?" : ""}
+           AND (? IS NULL OR p.name LIKE ?)
          ORDER BY tp.tournament_id, tp.is_starter DESC, ${POSITION_ORDER}, tp.number`,
       )
       .all(
-        ...(tournamentId !== undefined ? [teamId, tournamentId] : [teamId]),
+        ...(tournamentId !== undefined
+          ? [teamId, tournamentId, like, like]
+          : [teamId, like, like]),
       ) as LinkRow[];
     return rows.map((r) => ({
       playerId: r.player_id,
