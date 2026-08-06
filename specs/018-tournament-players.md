@@ -96,15 +96,20 @@ tournament_players（参赛关联，核心新表）
 
 ## 验证映射
 
-| AC          | 验证方式                       | 命令或可复现步骤                                                             | 结果   |
-| ----------- | ------------------------------ | ---------------------------------------------------------------------------- | ------ |
-| AC-01/02/09 | API / Contract Test + 数据脚本 | teams-players/players 相关契约测试 + verify-squad-data.mjs 更新              | 待实现 |
-| AC-03..08   | API / Contract Test            | team-player-crud.api.test.mts、import.api.test.mts、lineup.api.test.mts 更新 | 待实现 |
-| AC-10/11    | 前端组件测试                   | team-detail-page、admin-teams-page 更新                                      | 待实现 |
-| 全量        | npm run check                  | lint + format + test + build                                                 | 待实现 |
+| AC          | 验证方式                       | 命令或可复现步骤                                                                                     | 结果 |
+| ----------- | ------------------------------ | ---------------------------------------------------------------------------------------------------- | ---- |
+| AC-01/02/09 | API / Contract Test + 数据脚本 | teams-players 7/7 + verify-squad-data 10/10（档案 1259 + 关联行 1259 + 双 Danilo 档案 + q 搜索摘要） | 通过 |
+| AC-03..08   | API / Contract Test            | team-player-crud 12/12、import 10/10、lineup 7/7（016 id 三态、014 跨赛事 400、级联顺序）            | 通过 |
+| AC-10/11    | 前端组件测试                   | team-detail 10、admin-teams 14、match-detail 13、lineup-editor 7（46/46）                            | 通过 |
+| 全量        | npm run check                  | lint + format + test + build                                                                         | 通过 |
 
 ## 验收记录
 
-- `npm run check`：待执行。
-- 人工验收：待实现后执行。
+- 实现：dev 直做 + subagent。提交：后端 `dea94bf`、前端 `a58e5d5`。
+- 数据层主 agent 完成（subagent 三次零产出后调整策略）：players 档案表 + tournament_players 关联表 + squad seed 重写（每元组建档案、自愈按 (tournament, team) 计数、旧档案按名字+未占用顺序复用）+ lineup 解析 JOIN 赛事过滤。
+- 实际修复：016 导入 `profileByName` 缺 name 列导致"id 与名字不匹配"误判（SELECT id → SELECT id, name）。
+- 关键决策落地：档案重名允许（两个 Danilo 各建档案）；015 建球员 combobox（同名档案摘要 + 新增选项）；016 导入 id 键（-1 新建 / 数字复用 + id/name 双校验）；删除级联顺序 match_lineups → tournament_players → players（?cascade=1）；GET /api/players teamId=关联行不去重 / q=档案+summary；GET /api/teams/:id players 按赛事分组；前端球队详情页按赛事分组（去首发/替补）。
+- 存量修复：favorites/predictions 测试 mock 补 penalty 字段（011 遗留 tsc 错误）。
+- `npm run check`：通过（后端 151 + 前端 203 + build + format:check）。
+- 人工验收：待执行。
 - 已知限制：同名档案跨赛事复用靠人判断（表单 combobox / 导入 id 显式）；不提供"单条关联行移除"（删除走 015 整档删除）。

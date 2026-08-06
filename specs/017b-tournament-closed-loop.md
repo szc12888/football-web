@@ -63,14 +63,19 @@
 
 ## 验证映射
 
-| AC        | 验证方式            | 命令或可复现步骤                                                        | 结果   |
-| --------- | ------------------- | ----------------------------------------------------------------------- | ------ |
-| AC-01..07 | API / Contract Test | create-match.api.test.mts、import.api.test.mts、tournament-teams 新测试 | 待实现 |
-| AC-08     | 前端组件测试        | admin-match-page、create-match-modal 更新                               | 待实现 |
-| 全量      | npm run check       | lint + format + test + build                                            | 待实现 |
+| AC        | 验证方式            | 命令或可复现步骤                                                    | 结果 |
+| --------- | ------------------- | ------------------------------------------------------------------- | ---- |
+| AC-01..07 | API / Contract Test | tournament-closed-loop.api.test.mts 4/4 + create-match/import 回归  | 通过 |
+| AC-08     | 前端组件测试        | create-match-modal 8 + tournament-manage-teams 6 + admin-match 回归 | 通过 |
+| 全量      | npm run check       | lint + format + test + build                                        | 通过 |
 
 ## 验收记录
 
-- `npm run check`：待执行。
+- 实现：dev 直做（后端 + 前端）。提交：后端 `3faea3a`、前端 `04da97f`。
+- 关键决策落地：阶段枚举（淘汰赛精确匹配，大小写近似视为拼写错误 400——`isKnockoutStageIntent`）；阶段锁定（目标 stage 存在 in_progress/finished → 409 MATCH_STAGE_LOCKED，小组赛字符串精确互不锁、淘汰赛枚举全场次共享、无 stage 桶；016 导入同锁该条 error 整体 400）；晋级过滤端点（32 强=赛事球队；16 强起=上轮 finished 胜者；Third Place=半决赛败者；点球胜者判定 penalty_winner_team_id；pendingCount 提示）；管理球队全量替换（移除被比赛引用球队 → 409 TEAM_IN_USE 带提示）；前端阶段下拉 + 候选过滤 + 全部切换 + pending 提示 + 新建赛事独立弹窗（TournamentFormModal）+ 管理球队弹窗（ManageTeamsModal 支持先选赛事）。
+- 测试适配：import AC-05 从 Group A 改 Group C（017b 锁定使 Group A 不可导入——预期行为变化）。
+- `npm run check`：通过（后端 151 + 前端 203 + build + format:check）。
+- 人工验收：待执行。
+- 已知限制：小组赛出线不自动计算（32 强候选 = 赛事球队）；晋级过滤是辅助（允许手动选全部赛事球队）。
 - 人工验收：待实现后执行。
 - 已知限制：小组赛出线不自动计算（32 强候选 = 赛事球队）；晋级过滤是辅助（允许手动选全部赛事球队）。
