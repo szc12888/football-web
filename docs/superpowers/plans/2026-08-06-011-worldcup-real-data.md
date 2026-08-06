@@ -43,6 +43,7 @@
 ### Task 1: 后端模型扩展（matches 3 列 + interface + service + OpenAPI + 契约测试）
 
 **Files:**
+
 - Modify: `backend/src/entity/database.service.ts`（matches 建表 DDL 加 3 列 + CHECK）
 - Modify: `backend/src/interface.ts`（Match + 3 字段）
 - Modify: `backend/src/entity/match.service.ts`（MatchRow + SELECT 列 + mapMatch）
@@ -50,6 +51,7 @@
 - Create: `backend/test/worldcup-real-data.api.test.mts`（AC-01/05/08）
 
 **Interfaces:**
+
 - Consumes: 无
 - Produces: `Match` 含 `penaltyWinnerTeamId: number | null` / `penaltyHomeScore: number | null` / `penaltyAwayScore: number | null`；matches 表 3 新列（可空）
 
@@ -99,9 +101,9 @@ CHECK(
 `interface.ts` Match 追加：
 
 ```ts
-  penaltyWinnerTeamId: number | null;
-  penaltyHomeScore: number | null;
-  penaltyAwayScore: number | null;
+penaltyWinnerTeamId: number | null;
+penaltyHomeScore: number | null;
+penaltyAwayScore: number | null;
 ```
 
 `match.service.ts`：MatchRow 加 3 字段；两处 SELECT（list + findById）加列；mapMatch 映射。
@@ -130,12 +132,14 @@ git commit -m "feat(backend): add penalty shootout columns to match model"
 ### Task 2: seed 真实数据生成（gen-worldcup-sql.mjs 重写 + database.service.ts 更新 + 一致性验证）【主 agent】
 
 **Files:**
+
 - Create: `.superpowers/sdd/worldcup-data.mjs`（数据模块：48 队代码映射 + 104 场，从 `C:/Users/szc12/AppData/Local/Temp/opencode/wc/matches.json` 生成——主 agent 执行）
 - Modify: `scripts/gen-worldcup-sql.mjs`（重写：import 数据模块 → 生成 teams/matches SQL）
 - Modify: `backend/src/entity/database.service.ts`（seed 块：teams 5-52 真实名单 + matches 11-114 真实赛果 + penalty 列）
 - Create: `scripts/verify-worldcup-data.mjs`（一致性断言：48 队/104 场/12×6/32 淘汰/4 点球/冠军 Spain）
 
 **Interfaces:**
+
 - Consumes: Task 1 的 matches 表新列
 - Produces: 真实 seed 数据（AC-02/03/07）
 
@@ -174,12 +178,14 @@ git commit -m "feat(seed): use real 2026 world cup results with penalty data"
 ### Task 3: 前端对阵图点球展示 + 预测区醒目标注（subagent）
 
 **Files:**
+
 - Modify: `frontend/src/app/bracket/page.tsx`（点球高亮 + `（点球 3-4）` + 徽章）
 - Modify: `frontend/src/components/PredictSection.tsx`（醒目标注）
 - Create: `frontend/test/bracket-penalty.test.tsx`
 - Modify: `frontend/test/predict-section.test.tsx`（文案断言）
 
 **Interfaces:**
+
 - Consumes: Task 1 的 Match 新字段（前端 types.ts 的 Match 需加 3 字段——`frontend/src/lib/types.ts` 同步）
 - Produces: AC-04/AC-06
 
@@ -188,9 +194,9 @@ git commit -m "feat(seed): use real 2026 world cup results with penalty data"
 `frontend/src/lib/types.ts` Match 加：
 
 ```ts
-  penaltyWinnerTeamId: number | null;
-  penaltyHomeScore: number | null;
-  penaltyAwayScore: number | null;
+penaltyWinnerTeamId: number | null;
+penaltyHomeScore: number | null;
+penaltyAwayScore: number | null;
 ```
 
 - [ ] **Step 2: 对阵图点球逻辑（bracket/page.tsx）**
@@ -199,11 +205,13 @@ git commit -m "feat(seed): use real 2026 world cup results with penalty data"
 
 ```ts
 const homeWon =
-  hasScore && (m.penaltyWinnerTeamId != null
+  hasScore &&
+  (m.penaltyWinnerTeamId != null
     ? m.penaltyWinnerTeamId === m.homeTeamId
     : m.homeScore! > m.awayScore!);
 const awayWon =
-  hasScore && (m.penaltyWinnerTeamId != null
+  hasScore &&
+  (m.penaltyWinnerTeamId != null
     ? m.penaltyWinnerTeamId === m.awayTeamId
     : m.awayScore! > m.homeScore!);
 ```
@@ -211,11 +219,13 @@ const awayWon =
 比分展示（两处：卡片主比分 + 可能的小比分）追加点球：
 
 ```tsx
-{m.penaltyHomeScore != null && m.penaltyAwayScore != null ? (
-  <span className="text-[11px] text-slate-400">
-    （点球 {m.penaltyHomeScore}-{m.penaltyAwayScore}）
-  </span>
-) : null}
+{
+  m.penaltyHomeScore != null && m.penaltyAwayScore != null ? (
+    <span className="text-[11px] text-slate-400">
+      （点球 {m.penaltyHomeScore}-{m.penaltyAwayScore}）
+    </span>
+  ) : null;
+}
 ```
 
 点球胜者卡片加"点球晋级"徽章（emerald 风格小徽章，参照现有徽章样式）。
@@ -247,6 +257,7 @@ git commit -m "feat(frontend): show penalty shootout in bracket and add betting 
 ### Task 4: 全量验证 + 文档收尾（主 agent）
 
 **Files:**
+
 - Modify: `specs/011-worldcup-real-data.md`（验收记录）
 - Modify: `AGENTS.md`（011 条目 + 关键决策）
 - Modify: `.superpowers/sdd/progress.md`
