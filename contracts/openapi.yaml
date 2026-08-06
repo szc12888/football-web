@@ -813,6 +813,74 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
+  /api/admin/import:
+    post:
+      operationId: importData
+      summary: 批量导入赛事/球队/球员/比赛（admin；JSON 数组，type 区分类型）
+      description: |
+        仅 admin 可调用。body 为顶层 JSON 数组（空数组非法）。每条记录独立校验，
+        全部合法才统一落库（事务，BR-07）；任一记录非法 → 400 INVALID_IMPORT +
+        错误清单（index/field/message），不产生任何写入。业务键已存在（赛事/球队按
+        name，球员按 teamId+number，比赛按 tournamentId+homeTeamId+awayTeamId+
+        kickoffAt）→ 跳过计 skipped。球员与库内同 (teamId, number) 且名字不同 →
+        该条号码冲突错误。
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: type
+          in: query
+          required: true
+          description: 导入数据类型
+          schema:
+            type: string
+            enum: [tournaments, teams, players, matches]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: object
+      responses:
+        "201":
+          description: 导入成功（skipped 为重复跳过的条数）
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ImportResponse"
+        "400":
+          description: |
+            type 非法 / body 非数组或空数组（INVALID_QUERY）；记录校验失败
+            （INVALID_IMPORT，error.errors 为错误清单，整体不落库）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ErrorBody"
+                  - $ref: "#/components/schemas/ImportErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "403":
+          description: 非 admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
   /api/standings:
     get:
       operationId: getStandings
@@ -1796,7 +1864,7 @@ components:
           type: integer
     ErrorBody:
       type: object
-      description: 统一错误结构；错误码含 MATCH_NOT_FOUND、FAVORITE_TARGET_NOT_FOUND、PREDICTION_LOCKED、COMMENT_NOT_FOUND（404，评论不存在）、MATCH_LINEUP_LOCKED（409，首发已锁定）、INVALID_LINEUP / PLAYER_NOT_IN_MATCH（400，首发校验）、TEAM_NAME_TAKEN（409，队名已存在）、TEAM_IN_USE（409，球队被引用）、PLAYER_NOT_FOUND（404，球员不存在）、PLAYER_NUMBER_TAKEN（409，同队号码冲突）、PLAYER_IN_USE（409，球员被首发引用）等
+      description: 统一错误结构；错误码含 MATCH_NOT_FOUND、FAVORITE_TARGET_NOT_FOUND、PREDICTION_LOCKED、COMMENT_NOT_FOUND（404，评论不存在）、MATCH_LINEUP_LOCKED（409，首发已锁定）、INVALID_LINEUP / PLAYER_NOT_IN_MATCH（400，首发校验）、TEAM_NAME_TAKEN（409，队名已存在）、TEAM_IN_USE（409，球队被引用）、PLAYER_NOT_FOUND（404，球员不存在）、PLAYER_NUMBER_TAKEN（409，同队号码冲突）、PLAYER_IN_USE（409，球员被首发引用）、INVALID_IMPORT（400，导入记录校验失败，错误清单见 ImportErrorBody）等
       required: [error]
       properties:
         error:
@@ -2165,6 +2233,58 @@ components:
           type: boolean
           description: 是否为该队小组赛首战首发（11 人；其余 15 人为大名单替补）
         createdAt: { type: string, format: date-time }
+    ImportError:
+      type: object
+      description: 单条记录的校验错误（index 为顶层数组中的序号，从 0 开始）
+      required: [index, field, message]
+      properties:
+        index: { type: integer }
+        field:
+          type: string
+          description: 出错的字段名；行级错误（非对象）为 body
+        message: { type: string }
+    ImportSummary:
+      type: object
+      required: [tournaments, teams, players, matches]
+      properties:
+        tournaments: { type: integer }
+        teams: { type: integer }
+        players: { type: integer }
+        matches: { type: integer }
+    ImportResponse:
+      type: object
+      required: [imported, skipped, errors]
+      properties:
+        imported:
+          $ref: "#/components/schemas/ImportSummary"
+        skipped:
+          type: integer
+          description: 业务键已存在而跳过的条数
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportError"
+          description: 成功时为空的错误清单
+    ImportErrorBody:
+      type: object
+      description: 记录级校验失败的 400 响应（INVALID_IMPORT；标准信封 + errors 扩展）
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, errors]
+          properties:
+            code:
+              type: string
+              const: INVALID_IMPORT
+            message:
+              type: string
+            requestId:
+              type: string
+            errors:
+              type: array
+              items:
+                $ref: "#/components/schemas/ImportError"
     TeamDetail:
       allOf:
         - $ref: "#/components/schemas/Team"

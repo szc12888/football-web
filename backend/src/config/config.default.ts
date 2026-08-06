@@ -5,6 +5,12 @@ export default {
   koa: {
     port: Number(process.env.BACKEND_PORT ?? 7001),
   },
+  // strict: false → JSON 标量（字符串/数字）body 也可解析进 controller，
+  // 由业务层统一返回 INVALID_QUERY 信封，避免 bodyparser 直接抛 HTML 400
+  bodyParser: {
+    enable: true,
+    strict: false,
+  },
   database: {
     path: process.env.DATABASE_PATH ?? "./data/match-demo.sqlite",
   },

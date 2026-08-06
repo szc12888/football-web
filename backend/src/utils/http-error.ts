@@ -41,6 +41,7 @@ export const ERROR_CODES = {
   PLAYER_NOT_FOUND: "PLAYER_NOT_FOUND",
   PLAYER_NUMBER_TAKEN: "PLAYER_NUMBER_TAKEN",
   PLAYER_IN_USE: "PLAYER_IN_USE",
+  INVALID_IMPORT: "INVALID_IMPORT",
 } as const;
 
 export function notFound(code: string, label: string): AppError {

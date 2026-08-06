@@ -1,0 +1,512 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { spawn, type ChildProcess } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { mkdtempSync, rmSync } from "node:fs";
+
+const BACKEND_DIR = join(import.meta.dirname, "..");
+let server: ChildProcess | null = null;
+let baseUrl = "";
+let dbPath = "";
+
+async function startServer(): Promise<void> {
+  const port = String(8600 + Math.floor(Math.random() * 999));
+  const dbDir = mkdtempSync(join(tmpdir(), "016-import-"));
+  dbPath = join(dbDir, "test.sqlite");
+  baseUrl = `http://127.0.0.1:${port}`;
+  server = spawn(process.execPath, [join(BACKEND_DIR, "bootstrap.js")], {
+    cwd: BACKEND_DIR,
+    env: {
+      ...process.env,
+      NODE_ENV: "production",
+      COOKIE_SECURE: "false",
+      BACKEND_PORT: port,
+      DATABASE_PATH: dbPath,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  server.stdout?.on("data", () => {});
+  server.stderr?.on("data", () => {});
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    try {
+      const r = await fetch(`${baseUrl}/api/health`);
+      if (r.ok) return;
+    } catch {}
+    await new Promise((res) => setTimeout(res, 150));
+  }
+  throw new Error("backend did not become healthy");
+}
+
+function stopServer(): void {
+  if (server) {
+    server.kill("SIGTERM");
+    server = null;
+  }
+  if (dbPath) {
+    try {
+      rmSync(dbPath, { force: true });
+    } catch {}
+    dbPath = "";
+  }
+}
+
+function extractCookie(setCookie: string | null): string {
+  return setCookie ? setCookie.split(";")[0] : "";
+}
+
+async function loginAs(username: string, password: string): Promise<string> {
+  const r = await fetch(`${baseUrl}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  assert.equal(r.status, 200);
+  return extractCookie(r.headers.get("set-cookie"));
+}
+
+function jsonFetch(
+  path: string,
+  method: string,
+  body?: unknown,
+  cookie?: string,
+): Promise<Response> {
+  return fetch(`${baseUrl}${path}`, {
+    method,
+    headers: {
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(cookie ? { Cookie: cookie } : {}),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+}
+
+async function errorCode(r: Response): Promise<string> {
+  const b = (await r.json()) as { error: { code: string } };
+  return b.error.code;
+}
+
+type ImportSummary = {
+  tournaments: number;
+  teams: number;
+  players: number;
+  matches: number;
+};
+
+type ImportErrorItem = { index: number; field: string; message: string };
+
+type ImportData = {
+  imported: ImportSummary;
+  skipped: number;
+  errors: ImportErrorItem[];
+};
+
+type ImportErrorBody = {
+  error: {
+    code: string;
+    message: string;
+    errors: ImportErrorItem[];
+  };
+};
+
+test("AC-01: 未登录/非 admin 调用导入端点返回 401/403", async () => {
+  await startServer();
+  try {
+    const unauth = await jsonFetch("/api/admin/import?type=teams", "POST", [
+      { name: "x" },
+    ]);
+    assert.equal(unauth.status, 401);
+    assert.equal(await errorCode(unauth), "UNAUTHORIZED");
+
+    const userCookie = await loginAs("alice", "alice12345");
+    const forbid = await jsonFetch(
+      "/api/admin/import?type=teams",
+      "POST",
+      [{ name: "x" }],
+      userCookie,
+    );
+    assert.equal(forbid.status, 403);
+    assert.equal(await errorCode(forbid), "FORBIDDEN");
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-02: teams 导入 201 / 重复导入幂等 skipped / 库内仍 2 队", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+    const file = [
+      {
+        name: "导入红队",
+        shortName: "IM1",
+        logoUrl: "https://example.com/1.png",
+      },
+      { name: "导入蓝队" },
+    ];
+
+    const r1 = await jsonFetch(
+      "/api/admin/import?type=teams",
+      "POST",
+      file,
+      adminCookie,
+    );
+    assert.equal(r1.status, 201);
+    const b1 = (await r1.json()) as { data: ImportData };
+    assert.deepEqual(b1.data.imported, {
+      tournaments: 0,
+      teams: 2,
+      players: 0,
+      matches: 0,
+    });
+    assert.equal(b1.data.skipped, 0);
+    assert.deepEqual(b1.data.errors, []);
+
+    const r2 = await jsonFetch(
+      "/api/admin/import?type=teams",
+      "POST",
+      file,
+      adminCookie,
+    );
+    assert.equal(r2.status, 201);
+    const b2 = (await r2.json()) as { data: ImportData };
+    assert.equal(b2.data.imported.teams, 0);
+    assert.equal(b2.data.skipped, 2);
+
+    for (const name of ["导入红队", "导入蓝队"]) {
+      const list = await fetch(
+        `${baseUrl}/api/teams?q=${encodeURIComponent(name)}`,
+      );
+      const lb = (await list.json()) as { data: Array<{ name: string }> };
+      assert.equal(
+        lb.data.filter((t) => t.name === name).length,
+        1,
+        `库内应恰好 1 条 ${name}`,
+      );
+    }
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-03: players 导入 201 / teamName 不存在 400 且整体不落库", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+    const goodFile = [
+      {
+        teamName: "红狼",
+        name: "导入球员甲",
+        position: "MF",
+        number: 30,
+        isStarter: true,
+      },
+    ];
+
+    const ok = await jsonFetch(
+      "/api/admin/import?type=players",
+      "POST",
+      goodFile,
+      adminCookie,
+    );
+    assert.equal(ok.status, 201);
+    const ob = (await ok.json()) as { data: ImportData };
+    assert.equal(ob.data.imported.players, 1);
+    assert.equal(ob.data.skipped, 0);
+
+    const dup = await jsonFetch(
+      "/api/admin/import?type=players",
+      "POST",
+      goodFile,
+      adminCookie,
+    );
+    assert.equal(dup.status, 201);
+    const db2 = (await dup.json()) as { data: ImportData };
+    assert.equal(db2.data.imported.players, 0);
+    assert.equal(db2.data.skipped, 1);
+
+    const bad = await jsonFetch(
+      "/api/admin/import?type=players",
+      "POST",
+      [{ teamName: "不存在队", name: "孤球员", position: "GK", number: 1 }],
+      adminCookie,
+    );
+    assert.equal(bad.status, 400);
+    const bb = (await bad.json()) as ImportErrorBody;
+    assert.equal(bb.error.code, "INVALID_IMPORT");
+    assert.equal(bb.error.errors.length, 1);
+    assert.equal(bb.error.errors[0].index, 0);
+    assert.equal(bb.error.errors[0].field, "teamName");
+    assert.ok(bb.error.errors[0].message.includes("不存在"));
+
+    const list = await fetch(`${baseUrl}/api/players?teamId=1`);
+    const lb = (await list.json()) as {
+      data: Array<{ name: string; number: number }>;
+    };
+    assert.ok(
+      lb.data.some((p) => p.name === "导入球员甲" && p.number === 30),
+      "合法球员应已导入",
+    );
+    assert.ok(!lb.data.some((p) => p.name === "孤球员"), "非法记录不得落库");
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-04: players 同队号码冲突（与库内既有球员）400 + 错误条", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+    const r = await jsonFetch(
+      "/api/admin/import?type=players",
+      "POST",
+      [{ teamName: "红狼", name: "撞号新人", position: "GK", number: 1 }],
+      adminCookie,
+    );
+    assert.equal(r.status, 400);
+    const b = (await r.json()) as ImportErrorBody;
+    assert.equal(b.error.code, "INVALID_IMPORT");
+    assert.equal(b.error.errors.length, 1);
+    assert.equal(b.error.errors[0].index, 0);
+    assert.equal(b.error.errors[0].field, "number");
+    assert.ok(b.error.errors[0].message.includes("号码"));
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-05: matches 导入 scheduled 浏览可见 + finished 积分生效", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+    const stage = encodeURIComponent("Group A");
+    const before = await fetch(
+      `${baseUrl}/api/standings?tournamentId=1&stage=${stage}`,
+    );
+    assert.equal(before.status, 200);
+    const bbefore = (await before.json()) as {
+      data: Array<{ teamId: number; played: number; won: number }>;
+    };
+    const redWolfBefore = bbefore.data.find((t) => t.teamId === 1);
+    assert.ok(redWolfBefore, "红狼应出现在积分榜");
+
+    const scheduled = await jsonFetch(
+      "/api/admin/import?type=matches",
+      "POST",
+      [
+        {
+          tournamentName: "示例超级杯",
+          homeTeam: "红狼",
+          awayTeam: "蓝鹰",
+          kickoffAt: "2026-10-01T10:00:00Z",
+          stage: "Group A",
+          round: "4",
+          status: "scheduled",
+        },
+      ],
+      adminCookie,
+    );
+    assert.equal(scheduled.status, 201);
+    const sb = (await scheduled.json()) as { data: ImportData };
+    assert.equal(sb.data.imported.matches, 1);
+    assert.equal(sb.data.skipped, 0);
+
+    const matches = await fetch(
+      `${baseUrl}/api/matches?tournamentId=1&pageSize=100`,
+    );
+    assert.equal(matches.status, 200);
+    const mb = (await matches.json()) as {
+      data: Array<{
+        homeTeamId: number;
+        awayTeamId: number;
+        kickoffAt: string;
+        status: string;
+      }>;
+    };
+    const found = mb.data.find(
+      (m) =>
+        m.homeTeamId === 1 &&
+        m.awayTeamId === 2 &&
+        m.kickoffAt.startsWith("2026-10-01T10:00:00"),
+    );
+    assert.ok(found, "导入的 scheduled 比赛应出现在浏览列表");
+    assert.equal(found!.status, "scheduled");
+
+    const finished = await jsonFetch(
+      "/api/admin/import?type=matches",
+      "POST",
+      [
+        {
+          tournamentName: "示例超级杯",
+          homeTeam: "红狼",
+          awayTeam: "蓝鹰",
+          kickoffAt: "2026-10-02T10:00:00Z",
+          stage: "Group A",
+          round: "4",
+          status: "finished",
+          homeScore: 3,
+          awayScore: 0,
+        },
+      ],
+      adminCookie,
+    );
+    assert.equal(finished.status, 201);
+
+    const after = await fetch(
+      `${baseUrl}/api/standings?tournamentId=1&stage=${stage}`,
+    );
+    const aafter = (await after.json()) as {
+      data: Array<{ teamId: number; played: number; won: number }>;
+    };
+    const redWolfAfter = aafter.data.find((t) => t.teamId === 1);
+    assert.ok(redWolfAfter);
+    assert.equal(redWolfAfter.played, redWolfBefore.played + 1, "红狼场次 +1");
+    assert.equal(redWolfAfter.won, redWolfBefore.won + 1, "红狼胜场 +1");
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-06: matches 状态一致性违规 400 + 错误条 + 不落库", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+
+    const finishedNoScore = await jsonFetch(
+      "/api/admin/import?type=matches",
+      "POST",
+      [
+        {
+          tournamentName: "示例超级杯",
+          homeTeam: "红狼",
+          awayTeam: "蓝鹰",
+          kickoffAt: "2026-11-01T10:00:00Z",
+          status: "finished",
+        },
+      ],
+      adminCookie,
+    );
+    assert.equal(finishedNoScore.status, 400);
+    const fb = (await finishedNoScore.json()) as ImportErrorBody;
+    assert.equal(fb.error.code, "INVALID_IMPORT");
+    assert.equal(fb.error.errors[0].index, 0);
+    assert.ok(
+      fb.error.errors[0].field === "homeScore" ||
+        fb.error.errors[0].field === "awayScore",
+      `错误字段应为比分字段，实际 ${fb.error.errors[0].field}`,
+    );
+
+    const scheduledWithScore = await jsonFetch(
+      "/api/admin/import?type=matches",
+      "POST",
+      [
+        {
+          tournamentName: "示例超级杯",
+          homeTeam: "红狼",
+          awayTeam: "蓝鹰",
+          kickoffAt: "2026-11-02T10:00:00Z",
+          status: "scheduled",
+          homeScore: 1,
+          awayScore: 0,
+        },
+      ],
+      adminCookie,
+    );
+    assert.equal(scheduledWithScore.status, 400);
+    const sb = (await scheduledWithScore.json()) as ImportErrorBody;
+    assert.equal(sb.error.code, "INVALID_IMPORT");
+    assert.equal(sb.error.errors.length, 1);
+
+    const matches = await fetch(
+      `${baseUrl}/api/matches?tournamentId=1&pageSize=100`,
+    );
+    const mb = (await matches.json()) as {
+      data: Array<{ kickoffAt: string }>;
+    };
+    assert.ok(
+      !mb.data.some((m) => m.kickoffAt === "2026-11-01T10:00:00Z"),
+      "finished 违规场次不得落库",
+    );
+    assert.ok(
+      !mb.data.some((m) => m.kickoffAt === "2026-11-02T10:00:00Z"),
+      "scheduled 违规场次不得落库",
+    );
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-07: tournaments 导入 201 且赛事列表可见", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+    const r = await jsonFetch(
+      "/api/admin/import?type=tournaments",
+      "POST",
+      [{ name: "导入测试联赛", year: "2026", country: "CN" }],
+      adminCookie,
+    );
+    assert.equal(r.status, 201);
+    const b = (await r.json()) as { data: ImportData };
+    assert.equal(b.data.imported.tournaments, 1);
+    assert.equal(b.data.skipped, 0);
+
+    const list = await fetch(`${baseUrl}/api/tournaments`);
+    assert.equal(list.status, 200);
+    const lb = (await list.json()) as {
+      data: Array<{ name: string; year: string }>;
+    };
+    assert.ok(
+      lb.data.some((t) => t.name === "导入测试联赛" && t.year === "2026"),
+      "导入赛事应出现在赛事列表",
+    );
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-08: body 非数组/空数组/字符串 / type 非法 → 400 INVALID_QUERY", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+
+    const objectBody = await jsonFetch(
+      "/api/admin/import?type=teams",
+      "POST",
+      { name: "x" },
+      adminCookie,
+    );
+    assert.equal(objectBody.status, 400);
+    assert.equal(await errorCode(objectBody), "INVALID_QUERY");
+
+    const emptyArray = await jsonFetch(
+      "/api/admin/import?type=teams",
+      "POST",
+      [],
+      adminCookie,
+    );
+    assert.equal(emptyArray.status, 400);
+    assert.equal(await errorCode(emptyArray), "INVALID_QUERY");
+
+    const stringBody = await jsonFetch(
+      "/api/admin/import?type=teams",
+      "POST",
+      "not-an-array",
+      adminCookie,
+    );
+    assert.equal(stringBody.status, 400);
+    assert.equal(await errorCode(stringBody), "INVALID_QUERY");
+
+    const badType = await jsonFetch(
+      "/api/admin/import?type=foo",
+      "POST",
+      [{ name: "x" }],
+      adminCookie,
+    );
+    assert.equal(badType.status, 400);
+    assert.equal(await errorCode(badType), "INVALID_QUERY");
+  } finally {
+    stopServer();
+  }
+});
