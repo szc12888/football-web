@@ -16,23 +16,25 @@
 - matches 表新增 3 列：`penalty_winner_team_id` / `penalty_home_score` / `penalty_away_score`（Migration + CHECK）
 - `Match` interface + OpenAPI `Match` schema 新增 3 字段（所有返回 Match 的端点自动携带）
 - 前端对阵图：点球高亮（按 penaltyWinnerTeamId）+ `（点球 3-4）` 比分展示 + "点球晋级"徽章
+- **预测区醒目标注**（防赌球误解）：比分预测仅为娱乐互动、不涉及真实博彩与资金交易；预测为含加时的最终比分、点球大战不计入
 - `scripts/gen-worldcup-sql.mjs` 重写（内嵌真实数据）+ `database.service.ts` seed 更新（球队 5-52、比赛 11-114）
 - 契约测试 + 前端组件测试 + 数据一致性验证
 
 ## 非目标
 
 - 点球进球明细、红黄牌等比赛详情
-- 预测命中逻辑变更（仍按常规比分比对）
+- 预测命中逻辑变更（代码不变：预测 == 含加时最终比分即命中；点球列不参与比对）
 - 示例杯（tournament 1）数据变更
 
 ## 业务规则
 
-- BR-01：点球列三值同时 NULL 或同时非 NULL；有值时 `home_score = away_score`（点球仅发生在常规平局）。
+- BR-01：点球列三值同时 NULL 或同时非 NULL；有值时 `home_score = away_score`（点球仅发生在含加时后的平局）。
 - BR-02：`penalty_winner_team_id` 必须为 home_team_id 或 away_team_id 之一；点球比分 0-99 整数。
 - BR-03：仅淘汰赛（stage 为 Round of 32 起）可有点球；小组赛恒 NULL。
 - BR-04：前端对阵图高亮优先级：`penalty_winner_team_id` > 常规比分判定；点球场显示 `（点球 3-4）` 与"点球晋级"徽章。
-- BR-05：预测命中比对忽略点球列（常规比分一致即命中）。
-- BR-06：真实数据一致性——48 队唯一、12 组各 6 场、淘汰赛 32 场轮次结构正确、点球胜者点球比分更高、冠军 Spain。
+- BR-05：**比分语义钉死**——`home_score/away_score` 为含加时赛的最终比分（补时与加时进球计入；点球大战进球不计入）；预测命中 = 预测与含加时最终比分精确比对（点球列不参与）。
+- BR-06：**预测区醒目标注**——预测表单区域显示醒目提示文案："本平台比分预测仅为娱乐互动玩法，不涉及任何真实博彩与资金交易；预测为含加时的最终比分，点球大战不计入比分"。
+- BR-07：真实数据一致性——48 队唯一、12 组各 6 场、淘汰赛 32 场轮次结构正确、点球胜者点球比分更高、冠军 Spain。
 
 ## Contract 影响
 
@@ -45,24 +47,25 @@
 
 - **AC-01**：给定点球决胜比赛（GER 1-1 PAR 点球 3-4），当 `GET /api/matches/{id}` 或 `/api/bracket` 时，响应含 `penaltyWinnerTeamId: PAR 的 teamId`、`penaltyHomeScore: 3`、`penaltyAwayScore: 4`；常规比赛三字段为 null。
 - **AC-02**：给定全部 seed 数据，`/api/matches?tournamentId=2` 共 104 场；12 组各 6 场；淘汰赛 R32 16 / R16 8 / QF 4 / SF 2 / Final 1 / Third Place 1。
-- **AC-03**：积分榜按真实比分计算（Spain 小组赛积分正确）；对阵图冠军为 Spain（Final 1-0 Argentina）。
+- **AC-03**：积分榜按真实比分计算（Spain 小组赛积分正确）；对阵图冠军为 Spain（Final 1-0 Argentina 含加时）。
 - **AC-04**：前端对阵图点球场（GER vs PAR）高亮 PAR + 显示 `1-1（点球 3-4）` + "点球晋级"徽章；非点球场无徽章。
-- **AC-05**：预测命中按常规比分——对 GER-PAR 预测 `{homeScore:1, awayScore:1}` 完赛后 result=hit（不受点球影响）。
-- **AC-06**：`scripts/gen-worldcup-sql.mjs` 输出与 `database.service.ts` seed 一致（同一数据源）；空库启动后数据与 AC-02 一致。
-- **AC-07**：Migration 幂等——旧库（已有 matches 数据）升级后点球列存在且既有数据不受影响。
+- **AC-05**：预测命中按**含加时最终比分**——对 GER-PAR 预测 `{homeScore:1, awayScore:1}` 完赛后 result=hit（点球 3-4 不参与比对）；对决赛预测 0-0（实际含加时 1-0）result=miss。
+- **AC-06**：预测区显示醒目提示文案（含"不涉及任何真实博彩与资金交易"与"含加时的最终比分"），样式醒目（与普通说明文字区分）。
+- **AC-07**：`scripts/gen-worldcup-sql.mjs` 输出与 `database.service.ts` seed 一致（同一数据源）；空库启动后数据与 AC-02 一致。
+- **AC-08**：Migration 幂等——旧库（已有 matches 数据）升级后点球列存在且既有数据不受影响。
 
 ## 验证映射
 
-| AC          | 验证方式            | 命令或可复现步骤                                                           | 结果 / 证据 |
-| ----------- | ------------------- | -------------------------------------------------------------------------- | ----------- |
-| AC-01/03/05 | API / Contract Test | `npm run test --workspace backend`（worldcup-real-data 用例）              | 待实现      |
-| AC-02/06    | 数据一致性脚本      | `node scripts/gen-worldcup-sql.mjs` + 断言脚本（48/104/12×6/32 淘汰/冠军） | 待实现      |
-| AC-04       | 前端组件测试        | `npm run test --workspace frontend`（bracket penalty 用例）                | 待实现      |
-| AC-07       | Migration 幂等      | 旧库升级测试（临时旧结构库 → 初始化 → 列存在）                             | 待实现      |
-| 全量        | npm run check       | lint + format + test + build                                               | 待实现      |
+| AC          | 验证方式            | 命令或可复现步骤                                                                 | 结果 / 证据 |
+| ----------- | ------------------- | -------------------------------------------------------------------------------- | ----------- |
+| AC-01/03/05 | API / Contract Test | `npm run test --workspace backend`（worldcup-real-data 用例）                    | 待实现      |
+| AC-02/07    | 数据一致性脚本      | `node scripts/gen-worldcup-sql.mjs` + 断言脚本（48/104/12×6/32 淘汰/冠军）       | 待实现      |
+| AC-04/06    | 前端组件测试        | `npm run test --workspace frontend`（bracket penalty + PredictSection 文案用例） | 待实现      |
+| AC-08       | Migration 幂等      | 旧库升级测试（临时旧结构库 → 初始化 → 列存在）                                   | 待实现      |
+| 全量        | npm run check       | lint + format + test + build                                                     | 待实现      |
 
 ## 验收记录
 
 - `npm run check`：待执行。
-- 人工验收：待实现后执行（/bracket 点球高亮、/standings 真实积分、比赛详情点球展示）。
-- 已知限制：点球仅存比分与晋级方（无进球明细）；预测命中按常规比分。
+- 人工验收：待实现后执行（/bracket 点球高亮、/standings 真实积分、预测区醒目标注可见）。
+- 已知限制：点球仅存比分与晋级方（无进球明细）；预测命中按含加时最终比分（点球不参与）；不涉及真实博彩。
