@@ -42,12 +42,14 @@ function matchesResponse(path: string): MatchListResponse {
   const url = new URL(path, "http://localhost:7001");
   const status = url.searchParams.get("status");
   const tournamentId = url.searchParams.get("tournamentId");
+  const id = url.searchParams.get("id");
   const page = Number(url.searchParams.get("page") ?? "1");
   const pageSize = 20;
   let list = SAMPLE_MATCHES;
   if (tournamentId)
     list = list.filter((m) => m.tournamentId === Number(tournamentId));
   if (status) list = list.filter((m) => m.status === status);
+  if (id) list = list.filter((m) => m.id === Number(id));
   const start = (page - 1) * pageSize;
   return {
     data: list.slice(start, start + pageSize),
@@ -122,5 +124,49 @@ describe("MatchListSection", () => {
     expect(
       screen.getByRole("navigation", { name: "分页" }),
     ).toBeInTheDocument();
+  });
+
+  test("012 AC-03: search by numeric id filters via id param", async () => {
+    const user = userEvent.setup();
+    render(wrap(<MatchListSection tournamentId="1" />));
+    await screen.findAllByText(/红狼/);
+    await user.type(screen.getByRole("searchbox", { name: "搜索比赛" }), "1");
+    await waitFor(() => {
+      const calls = vi.mocked(apiGet).mock.calls.map((c) => String(c[0]));
+      expect(calls.some((u) => u.includes("id=1"))).toBe(true);
+    });
+  });
+
+  test("012 AC-03: search by team name filters via teamId", async () => {
+    const user = userEvent.setup();
+    // 组件原生 fetch 赛事球队列表（队名 → teamId 本地解析）
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/api/tournaments/1/teams")) {
+          return new Response(JSON.stringify({ data: SAMPLE_TEAMS }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (url.includes("/api/tournaments/stages")) {
+          return new Response(JSON.stringify({ data: [] }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response("{}", { status: 404 });
+      },
+    );
+    render(wrap(<MatchListSection tournamentId="1" />));
+    await screen.findAllByText(/红狼/);
+    await user.type(
+      screen.getByRole("searchbox", { name: "搜索比赛" }),
+      "红狼",
+    );
+    await waitFor(() => {
+      const calls = vi.mocked(apiGet).mock.calls.map((c) => String(c[0]));
+      expect(calls.some((u) => u.includes("teamId=1"))).toBe(true);
+    });
   });
 });

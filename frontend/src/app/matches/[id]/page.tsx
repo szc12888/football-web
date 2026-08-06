@@ -242,7 +242,9 @@ export default async function MatchDetailPage({
             <div
               className="flex items-center gap-3.5 text-[46px] font-extrabold tabular-nums text-slate-400 dark:text-slate-500"
               aria-label={
-                showScore && match.homeScore !== null && match.awayScore !== null
+                showScore &&
+                match.homeScore !== null &&
+                match.awayScore !== null
                   ? `${match.homeScore} 比 ${match.awayScore}`
                   : undefined
               }
@@ -260,13 +262,16 @@ export default async function MatchDetailPage({
                   </span>
                 </>
               ) : (
-                <span className="text-2xl font-semibold text-slate-400">vs</span>
+                <span className="text-2xl font-semibold text-slate-400">
+                  vs
+                </span>
               )}
             </div>
             {match.penaltyHomeScore != null &&
               match.penaltyAwayScore != null && (
                 <span className="mt-1 rounded-full bg-emerald-50 px-3 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">
-                  点球 {match.penaltyHomeScore}-{match.penaltyAwayScore} 决出晋级
+                  点球 {match.penaltyHomeScore}-{match.penaltyAwayScore}{" "}
+                  决出晋级
                 </span>
               )}
           </div>
@@ -286,6 +291,12 @@ export default async function MatchDetailPage({
           </Link>
         </div>
         <div className="mt-3.5 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 border-t border-dashed border-slate-200 pt-3.5 text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+          <span
+            className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+            aria-label={`比赛 ${match.id}`}
+          >
+            #{match.id}
+          </span>
           <span>{formatKickoffAt(match.kickoffAt)}</span>
           {match.stage && (
             <>

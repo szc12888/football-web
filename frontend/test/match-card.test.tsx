@@ -72,7 +72,30 @@ describe("MatchCard", () => {
     };
     render(<MatchCard match={m} homeTeam={home} awayTeam={away} />);
     expect(screen.getByText("未开始")).toBeInTheDocument();
-    expect(screen.queryByLabelText(/比/)).not.toBeInTheDocument();
+    // 无比分 aria-label（"比赛 4" ID 标签不在此匹配范围）
+    expect(screen.queryByLabelText(/^\d+ 比 \d+$/)).not.toBeInTheDocument();
+  });
+
+  test("012 AC-04: card shows match id badge", () => {
+    const m: Match = {
+      id: 1,
+      tournamentId: 1,
+      homeTeamId: 1,
+      awayTeamId: 2,
+      kickoffAt: "2026-08-01T10:00:00Z",
+      status: "finished",
+      penaltyWinnerTeamId: null,
+      penaltyHomeScore: null,
+      penaltyAwayScore: null,
+      homeScore: 2,
+      awayScore: 1,
+      stage: "Group A",
+      round: "1",
+      createdAt: "2026-07-01T00:00:00.000Z",
+    };
+    render(<MatchCard match={m} homeTeam={home} awayTeam={away} />);
+    expect(screen.getByLabelText("比赛 1")).toBeInTheDocument();
+    expect(screen.getByText("#1")).toBeInTheDocument();
   });
 
   test("card links to match detail page", () => {

@@ -263,7 +263,7 @@ describe("matches/[id] page", () => {
     const Page = (await import("@/app/matches/[id]/page")).default;
     render(await Page({ params: Promise.resolve({ id: "4" }) }));
     expect(screen.getByText("未开始")).toBeInTheDocument();
-    expect(screen.queryByLabelText(/比/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^\d+ 比 \d+$/)).not.toBeInTheDocument();
   });
 
   test("AC-23: 404 response triggers notFound", async () => {

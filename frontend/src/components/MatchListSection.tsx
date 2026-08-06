@@ -64,10 +64,13 @@ export function MatchListSection({
   const status =
     (searchParams.get("status") as MatchStatus | null) ?? undefined;
   const stage = searchParams.get("stage") ?? undefined;
+  const q = searchParams.get("q") ?? "";
   const page = Number(searchParams.get("page") ?? "1");
   const [state, dispatch] = useReducer(reducer, { status: "loading" });
   const [retryCount, setRetryCount] = useState(0);
   const [stages, setStages] = useState<string[]>([]);
+  const [tournamentTeams, setTournamentTeams] = useState<Team[]>([]);
+  const [qInput, setQInput] = useState(q);
 
   useEffect(() => {
     if (!tournamentId) return;
@@ -77,11 +80,56 @@ export function MatchListSection({
         if (b) setStages(b.data);
       })
       .catch(() => {});
+    fetch(`/api/tournaments/${tournamentId}/teams?pageSize=100`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: { data: Team[] } | null) => {
+        if (b) setTournamentTeams(b.data);
+      })
+      .catch(() => {});
   }, [tournamentId]);
+
+  // 搜索防抖：输入停顿 300ms 后写入 URL（触发重新请求）
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (qInput === q) return;
+      const next = new URLSearchParams(searchParams.toString());
+      if (qInput.trim()) next.set("q", qInput.trim());
+      else next.delete("q");
+      next.set("page", "1");
+      router.push(`?${next.toString()}`);
+    }, 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qInput]);
+
+  // URL 变化（后退/刷新）时同步输入框
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setQInput(q);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
+
+  // 解析搜索词：纯数字 → 比赛 ID；文字 → 赛事球队本地包含匹配取第一个 teamId
+  function resolveSearch(raw: string): { id?: number; teamId?: number } {
+    const value = raw.trim();
+    if (!value) return {};
+    if (/^\d+$/.test(value)) {
+      return { id: Number(value) };
+    }
+    const matched = tournamentTeams.find((t) =>
+      t.name.toLowerCase().includes(value.toLowerCase()),
+    );
+    if (matched) return { teamId: matched.id };
+    return {};
+  }
+  const searchFilter = resolveSearch(q);
 
   const params = new URLSearchParams();
   if (tournamentId) params.set("tournamentId", tournamentId);
   if (teamId) params.set("teamId", teamId);
+  if (searchFilter.id !== undefined) params.set("id", String(searchFilter.id));
+  if (searchFilter.teamId !== undefined)
+    params.set("teamId", String(searchFilter.teamId));
   if (status) params.set("status", status);
   if (stage) params.set("stage", stage);
   params.set("page", String(page));
@@ -140,6 +188,19 @@ export function MatchListSection({
 
   const filters = (
     <div className="flex flex-wrap items-end gap-4">
+      <label className="flex min-w-[180px] flex-1 flex-col gap-1 sm:max-w-[260px]">
+        <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+          搜索比赛
+        </span>
+        <input
+          type="search"
+          value={qInput}
+          onChange={(e) => setQInput(e.target.value)}
+          placeholder="输入比赛 ID 或球队名，如 83 或 巴西"
+          aria-label="搜索比赛"
+          className={`rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-700 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 ${focusRing}`}
+        />
+      </label>
       <MatchStatusFilter current={status} onChange={onFilterChange} />
       {tournamentId && stages.length > 0 && (
         <label className="flex flex-col gap-1">
