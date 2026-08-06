@@ -54,14 +54,22 @@ tournament_players（参赛关联，核心新表）
 
 ## 业务规则
 
-- BR-01：**档案复用规则（表单）**——015 建球员表单输入名字后，combobox 列出全局同名档案（摘要：该档案所有参赛记录的 赛事/队伍/号码/位置）+"新增球员（创建新档案）"选项；选已有档案 → 只建关联行；选新增 → 建档案 + 关联行。**系统不做自动判定，由管理员选择**。
+- BR-01：**档案复用规则（表单）**——015 建球员表单输入名字后，combobox 列出全局同名档案（摘要 = 该档案所有参赛记录的 赛事/队伍/号码/位置，数据源 `GET /api/players?q=` 的 summary，**摘要强制完整携带**见 BR-07）+"新增球员（创建新档案）"选项；选已有档案 → 只建关联行；选新增 → 建档案 + 关联行。**系统不做自动判定，由管理员选择**。
 - BR-02：**档案复用规则（导入）**——players 导入条目带 `id` 键：`-1` = 新建档案（即使已有同名也新建）；具体数字 = 复用该档案，校验 ①id 存在（否则该条 error"档案不存在"）②name 与档案名一致（否则该条 error"id 与名字不匹配"）；校验失败整体 400 不落库（对齐 016 BR-07）。
 - BR-03：**幂等**——(tournament_id, team_id, number) 已存在 → skipped（无论 id 是 -1 还是数字）；幂等键优先于 id 语义。
 - BR-04：**015 创建/编辑**——createPlayer 必带 tournamentId + teamId；号码冲突按 (tournament, team, number)；PATCH 拒绝 tournamentId/teamId 变更（同 015 现有规则）；改名直接改档案名，允许重名、不查重、不合并。
-- BR-05：**删除**——删除档案：若存在关联行 → 409 `PLAYER_IN_USE`（提示级联）；`?cascade=1` 事务内删关联行 + match_lineups 引用 + 档案（对齐 015 现有级联语义，多一层关联行）。删除关联行（从某赛事名单移除）= PATCH 不提供（用 015 删除球员整档；或提供"移除参赛"？——**本 spec 不做单条关联行移除**，见非目标）。
+- BR-05：**删除**——删除档案：若存在关联行 → 409 `PLAYER_IN_USE`（提示级联）；`?cascade=1` 事务内删除顺序（不可逆，仅管理员可执行）：
+  1. `match_lineups`（该球员在所有比赛中的首发记录）
+  2. `tournament_players`（所有赛事关联行）
+  3. `players`（档案）
+     015 删除 API 文档（OpenAPI description + admin 前端确认文案）须醒目警告："`?cascade=1` 会清除该球员全部历史首发记录，不可恢复"。删除关联行（从某赛事名单移除）= PATCH 不提供（用 015 删除球员整档；或提供"移除参赛"？——**本 spec 不做单条关联行移除**，见非目标）。
 - BR-06：**014 lineup 校验**——updateLineup 校验每个 playerId：存在 tournament_players 行 (match.tournament_id, match.home_team_id, player_id) 或 (match.tournament_id, match.away_team_id, player_id)，否则 400 `PLAYER_NOT_IN_MATCH`。
 - BR-07：**浏览端**——
-  - `GET /api/players`：保留 `teamId` 过滤（语义改为"该队某赛事"？——**teamId 单独传返回该队全部赛事的球员（去重档案？）**，兼容现有调用）；新增 `tournamentId`（与 teamId 组合 = 该赛事该队名单）；新增 `q`（按名字模糊搜全局档案，返回每个档案的参赛摘要 `[{ tournamentId, tournamentName, teamId, teamName, number, position, isStarter }]`）。
+  - `GET /api/players` 语义（明确约定）：
+    - **teamId 单独传** → 返回 `tournament_players` **关联行列表（不去重）**，每个条目含 `tournamentId`（含赛事名）——同一档案在多个赛事的关联行各占一条，前端可直接按赛事分组渲染，无需二次请求；
+    - **tournamentId + teamId 同传** → 仅返回该赛事该队伍的关联行（0-26 行）；
+    - **q** → 按名字模糊搜**全局档案**，返回每个档案的**完整参赛摘要** `summary: [{ tournamentId, tournamentName, teamId, teamName, number, position, isStarter }]`——**摘要始终强制携带**（即使 q 不传也返回 summary 数组），保证 combobox 选项始终有上下文（赛事名/队名/号码/位置），管理员不会盲目选择；
+    - 与 `GET /api/teams/:id` 的按赛事分组结构保持一致，减少前后端认知负担。
   - `GET /api/teams/:id` 的 `players` 字段：改为按赛事分组 `[{ tournamentId, tournamentName, players: Player[] }]`（Player 带 number/position/isStarter，来自关联行）。
 - BR-08：**seed**——世界杯 1248 人：players 档案（重名如巴西两个 Danilo 各建档案）+ tournament_players 关联（tournament_id=2, 各队, number/position/is_starter）；红狼 11 人挂 tournament_id=1；014 lineup seed 名字→player_id 解析加 `tournament_id=2` 过滤（防跨赛事误配）。
 - BR-09：**数据自愈**——013 squad seed 自愈逻辑改为按 (tournament_id, team_id) 计数 tournament_players（期望值不变）；014 lineup 幂等逻辑不变（match_lineups 引用 player_id）。
