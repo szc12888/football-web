@@ -76,6 +76,9 @@ export function Header() {
                   </button>
                   {user.role === "admin" && (
                     <>
+                      <div className="px-4 pb-1 pt-2 text-[11px] font-semibold tracking-wide text-slate-400 dark:text-slate-500">
+                        管理
+                      </div>
                       <button
                         onClick={() => {
                           router.push("/admin/matches");
@@ -83,7 +86,7 @@ export function Header() {
                         }}
                         className={`block w-full px-4 py-2 text-left text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700 ${focusRing}`}
                       >
-                        管理
+                        赛况管理
                       </button>
                       <button
                         onClick={() => {
