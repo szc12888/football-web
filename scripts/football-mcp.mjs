@@ -1,5 +1,19 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { z } from "zod";
+
+const PAGE = {
+  page: z.number().int().positive().optional().describe("页码，从 1 开始"),
+  pageSize: z
+    .number()
+    .int()
+    .positive()
+    .max(100)
+    .optional()
+    .describe("每页条数，最大 100"),
+};
+const ID = (name = "id") =>
+  z.number().int().positive().describe(`${name}，正整数`);
 
 const BASE_URL = process.env.MCP_BACKEND_URL ?? "http://127.0.0.1:7001";
 const USERNAME = process.env.MCP_USERNAME;
@@ -102,45 +116,118 @@ function wrap(fn) {
 
 const server = new McpServer({ name: "football", version: "1.0.0" });
 
-// 17 个工具注册（handler 骨架）
-const TOOL_DEFS = [
-  ["football_list_tournaments", "查询全部赛事列表", {}],
-  ["football_get_tournament", "按 ID 查询单个赛事详情", { id: "number" }],
-  [
-    "football_list_teams",
-    "分页查询球队列表",
-    { page: "number", pageSize: "number" },
-  ],
-  [
-    "football_get_team",
-    "按 ID 查询球队详情（含赛事归属与球员）",
-    { id: "number" },
-  ],
-  [
-    "football_list_matches",
-    "按条件分页查询比赛列表（支持 tournamentId/teamId/status/stage 过滤）",
-    {
-      tournamentId: "number",
-      teamId: "number",
-      status: "string",
-      stage: "string",
-      page: "number",
-      pageSize: "number",
+// 公开类 10 工具注册（真实后端调用）
+server.registerTool(
+  "football_list_tournaments",
+  { description: "查询全部赛事列表", inputSchema: {} },
+  wrap(async () => callApi("/api/tournaments")),
+);
+
+server.registerTool(
+  "football_get_tournament",
+  { description: "按 ID 查询单个赛事详情", inputSchema: { id: ID() } },
+  wrap(async ({ id }) => callApi(`/api/tournaments/${id}`)),
+);
+
+server.registerTool(
+  "football_list_teams",
+  { description: "分页查询球队列表", inputSchema: { ...PAGE } },
+  wrap(async (args) => callApi(`/api/teams${toQuery(args)}`)),
+);
+
+server.registerTool(
+  "football_get_team",
+  {
+    description: "按 ID 查询球队详情（含赛事归属与球员）",
+    inputSchema: { id: ID() },
+  },
+  wrap(async ({ id }) => callApi(`/api/teams/${id}`)),
+);
+
+server.registerTool(
+  "football_list_matches",
+  {
+    description:
+      "按条件分页查询比赛列表，支持 tournamentId/teamId/status(scheduled|in_progress|finished)/stage 过滤",
+    inputSchema: {
+      tournamentId: z
+        .number()
+        .int()
+        .positive()
+        .optional()
+        .describe("赛事 ID 过滤"),
+      teamId: z
+        .number()
+        .int()
+        .positive()
+        .optional()
+        .describe("球队 ID 过滤（主队或客队）"),
+      status: z
+        .enum(["scheduled", "in_progress", "finished"])
+        .optional()
+        .describe("比赛状态"),
+      stage: z.string().optional().describe("赛事阶段，如 Group A"),
+      ...PAGE,
     },
-  ],
-  ["football_get_match", "按 ID 查询单场比赛详情", { id: "number" }],
-  [
-    "football_get_standings",
-    "查询积分榜（按赛事，可选阶段）",
-    { tournamentId: "number", stage: "string" },
-  ],
-  ["football_get_bracket", "查询淘汰赛对阵图", { tournamentId: "number" }],
-  ["football_list_players", "按球队查询球员名单", { teamId: "number" }],
-  [
-    "football_list_comments",
-    "分页查询比赛评论（公开）",
-    { id: "number", page: "number", pageSize: "number" },
-  ],
+  },
+  wrap(async (args) => callApi(`/api/matches${toQuery(args)}`)),
+);
+
+server.registerTool(
+  "football_get_match",
+  { description: "按 ID 查询单场比赛详情", inputSchema: { id: ID() } },
+  wrap(async ({ id }) => callApi(`/api/matches/${id}`)),
+);
+
+server.registerTool(
+  "football_get_standings",
+  {
+    description: "查询积分榜（按赛事，可选阶段）",
+    inputSchema: {
+      tournamentId: ID("tournamentId"),
+      stage: z.string().optional().describe("小组阶段，如 Group A"),
+    },
+  },
+  wrap(async (args) => callApi(`/api/standings${toQuery(args)}`)),
+);
+
+server.registerTool(
+  "football_get_bracket",
+  {
+    description: "查询淘汰赛对阵图",
+    inputSchema: { tournamentId: ID("tournamentId").optional() },
+  },
+  wrap(async (args) => callApi(`/api/bracket${toQuery(args)}`)),
+);
+
+server.registerTool(
+  "football_list_players",
+  { description: "按球队查询球员名单", inputSchema: { teamId: ID("teamId") } },
+  wrap(async ({ teamId }) => callApi(`/api/players${toQuery({ teamId })}`)),
+);
+
+server.registerTool(
+  "football_list_comments",
+  {
+    description: "分页查询比赛评论（公开）",
+    inputSchema: { id: ID(), ...PAGE },
+  },
+  wrap(async ({ id, ...rest }) =>
+    callApi(`/api/matches/${id}/comments${toQuery(rest)}`),
+  ),
+);
+
+function toQuery(args) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(args)) {
+    if (value !== undefined && value !== null) params.set(key, String(value));
+  }
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}
+
+// 登录类 7 工具注册（handler 骨架，Task 3 实现）
+const TOOL_DEFS = [
   [
     "football_submit_prediction",
     "提交/修改比分预测（需登录，开赛后锁定）",

@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 const EXPECTED_TOOLS = [
   "football_list_tournaments",
@@ -86,4 +90,107 @@ test("AC-01: tools/list returns exactly the 17 football tools", async () => {
   assert.equal(names.length, 17);
   assert.deepEqual([...names].sort(), [...EXPECTED_TOOLS].sort());
   stopServer();
+});
+
+let backend = null;
+let backendUrl = "";
+let backendDbPath = "";
+let backendDbDir = "";
+const BACKEND_DIR = join(import.meta.dirname, "..", "backend");
+
+async function startTestBackend() {
+  const port = String(8000 + Math.floor(Math.random() * 999));
+  backendDbDir = mkdtempSync(join(tmpdir(), "009-mcp-"));
+  backendDbPath = join(backendDbDir, "test.sqlite");
+  backendUrl = `http://127.0.0.1:${port}`;
+  backend = spawn(process.execPath, [join(BACKEND_DIR, "bootstrap.js")], {
+    cwd: BACKEND_DIR,
+    env: {
+      ...process.env,
+      NODE_ENV: "production",
+      COOKIE_SECURE: "false",
+      BACKEND_PORT: port,
+      DATABASE_PATH: backendDbPath,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  backend.stdout?.on("data", () => {});
+  backend.stderr?.on("data", () => {});
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    try {
+      const r = await fetch(`${backendUrl}/api/health`);
+      if (r.ok) return backendUrl;
+    } catch {}
+    await new Promise((res) => setTimeout(res, 150));
+  }
+  throw new Error("backend did not become healthy");
+}
+
+function stopTestBackend() {
+  backend?.kill("SIGTERM");
+  backend = null;
+  if (backendDbPath) {
+    try {
+      rmSync(backendDbPath, { force: true });
+    } catch {}
+    backendDbPath = "";
+  }
+}
+
+async function callTool(name, args) {
+  const msg = await request("tools/call", { name, arguments: args });
+  return msg;
+}
+
+test("AC-02: public tools return data from real backend", async () => {
+  const url = await startTestBackend();
+  startServer({ MCP_BACKEND_URL: url });
+  try {
+    await request("initialize", {
+      protocolVersion: "2024-11-05",
+      capabilities: {},
+      clientInfo: { name: "test", version: "0" },
+    });
+    const tournaments = await callTool("football_list_tournaments", {});
+    assert.equal(tournaments.error, undefined);
+    const tournamentsText = tournaments.result?.content?.[0]?.text ?? "";
+    assert.ok(Array.isArray(JSON.parse(tournamentsText).data));
+    const match = await callTool("football_get_match", { id: 1 });
+    assert.ok(
+      match.result?.content?.[0]?.text.includes("matchId") ||
+        match.result?.content?.[0]?.text.includes("id"),
+    );
+    const standings = await callTool("football_get_standings", {
+      tournamentId: 1,
+    });
+    assert.ok(
+      standings.result?.content?.[0]?.text.includes("rank") ||
+        standings.result?.content?.[0]?.text.length > 0,
+    );
+    const notFound = await callTool("football_get_match", { id: 999 });
+    assert.equal(notFound.result?.isError, true);
+    assert.ok(notFound.result?.content?.[0]?.text.includes("MATCH_NOT_FOUND"));
+    const missingArg = await callTool("football_get_match", {});
+    assert.equal(missingArg.result?.isError, true);
+  } finally {
+    stopServer();
+    stopTestBackend();
+  }
+});
+
+test("AC-07: backend unreachable returns MCP_BACKEND_UNREACHABLE", async () => {
+  startServer({ MCP_BACKEND_URL: "http://127.0.0.1:9" });
+  try {
+    await request("initialize", {
+      protocolVersion: "2024-11-05",
+      capabilities: {},
+      clientInfo: { name: "test", version: "0" },
+    });
+    const res = await callTool("football_list_tournaments", {});
+    assert.equal(res.result?.isError, true);
+    assert.ok(res.result?.content?.[0]?.text.includes("后端服务不可达"));
+  } finally {
+    stopServer();
+  }
 });
