@@ -11,7 +11,20 @@ const MAX_STARTERS = 11;
 
 const POSITIONS = ["GK", "DF", "MF", "FW"] as const;
 
-/** 内联"添加球员"小表单：自动绑定当前比赛赛事 + 该队。 */
+const SEARCH_DEBOUNCE_MS = 300;
+
+type PlayerSearchItem = {
+  id: number;
+  name: string;
+  summary: Array<{
+    tournamentName: string;
+    teamName: string;
+    number: number;
+    position: string;
+  }>;
+};
+
+/** 内联"添加球员"表单：自动绑定当前比赛赛事 + 该队；姓名支持搜索已有档案复用或新建。 */
 function AddPlayerForm({
   tournamentId,
   teamId,
@@ -27,6 +40,48 @@ function AddPlayerForm({
   const [isStarter, setIsStarter] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [results, setResults] = useState<PlayerSearchItem[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
+  const [selectedArchive, setSelectedArchive] =
+    useState<PlayerSearchItem | null>(null);
+
+  /* eslint-disable react-hooks/set-state-in-effect -- 防抖搜索需同步重置 */
+  useEffect(() => {
+    if (selectedArchive) {
+      setResults([]);
+      setSearching(false);
+      return;
+    }
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setResults([]);
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    const timer = setTimeout(() => {
+      fetch(`/api/players?q=${encodeURIComponent(trimmed)}`)
+        .then((res) => (res.ok ? res.json() : { data: [] }))
+        .then((body: { data: PlayerSearchItem[] }) => setResults(body.data))
+        .catch(() => setResults([]))
+        .finally(() => setSearching(false));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [name, selectedArchive]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  const pickArchive = (item: PlayerSearchItem) => {
+    setSelectedArchive(item);
+    setName(item.name);
+    setShowOptions(false);
+    setError("");
+  };
+
+  const pickNew = () => {
+    setSelectedArchive(null);
+    setShowOptions(false);
+  };
 
   const submit = async () => {
     if (busy) return;
@@ -50,11 +105,14 @@ function AddPlayerForm({
         position,
         number: num,
         isStarter,
+        ...(selectedArchive ? { playerId: selectedArchive.id } : {}),
       });
       onAdded(body.data);
       setName("");
       setNumber("");
       setIsStarter(false);
+      setSelectedArchive(null);
+      setResults([]);
     } catch (err) {
       if (err instanceof ApiError && err.code === "PLAYER_NUMBER_TAKEN") {
         setError("该队此号码已被占用");
@@ -80,55 +138,126 @@ function AddPlayerForm({
           {error}
         </p>
       )}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="relative">
         <input
           value={name}
           onChange={(e) => {
             setName(e.target.value);
+            setSelectedArchive(null);
+            setShowOptions(true);
             setError("");
           }}
-          placeholder="球员姓名"
+          onFocus={() => setShowOptions(true)}
+          placeholder="输入姓名搜索已有球员，或直接输入新建"
           aria-label="球员姓名"
           maxLength={100}
-          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] focus:border-emerald-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-white"
+          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[13px] focus:border-emerald-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-white"
         />
-        <div className="grid grid-cols-3 gap-2">
-          <select
-            value={position}
-            onChange={(e) =>
-              setPosition(e.target.value as (typeof POSITIONS)[number])
-            }
-            aria-label="位置"
-            className="rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-[13px] focus:border-emerald-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-white"
+        {showOptions && name.trim() && !selectedArchive && (
+          <ul
+            role="listbox"
+            aria-label="球员档案候选"
+            className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
           >
-            {POSITIONS.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
+            {searching && (
+              <li className="px-3 py-2 text-[12px] text-slate-400">
+                搜索中...
+              </li>
+            )}
+            {!searching && results.length === 0 && (
+              <li
+                role="option"
+                aria-selected="false"
+                className="cursor-pointer px-3 py-2 text-[12px] text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700"
+                onClick={pickNew}
+              >
+                + 新增球员（创建新档案）
+              </li>
+            )}
+            {results.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected="false"
+                  onClick={() => pickArchive(item)}
+                  className="block w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-700"
+                >
+                  <span className="block text-[13px] font-medium text-slate-900 dark:text-white">
+                    {item.name}
+                    {item.summary.length === 0 && (
+                      <span className="ml-1 text-[11px] font-normal text-slate-400">
+                        （无参赛记录）
+                      </span>
+                    )}
+                  </span>
+                  {item.summary.length > 0 && (
+                    <span className="mt-0.5 block truncate text-[11px] text-slate-500 dark:text-slate-400">
+                      {item.summary
+                        .slice(0, 2)
+                        .map(
+                          (s) =>
+                            `${s.tournamentName}/${s.teamName} #${s.number} ${s.position}`,
+                        )
+                        .join("；")}
+                      {item.summary.length > 2
+                        ? `；等 ${item.summary.length} 条记录`
+                        : ""}
+                    </span>
+                  )}
+                </button>
+              </li>
             ))}
-          </select>
+            {!searching && results.length > 0 && (
+              <li>
+                <button
+                  type="button"
+                  onClick={pickNew}
+                  className="block w-full border-t border-slate-100 px-3 py-2 text-left text-[12px] font-medium text-emerald-700 hover:bg-slate-50 dark:border-slate-700 dark:text-emerald-400 dark:hover:bg-slate-700"
+                >
+                  + 新增球员（创建新档案）
+                </button>
+              </li>
+            )}
+          </ul>
+        )}
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <select
+          value={position}
+          onChange={(e) =>
+            setPosition(e.target.value as (typeof POSITIONS)[number])
+          }
+          aria-label="位置"
+          className="rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-[13px] focus:border-emerald-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-white"
+        >
+          {POSITIONS.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
+        </select>
+        <input
+          value={number}
+          onChange={(e) => {
+            setNumber(e.target.value);
+            setError("");
+          }}
+          placeholder="号码"
+          aria-label="号码"
+          inputMode="numeric"
+          maxLength={2}
+          className="rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-[13px] focus:border-emerald-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-white"
+        />
+        <label className="flex cursor-pointer items-center justify-center gap-1 text-[12px] font-medium text-slate-600 dark:text-slate-300">
           <input
-            value={number}
-            onChange={(e) => {
-              setNumber(e.target.value);
-              setError("");
-            }}
-            placeholder="号码"
-            aria-label="号码"
-            inputMode="numeric"
-            maxLength={2}
-            className="rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-[13px] focus:border-emerald-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-white"
+            type="checkbox"
+            checked={isStarter}
+            onChange={(e) => setIsStarter(e.target.checked)}
+            className="accent-emerald-600"
           />
-          <label className="flex cursor-pointer items-center justify-center gap-1 text-[12px] font-medium text-slate-600 dark:text-slate-300">
-            <input
-              type="checkbox"
-              checked={isStarter}
-              onChange={(e) => setIsStarter(e.target.checked)}
-              className="accent-emerald-600"
-            />
-            首发
-          </label>
-        </div>
+          首发
+        </label>
       </div>
       <button
         type="button"
@@ -151,6 +280,7 @@ function PlayerGroup({
   tournamentId,
   teamId,
   onPlayerAdded,
+  onPlayerRemoved,
 }: {
   title: string;
   players: Player[];
@@ -160,9 +290,35 @@ function PlayerGroup({
   tournamentId: number;
   teamId: number;
   onPlayerAdded: (p: Player) => void;
+  onPlayerRemoved: (id: number) => void;
 }) {
   const count = players.filter((p) => selected.has(p.id)).length;
   const [adding, setAdding] = useState(false);
+  const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+
+  const confirmDelete = async (id: number) => {
+    setDeleteError("");
+    try {
+      const res = await fetch(`/api/admin/players/${id}?cascade=1`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as {
+          error?: { message?: string } | null;
+        } | null;
+        setDeleteError(body?.error?.message || "删除失败，请重试");
+        setPendingDeleteId(null);
+        return;
+      }
+      onPlayerRemoved(id);
+      setPendingDeleteId(null);
+    } catch {
+      setDeleteError("网络错误，请重试");
+      setPendingDeleteId(null);
+    }
+  };
+
   return (
     <fieldset>
       <legend className="flex items-center gap-2 text-[13px] font-semibold text-slate-700 dark:text-slate-300">
@@ -177,6 +333,14 @@ function PlayerGroup({
           {count}/{MAX_STARTERS}
         </span>
       </legend>
+      {deleteError && (
+        <p
+          role="alert"
+          className="mt-1.5 text-[12px] font-medium text-rose-600 dark:text-rose-400"
+        >
+          {deleteError}
+        </p>
+      )}
       {players.length === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-300 px-3 py-4 text-center text-[13px] text-slate-400 dark:border-slate-600 dark:text-slate-500">
           暂无球员数据
@@ -186,11 +350,12 @@ function PlayerGroup({
           {players.map((p) => {
             const checked = selected.has(p.id);
             const disabled = locked || (!checked && count >= MAX_STARTERS);
+            const confirming = pendingDeleteId === p.id;
             return (
-              <label
+              <div
                 key={p.id}
-                className={`flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 transition-colors hover:border-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-emerald-500 ${
-                  disabled ? "cursor-not-allowed opacity-50" : ""
+                className={`flex items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 transition-colors dark:border-slate-700 dark:bg-slate-800 ${
+                  confirming ? "border-rose-300 dark:border-rose-800" : ""
                 }`}
               >
                 <input
@@ -216,7 +381,44 @@ function PlayerGroup({
                 <span className="ml-auto flex-none rounded bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 dark:bg-slate-900 dark:text-slate-400">
                   {p.position}
                 </span>
-              </label>
+                {!locked &&
+                  (confirming ? (
+                    <span className="flex flex-none items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          void confirmDelete(p.id);
+                        }}
+                        className={`rounded-full bg-rose-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 ${focusRing}`}
+                      >
+                        确认
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setPendingDeleteId(null);
+                        }}
+                        className={`rounded-full border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700 ${focusRing}`}
+                      >
+                        取消
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setPendingDeleteId(p.id);
+                      }}
+                      aria-label={`删除 ${p.name}`}
+                      className={`flex-none rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-600 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30 ${focusRing}`}
+                    >
+                      删除
+                    </button>
+                  ))}
+              </div>
             );
           })}
         </div>
@@ -440,6 +642,12 @@ export function LineupEditor({
                 tournamentId={match.tournamentId}
                 teamId={match.homeTeamId}
                 onPlayerAdded={(p) => setHome((prev) => [...prev, p])}
+                onPlayerRemoved={(id) => {
+                  setHome((prev) => prev.filter((p) => p.id !== id));
+                  setSelected(
+                    (prev) => new Set([...prev].filter((x) => x !== id)),
+                  );
+                }}
               />
               <PlayerGroup
                 title={`客队 · ${teamNames.away}`}
@@ -450,6 +658,12 @@ export function LineupEditor({
                 tournamentId={match.tournamentId}
                 teamId={match.awayTeamId}
                 onPlayerAdded={(p) => setAway((prev) => [...prev, p])}
+                onPlayerRemoved={(id) => {
+                  setAway((prev) => prev.filter((p) => p.id !== id));
+                  setSelected(
+                    (prev) => new Set([...prev].filter((x) => x !== id)),
+                  );
+                }}
               />
             </div>
             <div className="flex gap-2.5 border-t border-slate-200 px-5 py-4 dark:border-slate-800">

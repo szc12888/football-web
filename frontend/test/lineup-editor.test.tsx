@@ -369,4 +369,157 @@ describe("LineupEditor 添加球员（017c）", () => {
       }),
     );
   });
+
+  test("姓名搜索出已有档案，选档案提交带 playerId（复用）", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes("/api/players?q=")) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              data: [
+                {
+                  id: 555,
+                  name: "梅西",
+                  summary: [
+                    {
+                      tournamentName: "2026 世界杯",
+                      teamName: "Argentina",
+                      number: 10,
+                      position: "FW",
+                    },
+                  ],
+                },
+              ],
+            }),
+          } as unknown as Response);
+        }
+        if (init?.method === "POST") {
+          return Promise.resolve({
+            ok: true,
+            status: 201,
+            json: async () => ({
+              data: makePlayer(555, 1, "梅西", "FW", 10),
+            }),
+          } as unknown as Response);
+        }
+        if (url.endsWith("/api/matches/1/lineup")) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              data: { starters: [], matchStatus: "scheduled" },
+            }),
+          } as unknown as Response);
+        }
+        if (url === "/api/teams/1" || url === "/api/teams/2") {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              data: teamDetail(url === "/api/teams/1" ? 1 : 2, []),
+            }),
+          } as unknown as Response);
+        }
+        return Promise.resolve({
+          ok: false,
+          status: 404,
+          json: async () => ({}),
+        } as unknown as Response);
+      },
+    );
+    render(
+      <LineupEditor match={makeMatch()} onClose={vi.fn()} onSaved={vi.fn()} />,
+    );
+    const addButtons = await screen.findAllByRole("button", {
+      name: "+ 添加球员",
+    });
+    await userEvent.click(addButtons[0]);
+
+    await userEvent.type(screen.getByLabelText("球员姓名"), "梅西");
+    const option = await screen.findByRole("option", { name: /梅西/ });
+    await userEvent.click(option);
+    await userEvent.type(screen.getByLabelText("号码"), "10");
+    await userEvent.click(screen.getByRole("button", { name: "添加球员" }));
+
+    const postCall = vi
+      .mocked(globalThis.fetch)
+      .mock.calls.find(([, init]) => init?.method === "POST");
+    expect(JSON.parse(String(postCall?.[1]?.body))).toEqual(
+      expect.objectContaining({
+        tournamentId: 1,
+        teamId: 1,
+        name: "梅西",
+        playerId: 555,
+      }),
+    );
+    expect(
+      await screen.findByRole("checkbox", { name: "选择 梅西" }),
+    ).toBeInTheDocument();
+  });
+
+  test("删除球员：行内确认后 DELETE cascade 并从名单移除", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (init?.method === "DELETE") {
+          return Promise.resolve({
+            ok: true,
+            status: 204,
+            json: async () => ({}),
+          } as unknown as Response);
+        }
+        if (url.endsWith("/api/matches/1/lineup")) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              data: { starters: [], matchStatus: "scheduled" },
+            }),
+          } as unknown as Response);
+        }
+        if (url === "/api/teams/1") {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({ data: teamDetail(1, homePlayers) }),
+          } as unknown as Response);
+        }
+        if (url === "/api/teams/2") {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({ data: teamDetail(2, awayPlayers) }),
+          } as unknown as Response);
+        }
+        return Promise.resolve({
+          ok: false,
+          status: 404,
+          json: async () => ({}),
+        } as unknown as Response);
+      },
+    );
+    render(
+      <LineupEditor match={makeMatch()} onClose={vi.fn()} onSaved={vi.fn()} />,
+    );
+
+    await screen.findByRole("checkbox", { name: "选择 主队球员1" });
+    await userEvent.click(
+      screen.getByRole("button", { name: "删除 主队球员1" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "确认" }));
+
+    const delCall = vi
+      .mocked(globalThis.fetch)
+      .mock.calls.find(([, init]) => init?.method === "DELETE");
+    expect(delCall?.[0]).toBe("/api/admin/players/101?cascade=1");
+    expect(
+      screen.queryByRole("checkbox", { name: "选择 主队球员1" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: "选择 主队球员2" }),
+    ).toBeInTheDocument();
+  });
 });
