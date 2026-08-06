@@ -82,4 +82,47 @@ describe("Header", () => {
     const { container } = render(<Header />);
     expect(container.querySelector(".animate-pulse")).toBeInTheDocument();
   });
+
+  test("015: admin 用户菜单显示「球队管理」入口", async () => {
+    const user = userEvent.setup();
+    vi.mocked(useUser).mockReturnValue({
+      user: {
+        id: 1,
+        username: "admin",
+        nickname: "管理员",
+        role: "admin",
+        isActive: true,
+        createdAt: "",
+        updatedAt: "",
+      },
+      loading: false,
+      refetch: vi.fn(),
+    });
+    render(<Header />);
+    await user.click(screen.getByText("管理员"));
+    const entry = screen.getByRole("button", { name: "球队管理" });
+    expect(entry).toBeInTheDocument();
+  });
+
+  test("015: 普通用户菜单不显示「球队管理」入口", async () => {
+    const user = userEvent.setup();
+    vi.mocked(useUser).mockReturnValue({
+      user: {
+        id: 2,
+        username: "alice",
+        nickname: "爱丽丝",
+        role: "user",
+        isActive: true,
+        createdAt: "",
+        updatedAt: "",
+      },
+      loading: false,
+      refetch: vi.fn(),
+    });
+    render(<Header />);
+    await user.click(screen.getByText("爱丽丝"));
+    expect(
+      screen.queryByRole("button", { name: "球队管理" }),
+    ).not.toBeInTheDocument();
+  });
 });
