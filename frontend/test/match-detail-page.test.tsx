@@ -177,7 +177,8 @@ describe("matches/[id] page", () => {
     const Page = (await import("@/app/matches/[id]/page")).default;
     render(await Page({ params: Promise.resolve({ id: "1" }) }));
     const card = screen.getAllByText("近期战绩")[0].closest("section")!;
-    const badges = Array.from(card.querySelectorAll("span")).filter((s) =>
+    // 战绩徽章现为可点击链接（跳转对应比赛详情）
+    const badges = Array.from(card.querySelectorAll("a")).filter((s) =>
       ["胜", "平", "负"].includes(s.textContent ?? ""),
     );
     expect(badges.map((b) => b.textContent)).toEqual(["负", "平", "胜"]);

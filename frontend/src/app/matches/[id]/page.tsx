@@ -10,9 +10,9 @@ import { CommentSection } from "@/components/CommentSection";
 import { formatKickoffAt } from "@/lib/format";
 import { focusRing } from "@/lib/focus-ring";
 
-type FormResult = "胜" | "平" | "负";
+type FormItem = { matchId: number; result: "胜" | "平" | "负" };
 
-function computeForm(teamId: number, matches: Match[]): FormResult[] {
+function computeForm(teamId: number, matches: Match[]): FormItem[] {
   return matches
     .filter((m) => m.status === "finished")
     .sort(
@@ -24,10 +24,12 @@ function computeForm(teamId: number, matches: Match[]): FormResult[] {
       const isHome = m.homeTeamId === teamId;
       const forGoals = isHome ? m.homeScore : m.awayScore;
       const againstGoals = isHome ? m.awayScore : m.homeScore;
-      if (forGoals === null || againstGoals === null) return "平" as const;
-      if (forGoals > againstGoals) return "胜" as const;
-      if (forGoals < againstGoals) return "负" as const;
-      return "平" as const;
+      let result: FormItem["result"] = "平";
+      if (forGoals !== null && againstGoals !== null) {
+        if (forGoals > againstGoals) result = "胜";
+        else if (forGoals < againstGoals) result = "负";
+      }
+      return { matchId: m.id, result };
     });
 }
 
@@ -37,10 +39,10 @@ function TeamCard({
   role,
 }: {
   team: TeamDetail;
-  form: FormResult[];
+  form: FormItem[];
   role: "主队" | "客队";
 }) {
-  const formClass: Record<FormResult, string> = {
+  const formClass: Record<FormItem["result"], string> = {
     胜: "bg-emerald-600 text-white",
     平: "bg-slate-500 text-white",
     负: "bg-rose-600 text-white",
@@ -121,13 +123,15 @@ function TeamCard({
                 暂无完赛记录
               </span>
             ) : (
-              form.slice(0, 3).map((r, i) => (
-                <span
-                  key={i}
-                  className={`flex h-[26px] w-[42px] items-center justify-center rounded-lg text-[13px] font-bold ${formClass[r]}`}
+              form.slice(0, 3).map((item) => (
+                <Link
+                  key={item.matchId}
+                  href={`/matches/${item.matchId}`}
+                  aria-label={`查看比赛 ${item.matchId} 详情`}
+                  className={`flex h-[26px] w-[42px] items-center justify-center rounded-lg text-[13px] font-bold transition-opacity hover:opacity-80 ${formClass[item.result]} ${focusRing}`}
                 >
-                  {r}
-                </span>
+                  {item.result}
+                </Link>
               ))
             )}
           </div>
