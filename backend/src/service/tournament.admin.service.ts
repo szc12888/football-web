@@ -116,6 +116,61 @@ export class TournamentAdminService {
     return this.listTournamentTeams(tournamentId);
   }
 
+  /**
+   * 删除赛事（admin）：事务内清理该赛事全部依赖
+   * （各比赛 match_lineups/predictions/comments/match_result_log/favorites →
+   * matches → tournament_players 关联行 → tournament_teams → tournaments）。
+   * **不影响任何球队/球员档案**（teams/players 全局保留）。404 TOURNAMENT_NOT_FOUND。
+   */
+  removeTournament(tournamentId: number): void {
+    this.tournamentService.findById(tournamentId);
+    const db = this.database.database;
+    db.exec("BEGIN");
+    let ok = false;
+    try {
+      db.prepare(
+        `DELETE FROM match_lineups WHERE match_id IN
+           (SELECT id FROM matches WHERE tournament_id = ?)`,
+      ).run(tournamentId);
+      db.prepare(
+        `DELETE FROM predictions WHERE match_id IN
+           (SELECT id FROM matches WHERE tournament_id = ?)`,
+      ).run(tournamentId);
+      db.prepare(
+        `DELETE FROM comments WHERE match_id IN
+           (SELECT id FROM matches WHERE tournament_id = ?)`,
+      ).run(tournamentId);
+      db.prepare(
+        `DELETE FROM match_result_log WHERE match_id IN
+           (SELECT id FROM matches WHERE tournament_id = ?)`,
+      ).run(tournamentId);
+      db.prepare(
+        `DELETE FROM favorites WHERE target_type = 'match' AND target_id IN
+           (SELECT id FROM matches WHERE tournament_id = ?)`,
+      ).run(tournamentId);
+      db.prepare("DELETE FROM matches WHERE tournament_id = ?").run(
+        tournamentId,
+      );
+      db.prepare("DELETE FROM tournament_players WHERE tournament_id = ?").run(
+        tournamentId,
+      );
+      db.prepare("DELETE FROM tournament_teams WHERE tournament_id = ?").run(
+        tournamentId,
+      );
+      db.prepare("DELETE FROM tournaments WHERE id = ?").run(tournamentId);
+      db.exec("COMMIT");
+      ok = true;
+    } finally {
+      if (!ok) {
+        try {
+          db.exec("ROLLBACK");
+        } catch {
+          // 无活动事务或已回滚，忽略
+        }
+      }
+    }
+  }
+
   private assertNameFree(name: string): void {
     const row = this.database.database
       .prepare("SELECT id FROM tournaments WHERE name = ?")

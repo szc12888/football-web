@@ -1,4 +1,12 @@
-import { Body, Controller, Inject, Param, Patch, Post } from "@midwayjs/core";
+import {
+  Body,
+  Controller,
+  Del,
+  Inject,
+  Param,
+  Patch,
+  Post,
+} from "@midwayjs/core";
 import { MatchService } from "../entity/match.service";
 import { MatchResultService } from "../service/match.result.service";
 import {
@@ -38,6 +46,15 @@ export class AdminMatchController {
     const input = parseResultInput(body);
     const match = this.matchResultService.applyResult(id, input, operator.id);
     return { data: match };
+  }
+
+  /** 删除比赛（admin）：清理该比赛全部依赖（首发/预测/评论/留痕/收藏），不影响球队球员。 */
+  @Del("/:id")
+  async remove(ctx: AuthedContext, @Param() params: { id: string }) {
+    requireRole(ctx, "admin");
+    this.matchAdminService.removeMatch(parseMatchId(params.id));
+    ctx.status = 204;
+    return null;
   }
 }
 

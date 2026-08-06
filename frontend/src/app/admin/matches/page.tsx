@@ -132,6 +132,31 @@ export default function AdminMatchesPage() {
     setEditAway(m.awayScore !== null ? String(m.awayScore) : "");
   };
 
+  const removeMatch = async (m: Match) => {
+    if (
+      !window.confirm(
+        `删除比赛 #${m.id}（${tname(m.homeTeamId)} vs ${tname(m.awayTeamId)}）？\n将同时清除该场比赛的首发、预测、评论与留痕，不影响球队和球员。`,
+      )
+    )
+      return;
+    try {
+      const res = await fetch(`/api/admin/matches/${m.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as {
+          error?: { message?: string } | null;
+        } | null;
+        showToast(body?.error?.message || "删除失败，请重试", "error");
+        return;
+      }
+      showToast("比赛已删除", "success");
+      fetchMatches(pagination.page, filter);
+    } catch {
+      showToast("网络错误，请重试", "error");
+    }
+  };
+
   const showToast = (msg: string, type: "success" | "error") => {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 2600);
@@ -306,6 +331,17 @@ export default function AdminMatchesPage() {
                       className={`rounded-full border border-emerald-600/40 px-3 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 dark:border-emerald-500/40 dark:text-emerald-400 dark:hover:bg-emerald-500/10 ${focusRing}`}
                     >
                       编辑首发
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void removeMatch(m);
+                      }}
+                      aria-label={`删除比赛 ${m.id}`}
+                      className={`rounded-full border border-rose-300 px-3 py-1 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-950/30 ${focusRing}`}
+                    >
+                      删除
                     </button>
                     <span className={`ml-auto ${badgeClass(m.status)}`}>
                       {STATUS_LABELS[m.status]}

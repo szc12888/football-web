@@ -8,7 +8,9 @@ import {
   invalidMatch,
   matchDuplicate,
   matchStageLocked,
+  notFound,
 } from "../utils/http-error";
+import { ERROR_CODES } from "../utils/http-error";
 
 export interface MatchCreateInput {
   tournamentId: number;
@@ -110,6 +112,45 @@ export class MatchAdminService {
       db.exec("COMMIT");
       ok = true;
       return this.matchService.findById(Number(r.lastInsertRowid));
+    } finally {
+      if (!ok) {
+        try {
+          db.exec("ROLLBACK");
+        } catch {
+          // 无活动事务或已回滚，忽略
+        }
+      }
+    }
+  }
+
+  /**
+   * 删除比赛（admin）：事务内清理该比赛全部依赖
+   * （match_lineups → predictions → comments → match_result_log → favorites →
+   * matches），不影响任何球队/球员档案。404 MATCH_NOT_FOUND。
+   */
+  removeMatch(matchId: number): void {
+    const match = this.matchService.findById(matchId);
+    void match;
+    const db = this.database.database;
+    db.exec("BEGIN");
+    let ok = false;
+    try {
+      db.prepare("DELETE FROM match_lineups WHERE match_id = ?").run(matchId);
+      db.prepare("DELETE FROM predictions WHERE match_id = ?").run(matchId);
+      db.prepare("DELETE FROM comments WHERE match_id = ?").run(matchId);
+      db.prepare("DELETE FROM match_result_log WHERE match_id = ?").run(
+        matchId,
+      );
+      db.prepare(
+        `DELETE FROM favorites WHERE target_type = 'match' AND target_id = ?`,
+      ).run(matchId);
+      const r = db.prepare("DELETE FROM matches WHERE id = ?").run(matchId);
+      if (r.changes === 0) {
+        db.exec("ROLLBACK");
+        throw notFound(ERROR_CODES.MATCH_NOT_FOUND, "比赛");
+      }
+      db.exec("COMMIT");
+      ok = true;
     } finally {
       if (!ok) {
         try {

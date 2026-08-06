@@ -80,6 +80,35 @@ export function ManageTeamsModal({
     });
   };
 
+  const handleDeleteTournament = async () => {
+    if (!active) return;
+    if (
+      !window.confirm(
+        `删除赛事「${active.name}」？\n将同时删除该赛事的全部比赛（含首发/预测/评论），不影响球队和球员档案。此操作不可恢复。`,
+      )
+    )
+      return;
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      const res = await fetch(`/api/admin/tournaments/${active.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as {
+          error?: { message?: string } | null;
+        } | null;
+        setSubmitError(body?.error?.message || "删除失败，请重试");
+        return;
+      }
+      onSaved();
+    } catch {
+      setSubmitError("网络错误，请重试");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const filtered = allTeams.filter((t) =>
     t.name.toLowerCase().includes(search.trim().toLowerCase()),
   );
@@ -248,6 +277,16 @@ export function ManageTeamsModal({
             <div className="flex gap-2.5 border-t border-slate-200 px-5 py-4 dark:border-slate-800">
               <button
                 type="button"
+                onClick={() => {
+                  if (active) void handleDeleteTournament();
+                }}
+                disabled={submitting || !active}
+                className={`rounded-full border border-rose-300 px-4 py-2.5 text-sm font-semibold text-rose-600 transition-colors hover:bg-rose-50 disabled:opacity-50 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-950/30 ${focusRing}`}
+              >
+                删除赛事
+              </button>
+              <button
+                type="button"
                 onClick={onClose}
                 className={`flex-1 rounded-full border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 ${focusRing}`}
               >
@@ -255,7 +294,7 @@ export function ManageTeamsModal({
               </button>
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !active}
                 className={`flex-1 rounded-full bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 ${focusRing}`}
               >
                 {submitting ? "保存中..." : "保存球队"}

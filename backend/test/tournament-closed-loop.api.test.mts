@@ -334,3 +334,194 @@ test("017b: AC-07 import matches stage enum and lock", async () => {
     stopServer();
   }
 });
+
+test("017c: delete match removes its data without touching teams/players", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+    const userCookie = await loginAs("alice", "alice12345");
+    // 401 / 403
+    assert.equal(
+      (await jsonFetch("/api/admin/matches/1", "DELETE", undefined)).status,
+      401,
+    );
+    assert.equal(
+      (await jsonFetch("/api/admin/matches/1", "DELETE", undefined, userCookie))
+        .status,
+      403,
+    );
+    // 建一场比赛 + 给它加评论/预测/首发，验证删除后全清
+    const created = await jsonFetch(
+      "/api/admin/matches",
+      "POST",
+      {
+        tournamentId: 1,
+        homeTeamId: 1,
+        awayTeamId: 2,
+        kickoffAt: "2032-01-01T10:00:00Z",
+        stage: "测试组",
+      },
+      adminCookie,
+    );
+    assert.equal(created.status, 201);
+    const mb = (await created.json()) as { data: { id: number } };
+    const mid = mb.data.id;
+    // 首发（红狼 11 人都在 tournament 1）
+    const players = (await (await fetch(`${baseUrl}/api/teams/1`)).json()).data;
+    const wolfGroup = players.players.find(
+      (g: { tournamentId: number }) => g.tournamentId === 1,
+    );
+    const pids = wolfGroup.players.slice(0, 3).map((p: { id: number }) => p.id);
+    const put = await jsonFetch(
+      `/api/admin/matches/${mid}/lineup`,
+      "PUT",
+      { starterPlayerIds: pids },
+      adminCookie,
+    );
+    assert.equal(put.status, 200);
+    // 评论（alice 登录）
+    const comment = await jsonFetch(
+      `/api/matches/${mid}/comments`,
+      "POST",
+      { content: "删除测试评论" },
+      userCookie,
+    );
+    assert.equal(comment.status, 201);
+    // 预测
+    const pred = await jsonFetch(
+      `/api/me/predictions/${mid}`,
+      "PUT",
+      { homeScore: 1, awayScore: 0 },
+      userCookie,
+    );
+    assert.equal(pred.status, 200);
+    // 收藏
+    const fav = await jsonFetch(
+      `/api/me/favorites/match/${mid}`,
+      "PUT",
+      undefined,
+      userCookie,
+    );
+    assert.equal(fav.status, 200);
+
+    // 删除比赛 → 204
+    const del = await jsonFetch(
+      `/api/admin/matches/${mid}`,
+      "DELETE",
+      undefined,
+      adminCookie,
+    );
+    assert.equal(del.status, 204);
+    // 比赛不存在 → 详情与评论端点 404
+    assert.equal((await fetch(`${baseUrl}/api/matches/${mid}`)).status, 404);
+    assert.equal(
+      (await fetch(`${baseUrl}/api/matches/${mid}/comments`)).status,
+      404,
+    );
+    // 球队/球员不受影响
+    const team = (await (await fetch(`${baseUrl}/api/teams/1`)).json()).data;
+    assert.ok(team.players.length >= 1);
+    // 删除不存在的比赛 → 404
+    assert.equal(
+      (
+        await jsonFetch(
+          `/api/admin/matches/99999`,
+          "DELETE",
+          undefined,
+          adminCookie,
+        )
+      ).status,
+      404,
+    );
+  } finally {
+    stopServer();
+  }
+});
+
+test("017c: delete tournament removes matches and links, keeps teams and players", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+    // 建赛事 + 管理球队 + 建比赛 + 建球员（挂该赛事）
+    const created = await jsonFetch(
+      "/api/admin/tournaments",
+      "POST",
+      { name: "017c 待删赛事" },
+      adminCookie,
+    );
+    const tb = (await created.json()) as { data: { id: number } };
+    const tid = tb.data.id;
+    await jsonFetch(
+      `/api/admin/tournaments/${tid}/teams`,
+      "PUT",
+      { teamIds: [1, 2] },
+      adminCookie,
+    );
+    const m = await jsonFetch(
+      "/api/admin/matches",
+      "POST",
+      {
+        tournamentId: tid,
+        homeTeamId: 1,
+        awayTeamId: 2,
+        kickoffAt: "2033-01-01T10:00:00Z",
+        stage: "组一",
+      },
+      adminCookie,
+    );
+    assert.equal(m.status, 201);
+    // 球员：新建档案 + 关联该赛事（红狼 1 号已被占，用 40 号）
+    const p = await jsonFetch(
+      "/api/admin/players",
+      "POST",
+      {
+        tournamentId: tid,
+        teamId: 1,
+        name: "017c球员",
+        position: "FW",
+        number: 40,
+      },
+      adminCookie,
+    );
+    assert.equal(p.status, 201);
+
+    // 删除赛事 → 204
+    const del = await jsonFetch(
+      `/api/admin/tournaments/${tid}`,
+      "DELETE",
+      undefined,
+      adminCookie,
+    );
+    assert.equal(del.status, 204);
+    // 赛事不存在；其比赛也删了（通过公开列表确认无该赛事比赛）
+    assert.equal(
+      (await fetch(`${baseUrl}/api/tournaments/${tid}`)).status,
+      404,
+    );
+    const matches = await (
+      await fetch(`${baseUrl}/api/matches?tournamentId=${tid}&pageSize=100`)
+    ).json();
+    assert.equal(matches.data.length, 0);
+    // 球队/球员档案保留（红狼还在；017c球员档案还在）
+    const team = (await (await fetch(`${baseUrl}/api/teams/1`)).json()).data;
+    assert.ok(team.name === "红狼");
+    const search = await (
+      await fetch(`${baseUrl}/api/players?q=${encodeURIComponent("017c球员")}`)
+    ).json();
+    assert.equal(search.data.length, 1, "球员档案保留");
+    // 删除不存在的赛事 → 404
+    assert.equal(
+      (
+        await jsonFetch(
+          `/api/admin/tournaments/99999`,
+          "DELETE",
+          undefined,
+          adminCookie,
+        )
+      ).status,
+      404,
+    );
+  } finally {
+    stopServer();
+  }
+});

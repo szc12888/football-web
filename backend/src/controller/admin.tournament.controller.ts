@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Del,
   Get,
   Inject,
   Param,
@@ -105,5 +106,14 @@ export class AdminTournamentController {
         parseTeamIds(body),
       ),
     };
+  }
+
+  /** 删除赛事（admin）：清理该赛事全部比赛数据与关联行，不影响球队/球员档案。 */
+  @Del("/:id")
+  async remove(ctx: AuthedContext, @Param("id") id: string) {
+    requireRole(ctx, "admin");
+    this.tournamentAdminService.removeTournament(parseId(id));
+    ctx.status = 204;
+    return null;
   }
 }
