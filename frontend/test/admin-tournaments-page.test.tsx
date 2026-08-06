@@ -14,6 +14,7 @@ vi.mock("@/lib/api.client", () => ({
 }));
 
 import { useUser } from "@/lib/auth-context";
+import { apiPatch } from "@/lib/api.client";
 import AdminTournamentsPage from "@/app/admin/matches/page";
 
 const mockedUseUser = vi.mocked(useUser);
@@ -123,5 +124,42 @@ describe("admin/matches 赛事列表（017b AC-09）", () => {
       expect(del?.[0]).toBe("/api/admin/tournaments/1");
     });
     confirmSpy.mockRestore();
+  });
+
+  test("修改赛事信息：打开编辑弹窗并提交 PATCH", async () => {
+    mockedUseUser.mockReturnValue(adminUser);
+    mockFetch();
+    vi.mocked(apiPatch).mockResolvedValue({
+      data: {
+        id: 1,
+        name: "示例超级杯·改名",
+        year: "2026",
+        country: "CN",
+        createdAt: "",
+      },
+    } as never);
+    render(<AdminTournamentsPage />);
+    await screen.findByText("示例超级杯");
+
+    const editButtons = screen.getAllByRole("button", {
+      name: "修改赛事信息",
+    });
+    await userEvent.click(editButtons[0]);
+
+    expect(
+      await screen.findByRole("heading", { name: "修改赛事信息" }),
+    ).toBeInTheDocument();
+    const nameInput = screen.getByLabelText("赛事名称") as HTMLInputElement;
+    expect(nameInput.value).toBe("示例超级杯");
+    await userEvent.clear(nameInput);
+    await userEvent.type(nameInput, "示例超级杯·改名");
+
+    await userEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() =>
+      expect(apiPatch).toHaveBeenCalledWith(
+        "/api/admin/tournaments/1",
+        expect.objectContaining({ name: "示例超级杯·改名" }),
+      ),
+    );
   });
 });

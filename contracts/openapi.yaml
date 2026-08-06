@@ -920,42 +920,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
   /api/admin/tournaments:
-    delete:
-      operationId: deleteTournament
-      summary: 删除赛事（admin）
-      description: |
-        事务内清理该赛事全部依赖（各比赛的首发/预测/评论/留痕/收藏 →
-        比赛 → tournament_players 关联行 → tournament_teams → 赛事本身）。
-        **不影响任何球队/球员档案**（teams/players 全局保留）。
-      security:
-        - cookieAuth: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        "204":
-          description: 删除成功
-        "401":
-          description: 未登录
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-        "403":
-          description: 非 admin
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-        "404":
-          description: 赛事不存在（TOURNAMENT_NOT_FOUND）
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
     post:
       operationId: createTournament
       summary: 创建赛事（admin）
@@ -1004,6 +968,104 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
         default:
           description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+  /api/admin/tournaments/{id}:
+    patch:
+      operationId: updateTournament
+      summary: 部分更新赛事（admin）
+      description: |
+        可更新 name/year/country（部分字段，至少一个）；改名与其他赛事撞名 →
+        409 TOURNAMENT_NAME_TAKEN；赛事不存在 → 404。
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TournamentCreateInput"
+      responses:
+        "200":
+          description: 更新后的赛事
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Tournament"
+        "400":
+          description: 参数错误（空 body / 字段非法）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "403":
+          description: 非 admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: 赛事不存在（TOURNAMENT_NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "409":
+          description: 改名撞名（TOURNAMENT_NAME_TAKEN）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+    delete:
+      operationId: deleteTournament
+      summary: 删除赛事（admin）
+      description: |
+        事务内清理该赛事全部依赖（各比赛的首发/预测/评论/留痕/收藏 →
+        比赛 → tournament_players 关联行 → tournament_teams → 赛事本身）。
+        **不影响任何球队/球员档案**（teams/players 全局保留）。
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: 删除成功
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "403":
+          description: 非 admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: 赛事不存在（TOURNAMENT_NOT_FOUND）
           content:
             application/json:
               schema:

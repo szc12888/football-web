@@ -525,3 +525,85 @@ test("017c: delete tournament removes matches and links, keeps teams and players
     stopServer();
   }
 });
+
+test("017c: patch tournament updates name/year/country", async () => {
+  await startServer();
+  try {
+    const adminCookie = await loginAs("admin", "admin12345");
+    const userCookie = await loginAs("alice", "alice12345");
+    const created = await jsonFetch(
+      "/api/admin/tournaments",
+      "POST",
+      { name: "017c 更新赛事" },
+      adminCookie,
+    );
+    const tb = (await created.json()) as { data: { id: number } };
+    const tid = tb.data.id;
+    // 401 / 403
+    assert.equal(
+      (
+        await jsonFetch(`/api/admin/tournaments/${tid}`, "PATCH", {
+          year: "2030",
+        })
+      ).status,
+      401,
+    );
+    assert.equal(
+      (
+        await jsonFetch(
+          `/api/admin/tournaments/${tid}`,
+          "PATCH",
+          { year: "2030" },
+          userCookie,
+        )
+      ).status,
+      403,
+    );
+    // 部分更新 → 200
+    const patched = await jsonFetch(
+      `/api/admin/tournaments/${tid}`,
+      "PATCH",
+      { year: "2030", country: "CN" },
+      adminCookie,
+    );
+    assert.equal(patched.status, 200);
+    const pb = (await patched.json()) as {
+      data: { year: string; country: string };
+    };
+    assert.equal(pb.data.year, "2030");
+    assert.equal(pb.data.country, "CN");
+    // 改名撞名 → 409
+    const clash = await jsonFetch(
+      `/api/admin/tournaments/${tid}`,
+      "PATCH",
+      { name: "示例超级杯" },
+      adminCookie,
+    );
+    assert.equal(clash.status, 409);
+    // 空 body → 400；不存在 → 404
+    assert.equal(
+      (
+        await jsonFetch(
+          `/api/admin/tournaments/${tid}`,
+          "PATCH",
+          {},
+          adminCookie,
+        )
+      ).status,
+      400,
+    );
+    assert.equal(
+      (
+        await jsonFetch(
+          `/api/admin/tournaments/99999`,
+          "PATCH",
+          { year: "2030" },
+          adminCookie,
+        )
+      ).status,
+      404,
+    );
+  } finally {
+    stopServer();
+  }
+});

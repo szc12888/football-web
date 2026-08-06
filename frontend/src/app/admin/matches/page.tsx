@@ -23,6 +23,7 @@ export default function AdminTournamentsPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [editing, setEditing] = useState<Tournament | null>(null);
   const [manageTeams, setManageTeams] = useState<Tournament | null>(null);
   const [toast, setToast] = useState<{
     msg: string;
@@ -177,6 +178,13 @@ export default function AdminTournamentsPage() {
               </Link>
               <button
                 type="button"
+                onClick={() => setEditing(t)}
+                className={`flex-none rounded-full border border-emerald-600/50 px-3 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 dark:border-emerald-500/40 dark:text-emerald-400 dark:hover:bg-emerald-500/10 ${focusRing}`}
+              >
+                修改赛事信息
+              </button>
+              <button
+                type="button"
                 onClick={() => setManageTeams(t)}
                 className={`flex-none rounded-full border border-emerald-600/40 px-3 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 dark:border-emerald-500/40 dark:text-emerald-400 dark:hover:bg-emerald-500/10 ${focusRing}`}
               >
@@ -200,6 +208,18 @@ export default function AdminTournamentsPage() {
           onCreated={(t) => {
             setCreateOpen(false);
             showToast(`赛事「${t.name}」已创建`, "success");
+            fetchTournaments(searchInput);
+          }}
+        />
+      )}
+
+      {editing && (
+        <TournamentFormModal
+          initial={editing}
+          onClose={() => setEditing(null)}
+          onCreated={(t) => {
+            setEditing(null);
+            showToast(`赛事信息已更新`, "success");
             fetchTournaments(searchInput);
           }}
         />

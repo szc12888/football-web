@@ -5,6 +5,7 @@ import {
   Get,
   Inject,
   Param,
+  Patch,
   Post,
   Put,
 } from "@midwayjs/core";
@@ -116,4 +117,38 @@ export class AdminTournamentController {
     ctx.status = 204;
     return null;
   }
+
+  /** 部分更新赛事（admin）：name/year/country；改名撞名 409。 */
+  @Patch("/:id")
+  async update(
+    ctx: AuthedContext,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    requireRole(ctx, "admin");
+    const input = parseTournamentUpdateInput(body);
+    return {
+      data: this.tournamentAdminService.updateTournament(parseId(id), input),
+    };
+  }
+}
+
+function parseTournamentUpdateInput(
+  body: unknown,
+): Partial<TournamentCreateInput> {
+  if (!body || typeof body !== "object") throw invalidQuery("请求体无效");
+  const b = body as Record<string, unknown>;
+  if (b.name === undefined && b.year === undefined && b.country === undefined)
+    throw invalidQuery("至少传一个字段");
+  const result: Partial<TournamentCreateInput> = {};
+  if (b.name !== undefined) result.name = parseName(b.name);
+  const year =
+    b.year === undefined ? undefined : parseOptionalString(b.year, "year", 100);
+  if (year !== undefined) result.year = year ?? undefined;
+  const country =
+    b.country === undefined
+      ? undefined
+      : parseOptionalString(b.country, "country", 100);
+  if (country !== undefined) result.country = country ?? undefined;
+  return result;
 }

@@ -32,6 +32,40 @@ export class TournamentAdminService {
     return this.tournamentService.findById(Number(r.lastInsertRowid));
   }
 
+  /** 部分更新赛事（名称/年份/国家）；改名撞名 409；404 TOURNAMENT_NOT_FOUND。 */
+  updateTournament(
+    id: number,
+    input: Partial<TournamentCreateInput>,
+  ): Tournament {
+    this.tournamentService.findById(id);
+    const db = this.database.database;
+    const sets: string[] = [];
+    const params: Array<string | null> = [];
+    if (input.name !== undefined) {
+      const other = db
+        .prepare("SELECT id FROM tournaments WHERE name = ? AND id <> ?")
+        .get(input.name, id);
+      if (other !== undefined) throw tournamentNameTaken();
+      sets.push("name = ?");
+      params.push(input.name);
+    }
+    if (input.year !== undefined) {
+      sets.push("year = ?");
+      params.push(input.year ?? "");
+    }
+    if (input.country !== undefined) {
+      sets.push("country = ?");
+      params.push(input.country ?? null);
+    }
+    if (sets.length > 0) {
+      db.prepare(`UPDATE tournaments SET ${sets.join(", ")} WHERE id = ?`).run(
+        ...params,
+        id,
+      );
+    }
+    return this.tournamentService.findById(id);
+  }
+
   /** 017b：该赛事已选球队（tournament_teams JOIN teams，按队名排序）。 */
   listTournamentTeams(tournamentId: number): Team[] {
     this.tournamentService.findById(tournamentId);
