@@ -36,6 +36,11 @@ export const ERROR_CODES = {
   MATCH_LINEUP_LOCKED: "MATCH_LINEUP_LOCKED",
   INVALID_LINEUP: "INVALID_LINEUP",
   PLAYER_NOT_IN_MATCH: "PLAYER_NOT_IN_MATCH",
+  TEAM_NAME_TAKEN: "TEAM_NAME_TAKEN",
+  TEAM_IN_USE: "TEAM_IN_USE",
+  PLAYER_NOT_FOUND: "PLAYER_NOT_FOUND",
+  PLAYER_NUMBER_TAKEN: "PLAYER_NUMBER_TAKEN",
+  PLAYER_IN_USE: "PLAYER_IN_USE",
 } as const;
 
 export function notFound(code: string, label: string): AppError {
@@ -159,5 +164,33 @@ export function playerNotInMatch(): AppError {
     ERROR_CODES.PLAYER_NOT_IN_MATCH,
     400,
     "球员不属于该场比赛的双方球队",
+  );
+}
+
+export function teamNameTaken(): AppError {
+  return new AppError(ERROR_CODES.TEAM_NAME_TAKEN, 409, "队名已存在");
+}
+
+export function teamInUse(): AppError {
+  return new AppError(
+    ERROR_CODES.TEAM_IN_USE,
+    409,
+    "球队被比赛或赛事引用，无法删除",
+  );
+}
+
+export function playerNumberTaken(): AppError {
+  return new AppError(
+    ERROR_CODES.PLAYER_NUMBER_TAKEN,
+    409,
+    "该球队已存在相同号码的球员",
+  );
+}
+
+export function playerInUse(): AppError {
+  return new AppError(
+    ERROR_CODES.PLAYER_IN_USE,
+    409,
+    "该球员存在于首发名单，确认后级联清除",
   );
 }

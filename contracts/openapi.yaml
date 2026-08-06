@@ -476,6 +476,343 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
+  /api/admin/teams:
+    post:
+      operationId: createTeam
+      summary: 创建球队（admin）
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamCreateInput"
+      responses:
+        "201":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Team"
+        "400":
+          description: 参数错误（name 空/超长、shortName/logoUrl 非法）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "403":
+          description: 非 admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "409":
+          description: 队名已存在（TEAM_NAME_TAKEN）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+  /api/admin/teams/{id}:
+    patch:
+      operationId: updateTeam
+      summary: 更新球队（admin，部分更新 name/shortName/logoUrl）
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamUpdateInput"
+      responses:
+        "200":
+          description: 更新后的球队
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Team"
+        "400":
+          description: 参数错误 / 空 body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "403":
+          description: 非 admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: 球队不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "409":
+          description: 改名撞名（TEAM_NAME_TAKEN）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+    delete:
+      operationId: removeTeam
+      summary: 删除球队（admin；被引用时拒绝，不级联）
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: 删除成功
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "403":
+          description: 非 admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: 球队不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "409":
+          description: 被 matches/tournament_teams 引用（TEAM_IN_USE）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+  /api/admin/players:
+    post:
+      operationId: createPlayer
+      summary: 创建球员（admin）
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayerCreateInput"
+      responses:
+        "201":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Player"
+        "400":
+          description: 参数错误（name 空/超长、position 非法、number 非 1-99 整数）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "403":
+          description: 非 admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: teamId 指向的球队不存在（TEAM_NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "409":
+          description: 同队号码冲突（PLAYER_NUMBER_TAKEN）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+  /api/admin/players/{id}:
+    patch:
+      operationId: updatePlayer
+      summary: 更新球员（admin，部分更新 name/position/number/isStarter；不接受换队）
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayerUpdateInput"
+      responses:
+        "200":
+          description: 更新后的球员
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Player"
+        "400":
+          description: 参数错误 / 空 body / 尝试变更 teamId
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "403":
+          description: 非 admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: 球员不存在（PLAYER_NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "409":
+          description: 号码冲突（PLAYER_NUMBER_TAKEN）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+    delete:
+      operationId: removePlayer
+      summary: 删除球员（admin；被首发引用时默认拒绝，cascade=1 级联清除首发引用）
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: cascade
+          in: query
+          required: false
+          description: 传 1/true 时级联清除该球员在 match_lineups 中的引用后再删除
+          schema:
+            type: string
+            enum: [1, true]
+      responses:
+        "204":
+          description: 删除成功
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "403":
+          description: 非 admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: 球员不存在（PLAYER_NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "409":
+          description: 被 match_lineups 引用且未级联（PLAYER_IN_USE）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
   /api/standings:
     get:
       operationId: getStandings
@@ -1459,7 +1796,7 @@ components:
           type: integer
     ErrorBody:
       type: object
-      description: 统一错误结构；错误码含 MATCH_NOT_FOUND、FAVORITE_TARGET_NOT_FOUND、PREDICTION_LOCKED、COMMENT_NOT_FOUND（404，评论不存在）、MATCH_LINEUP_LOCKED（409，首发已锁定）、INVALID_LINEUP / PLAYER_NOT_IN_MATCH（400，首发校验）等
+      description: 统一错误结构；错误码含 MATCH_NOT_FOUND、FAVORITE_TARGET_NOT_FOUND、PREDICTION_LOCKED、COMMENT_NOT_FOUND（404，评论不存在）、MATCH_LINEUP_LOCKED（409，首发已锁定）、INVALID_LINEUP / PLAYER_NOT_IN_MATCH（400，首发校验）、TEAM_NAME_TAKEN（409，队名已存在）、TEAM_IN_USE（409，球队被引用）、PLAYER_NOT_FOUND（404，球员不存在）、PLAYER_NUMBER_TAKEN（409，同队号码冲突）、PLAYER_IN_USE（409，球员被首发引用）等
       required: [error]
       properties:
         error:
@@ -1559,6 +1896,82 @@ components:
           type: integer
           minimum: 0
           maximum: 99
+    TeamCreateInput:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 服务端 trim 后校验 1-100 字符；同名创建 409
+        shortName:
+          type: string
+          minLength: 1
+          maxLength: 20
+          description: 缺省取 name
+        logoUrl:
+          type: [string, "null"]
+          maxLength: 500
+    TeamUpdateInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        shortName:
+          type: string
+          minLength: 1
+          maxLength: 20
+        logoUrl:
+          type: [string, "null"]
+          maxLength: 500
+    PlayerCreateInput:
+      type: object
+      required: [teamId, name, position, number]
+      additionalProperties: false
+      properties:
+        teamId:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        position:
+          $ref: "#/components/schemas/PlayerPosition"
+        number:
+          type: integer
+          minimum: 1
+          maximum: 99
+        isStarter:
+          type: boolean
+          default: false
+    PlayerUpdateInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        teamId:
+          type: integer
+          minimum: 1
+          description: 不接受换队——与现有 teamId 不同则 400 拒绝；相同则忽略
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        position:
+          $ref: "#/components/schemas/PlayerPosition"
+        number:
+          type: integer
+          minimum: 1
+          maximum: 99
+        isStarter:
+          type: boolean
     MatchResultLog:
       type: object
       required:
