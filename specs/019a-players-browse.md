@@ -35,11 +35,11 @@
 ## 业务规则
 
 - BR-01：全部公开（无需登录）。
-- BR-02：`GET /api/players` 分页——page/pageSize（上限 100、默认 20，对齐分页约定）；`q` 姓名模糊搜档案；响应 `{ data: PlayerSearchItem[], pagination }`，summary 强制完整（018 语义不变）。
-- BR-03：`GET /api/players/:id`——档案不存在 404 `PLAYER_NOT_FOUND`；返回档案 + 完整履历（含 photoUrl）。
-- BR-04：photo_url——create/update 时**可选**（019b 管理侧接入输入）；渲染时 PhotoAvatar 兜底首字母；不校验 URL 格式（坏图显示兜底——`onError` 隐藏图片回退首字母）。
-- BR-05：跳转——球员履历条目含 tournamentId/teamId（018 summary 已有）；球队详情页分组数据含 playerId（018 已有）；比赛详情页该场首发与名单数据含 playerId（014/018 已有）——前端仅加链接，后端无需新字段。
-- BR-06：Header 公开导航加"球员"（`/players`）。
+- BR-02：`GET /api/players` 分页——page/pageSize（上限 100、默认 20，对齐分页约定）；`q` 姓名模糊搜档案；响应 `{ data: PlayerSearchItem[], pagination }`，summary 强制完整（018 语义不变）。**排序（明确）**：列表按 `name ASC, id ASC`（字母稳定序）；**summary 内部按 `tournament_players.created_at DESC, id DESC`**（最近加入赛事在前）——列表与详情页履历排序一致，前端直接展示。**性能注明**：千级数据全表扫描可接受；`players.name` 暂不建索引（LIKE '%q%' 无法利用），未来量大再评估 FTS5。
+- BR-03：`GET /api/players/:id`——档案不存在 404 `PLAYER_NOT_FOUND`；返回档案 + 完整履历（含 photoUrl，履历排序同 BR-02）。
+- BR-04：photo_url——create/update 时**可选**（019b 管理侧接入输入）；**契约约定**：存 URL 字符串，**相对路径与绝对 URL 均可**（相对路径前端原样用于同源 img src，不做 BASE_URL 拼接）；不校验格式（坏图 `onError` 回退首字母）；仅存储不校验，**不做上传、无 XSS 面**（React img src 转义）。
+- BR-05：跳转——球员履历条目含 tournamentId/teamId（018 summary 已有）；球队详情页分组数据含 playerId（018 已有）；比赛详情页该场首发与名单数据含 playerId（014/018 已有）——前端仅加链接，后端无需新字段。**依赖确认**：`/tournaments/[id]`（002）与 `/teams/[id]`（006b）公开详情页均已存在，跳转目标就绪。
+- BR-06：Header 公开导航加"球员"（`/players`）；Header 为既有 flex 响应式布局，移动端自然换行/压缩，无需特殊处理。
 
 ## Contract 影响
 

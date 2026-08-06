@@ -14,13 +14,14 @@
 
 ## 范围
 
+- **`tournament_players` 表加 `id INTEGER PRIMARY KEY AUTOINCREMENT`**（018 建表无独立主键；SQLite 不能 ALTER 加 PK → 扩展 018 的 legacy 重建检测：tournament_players 无 id 列 → DROP 重建；UNIQUE(tournament_id, team_id, number) 保留）
 - `GET /api/admin/players`（admin，分页 + q 姓名搜索，返回档案 + summary + photoUrl）
-- `DELETE /api/admin/players/:id/links?tournamentId=&teamId=`（admin）：移除单条参赛关联，**档案保留**（020 起？——本 spec）；无该关联 404 `PLAYER_LINK_NOT_FOUND`
+- `DELETE /api/admin/player-links/:linkId`（admin）：按**关联行 id** 移除单条参赛关联，**档案保留**；404 `PLAYER_LINK_NOT_FOUND`——**不用 (player_id, tournament_id, team_id) 组合定位**（同一档案同赛事同队可有多条不同号码关联行，组合无法唯一定位）
 - 015 扩展：createPlayer/updatePlayer 支持 `photoUrl`（可选，不校验格式）；返回 Player 带 photoUrl
 - `/admin/players` 页（Header admin 菜单"球员管理"入口，与"球队管理"并列）：
-  - 列表：搜索（防抖）+ 分页 + PhotoAvatar + 姓名 + 关联数
+  - 列表：搜索（防抖）+ 分页 + PhotoAvatar + 姓名 + 关联数（N 项参赛）+ 四态
   - 行操作：**新增档案**（独立按钮，表单：姓名/照片/可选首次关联）/ **编辑**（姓名/照片）/ **参赛关联**（弹窗）/ **删除**（确认 + cascade=1 说明）
-  - 参赛关联弹窗：当前关联列表（赛事·队伍 #号码 位置 首发徽章，可跳转）+ 添加关联（赛事下拉 + 队伍下拉 + 号码/位置/首发 → createPlayer 带 playerId）+ 每行移除（确认 → DELETE links）
+  - 参赛关联弹窗：当前关联列表（linkId + 赛事·队伍 #号码 位置 首发徽章，赛事/队伍可跳转）+ 添加关联（赛事下拉 → **队伍下拉仅加载该赛事 tournament_teams**（复用 `GET /api/admin/tournaments/:id/teams`；无球队显示"该赛事暂无球队，请先管理赛事球队"）→ 号码/位置/首发 → createPlayer 带 playerId）+ 每行移除（确认 → DELETE player-links/:linkId）
 - `/admin/teams` 球队页球员表单加"照片链接"输入（与独立页共用 015 端点）
 - OpenAPI + 契约测试 + 组件测试
 
@@ -36,10 +37,11 @@
 - BR-02：`GET /api/admin/players`——page/pageSize（上限 100/默认 20）+ q；响应 `{ data, pagination }`；每条含 id/name/photoUrl/summary（完整）。
 - BR-03：**新增档案**——复用 015 createPlayer 的"不传 playerId"路径（建档案 + 可选首次关联）；已有同名允许（018 规则：表单 combobox 场景由人判断，管理页直接新建）。
 - BR-04：**编辑**——复用 015 updatePlayer（name/photoUrl/number/position/isStarter；拒绝 tournamentId/teamId 变更）。
-- BR-05：**移除关联**——`DELETE /api/admin/players/:id/links?tournamentId=&teamId=`：校验档案存在（404 `PLAYER_NOT_FOUND`）+ 关联行存在（404 `PLAYER_LINK_NOT_FOUND`）→ 删除关联行（match_lineups 引用**不**受影响——首发引用的是 player_id，与关联行无关；**若该档案在移除后无任何关联行，档案保留**）；204。
-- BR-06：**添加关联**——复用 015 createPlayer 带 playerId；号码冲突 409 `PLAYER_NUMBER_TAKEN`。
+- BR-05：**移除关联**——`DELETE /api/admin/player-links/:linkId`：关联行不存在 404 `PLAYER_LINK_NOT_FOUND` → 删除关联行（match_lineups 引用**不**受影响——首发引用的是 player_id，与关联行独立；**移除后档案无关联行也保留**）；204。
+- BR-06：**添加关联**——复用 015 createPlayer 带 playerId；号码冲突 409 `PLAYER_NUMBER_TAKEN`；**前端队伍下拉按所选赛事过滤**（仅该赛事 tournament_teams，防选入未参赛队伍；赛事无球队时提示先管理赛事球队）。
 - BR-07：**删除档案**——复用 015 removePlayer（默认 409 `PLAYER_IN_USE`；`?cascade=1` 事务清 match_lineups + 关联行 + 档案）。
-- BR-08：photoUrl 可选、不校验格式；渲染用 019a PhotoAvatar 兜底。
+- BR-08：photoUrl 可选、不校验格式（契约同 019a BR-04：相对/绝对 URL 均可，仅存储不校验，无上传无 XSS 面）；渲染用 019a PhotoAvatar 兜底。
+- BR-09：列表"关联数"仅显示数字（N 项参赛），**不做悬浮摘要**（详情在参赛关联弹窗内，YAGNI）。
 
 ## Contract 影响
 
@@ -53,7 +55,7 @@
 - **AC-02**：新增档案（含照片链接）→ 201；列表可见；无关联也能搜到。
 - **AC-03**：编辑姓名/照片 → 200 反映。
 - **AC-04**：添加关联（带 playerId）→ 201；号码冲突 409。
-- **AC-05**：移除关联 → 204；该档案无关联后仍可在列表搜到（档案保留）；不存在的关联 404 `PLAYER_LINK_NOT_FOUND`。
+- **AC-05**：移除关联（`DELETE /api/admin/player-links/:linkId`）→ 204；该档案无关联后仍可在列表搜到（档案保留）；不存在的关联 404 `PLAYER_LINK_NOT_FOUND`。
 - **AC-06**：删除档案 → 默认 409，cascade=1 204（级联清首发+关联+档案）。
 - **AC-07**：前端——/admin/players 列表（搜索/分页/四态）、新增/编辑表单（含照片链接）、参赛关联弹窗（添加/移除/跳转）、Header admin 菜单"球员管理"入口；/admin/teams 球员表单含照片输入。
 
