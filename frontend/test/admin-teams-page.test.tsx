@@ -319,6 +319,46 @@ describe("admin/teams 球员 CRUD（015 AC-06..AC-08）", () => {
     expect(await screen.findByText("已添加球员")).toBeInTheDocument();
   });
 
+  test("019b: 添加球员填照片链接：POST body 含 photoUrl", async () => {
+    mockedApiPost.mockResolvedValue({
+      data: player(103, 1, "王五"),
+    });
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(screen.getByRole("button", { name: "查看 红狼 球员" }));
+    await screen.findByText("张三");
+
+    await user.click(screen.getByRole("button", { name: "添加球员" }));
+    await user.selectOptions(screen.getByLabelText("参赛赛事"), "1");
+    await user.type(screen.getByLabelText("姓名"), "王五");
+    await screen.findByRole("button", {
+      name: /新增球员（创建新档案）/,
+    });
+    await user.click(
+      screen.getByRole("button", { name: /新增球员（创建新档案）/ }),
+    );
+    await user.type(
+      screen.getByLabelText("照片链接"),
+      "https://example.com/wangwu.jpg",
+    );
+    await user.selectOptions(screen.getByLabelText("位置"), "FW");
+    await user.type(screen.getByLabelText("号码"), "9");
+    await user.click(screen.getByRole("button", { name: "创建球员" }));
+
+    await waitFor(() => expect(mockedApiPost).toHaveBeenCalledTimes(1));
+    const posted = mockedApiPost.mock.calls[0][1] as Record<string, unknown>;
+    expect(posted).toMatchObject({
+      tournamentId: 1,
+      teamId: 1,
+      name: "王五",
+      position: "FW",
+      number: 9,
+      isStarter: false,
+      photoUrl: "https://example.com/wangwu.jpg",
+    });
+    expect(await screen.findByText("已添加球员")).toBeInTheDocument();
+  });
+
   test("combobox：输入名字列出同名档案 + 参赛摘要（AC-11）", async () => {
     mockedApiPost.mockResolvedValue({ data: player(103, 1, "张三") });
     const user = userEvent.setup();

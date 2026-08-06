@@ -105,6 +105,15 @@ export function Header() {
                       </button>
                       <button
                         onClick={() => {
+                          router.push("/admin/players");
+                          setMenuOpen(false);
+                        }}
+                        className={`block w-full px-4 py-2 text-left text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700 ${focusRing}`}
+                      >
+                        球员管理
+                      </button>
+                      <button
+                        onClick={() => {
                           router.push("/admin/import");
                           setMenuOpen(false);
                         }}

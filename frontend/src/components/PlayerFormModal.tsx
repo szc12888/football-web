@@ -34,12 +34,13 @@ export function PlayerFormModal({
   teamName?: string;
   initial: Pick<
     Player,
-    "id" | "teamId" | "name" | "position" | "number" | "isStarter"
+    "id" | "teamId" | "name" | "position" | "number" | "isStarter" | "photoUrl"
   > | null;
   onClose: () => void;
   onSaved: (player: Player) => void;
 }) {
   const [name, setName] = useState(initial?.name ?? "");
+  const [photoUrl, setPhotoUrl] = useState(initial?.photoUrl ?? "");
   const [position, setPosition] = useState<PlayerPosition>(
     initial?.position ?? "MF",
   );
@@ -129,6 +130,7 @@ export function PlayerFormModal({
     setError("");
     try {
       let body: { data: Player };
+      const photo = photoUrl.trim();
       if (initial) {
         body = await apiPatch<{ data: Player }>(
           `/api/admin/players/${initial.id}`,
@@ -137,6 +139,7 @@ export function PlayerFormModal({
             position,
             number: num,
             isStarter,
+            ...(photo ? { photoUrl: photo } : {}),
           },
         );
       } else {
@@ -147,6 +150,7 @@ export function PlayerFormModal({
           position,
           number: num,
           isStarter,
+          ...(photo ? { photoUrl: photo } : {}),
           ...(selectedArchive ? { playerId: selectedArchive.id } : {}),
         });
       }
@@ -322,6 +326,21 @@ export function PlayerFormModal({
                   </button>
                 </div>
               )}
+            </div>
+            <div>
+              <label
+                htmlFor="player-photo-url"
+                className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                照片链接
+              </label>
+              <input
+                id="player-photo-url"
+                value={photoUrl}
+                onChange={(e) => setPhotoUrl(e.target.value)}
+                placeholder="https://...（可选）"
+                className={`${inputClass} ${focusRing}`}
+              />
             </div>
             <div>
               <label

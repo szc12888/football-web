@@ -155,6 +155,24 @@ export interface PlayerSearchItem {
   summary: PlayerSummaryEntry[];
 }
 
+/** 019b 档案参赛摘要条目（admin）：含关联行 id，可单独移除 */
+export interface AdminPlayerSummaryEntry extends PlayerSummaryEntry {
+  linkId: number;
+}
+
+/** GET /api/admin/players 列表项：全局档案 + 完整参赛摘要 */
+export interface AdminPlayerArchive {
+  id: number;
+  name: string;
+  photoUrl?: string | null;
+  summary: AdminPlayerSummaryEntry[];
+}
+
+export interface PagedAdminPlayers {
+  data: AdminPlayerArchive[];
+  pagination: Pagination;
+}
+
 export interface MatchLineup {
   starters: Player[];
   matchStatus: MatchStatus;
