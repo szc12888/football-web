@@ -51,11 +51,11 @@
 
 ## 验证映射
 
-| AC        | 验证方式            | 命令或可复现步骤                                         | 结果 / 证据 |
-| --------- | ------------------- | -------------------------------------------------------- | ----------- |
-| AC-01..06 | API / Contract Test | `npm run test --workspace backend`（create-match.api.test.mts） | 待实现 |
-| AC-07     | 前端组件测试        | `npm run test --workspace frontend`（admin-match 新建用例） | 待实现      |
-| 全量      | npm run check       | lint + format + test + build                             | 待实现      |
+| AC        | 验证方式            | 命令或可复现步骤                                                | 结果 / 证据 |
+| --------- | ------------------- | --------------------------------------------------------------- | ----------- |
+| AC-01..06 | API / Contract Test | `npm run test --workspace backend`（create-match.api.test.mts） | 待实现      |
+| AC-07     | 前端组件测试        | `npm run test --workspace frontend`（admin-match 新建用例）     | 待实现      |
+| 全量      | npm run check       | lint + format + test + build                                    | 待实现      |
 
 ## 验收记录
 

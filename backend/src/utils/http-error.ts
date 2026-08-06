@@ -42,6 +42,9 @@ export const ERROR_CODES = {
   PLAYER_NUMBER_TAKEN: "PLAYER_NUMBER_TAKEN",
   PLAYER_IN_USE: "PLAYER_IN_USE",
   INVALID_IMPORT: "INVALID_IMPORT",
+  TOURNAMENT_NAME_TAKEN: "TOURNAMENT_NAME_TAKEN",
+  MATCH_DUPLICATE: "MATCH_DUPLICATE",
+  INVALID_MATCH: "INVALID_MATCH",
 } as const;
 
 export function notFound(code: string, label: string): AppError {
@@ -194,4 +197,20 @@ export function playerInUse(): AppError {
     409,
     "该球员存在于首发名单，确认后级联清除",
   );
+}
+
+export function tournamentNameTaken(): AppError {
+  return new AppError(ERROR_CODES.TOURNAMENT_NAME_TAKEN, 409, "赛事名已存在");
+}
+
+export function matchDuplicate(): AppError {
+  return new AppError(
+    ERROR_CODES.MATCH_DUPLICATE,
+    409,
+    "相同赛事/主队/客队/开赛时间的比赛已存在",
+  );
+}
+
+export function invalidMatch(message: string): AppError {
+  return new AppError(ERROR_CODES.INVALID_MATCH, 400, message);
 }

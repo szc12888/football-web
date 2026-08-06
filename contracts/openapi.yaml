@@ -411,6 +411,69 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
+  /api/admin/matches:
+    post:
+      operationId: createMatch
+      summary: 新建比赛（admin；scheduled 起步，自动关联赛事球队）
+      description: |
+        status 固定 scheduled（body 传 status 且非 scheduled → 400 INVALID_MATCH）。
+        同 (tournamentId, homeTeamId, awayTeamId, kickoffAt) 已存在 → 409 MATCH_DUPLICATE。
+        创建成功自动 INSERT OR IGNORE 两队进 tournament_teams（积分榜读时计算依赖）。
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MatchCreateInput"
+      responses:
+        "201":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Match"
+        "400":
+          description: 参数错误 / 主客同队 / kickoffAt 非法 / status 非 scheduled（INVALID_MATCH）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "403":
+          description: 非 admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: tournamentId 或球队不存在（TOURNAMENT_NOT_FOUND / TEAM_NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "409":
+          description: 相同赛事/主队/客队/开赛时间已存在（MATCH_DUPLICATE）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
   /api/admin/matches/{id}:
     patch:
       operationId: updateMatchResult
@@ -803,6 +866,59 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
         "409":
           description: 被 match_lineups 引用且未级联（PLAYER_IN_USE）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        default:
+          description: 错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+  /api/admin/tournaments:
+    post:
+      operationId: createTournament
+      summary: 创建赛事（admin）
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TournamentCreateInput"
+      responses:
+        "201":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Tournament"
+        "400":
+          description: 参数错误（name 空/超长、year/country 非法）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "403":
+          description: 非 admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "409":
+          description: 赛事名已存在（TOURNAMENT_NAME_TAKEN）
           content:
             application/json:
               schema:
@@ -1864,7 +1980,7 @@ components:
           type: integer
     ErrorBody:
       type: object
-      description: 统一错误结构；错误码含 MATCH_NOT_FOUND、FAVORITE_TARGET_NOT_FOUND、PREDICTION_LOCKED、COMMENT_NOT_FOUND（404，评论不存在）、MATCH_LINEUP_LOCKED（409，首发已锁定）、INVALID_LINEUP / PLAYER_NOT_IN_MATCH（400，首发校验）、TEAM_NAME_TAKEN（409，队名已存在）、TEAM_IN_USE（409，球队被引用）、PLAYER_NOT_FOUND（404，球员不存在）、PLAYER_NUMBER_TAKEN（409，同队号码冲突）、PLAYER_IN_USE（409，球员被首发引用）、INVALID_IMPORT（400，导入记录校验失败，错误清单见 ImportErrorBody）等
+      description: 统一错误结构；错误码含 MATCH_NOT_FOUND、FAVORITE_TARGET_NOT_FOUND、PREDICTION_LOCKED、COMMENT_NOT_FOUND（404，评论不存在）、MATCH_LINEUP_LOCKED（409，首发已锁定）、INVALID_LINEUP / PLAYER_NOT_IN_MATCH（400，首发校验）、TEAM_NAME_TAKEN（409，队名已存在）、TEAM_IN_USE（409，球队被引用）、PLAYER_NOT_FOUND（404，球员不存在）、PLAYER_NUMBER_TAKEN（409，同队号码冲突）、PLAYER_IN_USE（409，球员被首发引用）、INVALID_IMPORT（400，导入记录校验失败，错误清单见 ImportErrorBody）、TOURNAMENT_NAME_TAKEN（409，赛事名已存在）、MATCH_DUPLICATE（409，相同赛事/主队/客队/开赛时间已存在）、INVALID_MATCH（400，新建比赛校验失败：主客同队/kickoffAt 非法/status 非 scheduled）等
       required: [error]
       properties:
         error:
@@ -1964,6 +2080,54 @@ components:
           type: integer
           minimum: 0
           maximum: 99
+    TournamentCreateInput:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: 服务端 trim 后校验 1-100 字符；同名创建 409
+        year:
+          type: string
+          minLength: 1
+          maxLength: 100
+        country:
+          type: string
+          minLength: 1
+          maxLength: 100
+    MatchCreateInput:
+      type: object
+      required: [tournamentId, homeTeamId, awayTeamId, kickoffAt]
+      additionalProperties: false
+      properties:
+        tournamentId:
+          type: integer
+          minimum: 1
+          description: 赛事必须存在，否则 404 TOURNAMENT_NOT_FOUND
+        homeTeamId:
+          type: integer
+          minimum: 1
+          description: 球队必须存在，否则 404 TEAM_NOT_FOUND
+        awayTeamId:
+          type: integer
+          minimum: 1
+          description: 不能与 homeTeamId 相同，否则 400 INVALID_MATCH
+        kickoffAt:
+          type: string
+          format: date-time
+          description: 合法 ISO 时间，否则 400 INVALID_MATCH
+        status:
+          $ref: "#/components/schemas/MatchStatus"
+          description: 仅允许 scheduled；传其他值 → 400 INVALID_MATCH
+        stage:
+          type: string
+          maxLength: 100
+        round:
+          type: string
+          maxLength: 100
     TeamCreateInput:
       type: object
       required: [name]
