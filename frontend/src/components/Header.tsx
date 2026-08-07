@@ -13,7 +13,13 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
+    try {
+      const res = await fetch("/api/auth/logout", { method: "POST" });
+      if (!res.ok) throw new Error();
+    } catch {
+      alert("退出登录失败，请重试");
+      return;
+    }
     refetch();
     router.push("/");
   };

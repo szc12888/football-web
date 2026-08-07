@@ -74,18 +74,24 @@ export function MatchListSection({
 
   useEffect(() => {
     if (!tournamentId) return;
-    fetch(`/api/tournaments/stages?tournamentId=${tournamentId}`)
+    const controller = new AbortController();
+    fetch(`/api/tournaments/stages?tournamentId=${tournamentId}`, {
+      signal: controller.signal,
+    })
       .then((r) => (r.ok ? r.json() : null))
       .then((b: { data: string[] } | null) => {
         if (b) setStages(b.data);
       })
       .catch(() => {});
-    fetch(`/api/tournaments/${tournamentId}/teams?pageSize=100`)
+    fetch(`/api/tournaments/${tournamentId}/teams?pageSize=100`, {
+      signal: controller.signal,
+    })
       .then((r) => (r.ok ? r.json() : null))
       .then((b: { data: Team[] } | null) => {
         if (b) setTournamentTeams(b.data);
       })
       .catch(() => {});
+    return () => controller.abort();
   }, [tournamentId]);
 
   // 搜索防抖：输入停顿 300ms 后写入 URL（触发重新请求）
@@ -138,7 +144,7 @@ export function MatchListSection({
   useEffect(() => {
     const controller = new AbortController();
     dispatch({ type: "load" });
-    apiGet<MatchListResponse>(url)
+    apiGet<MatchListResponse>(url, { signal: controller.signal })
       .then(async (res) => {
         const teamIds = new Set<number>();
         for (const m of res.data) {
@@ -148,7 +154,9 @@ export function MatchListSection({
         const teams: Record<number, Team> = {};
         await Promise.all(
           [...teamIds].map(async (id) => {
-            const t = await apiGet<{ data: Team }>(`/api/teams/${id}`);
+            const t = await apiGet<{ data: Team }>(`/api/teams/${id}`, {
+              signal: controller.signal,
+            });
             teams[id] = t.data;
           }),
         );

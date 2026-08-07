@@ -28,7 +28,7 @@ export function MatchStatusFilter({
             key={opt.label}
             className={`cursor-pointer rounded-full px-3 py-1 text-sm ${
               current === opt.value
-                ? "bg-blue-700 text-white dark:bg-emerald-600"
+                ? "bg-emerald-600 text-white dark:bg-emerald-600"
                 : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
             } ${focusRing}`}
           >

@@ -1,8 +1,11 @@
 import "client-only";
 import { ApiError } from "./api-error";
 
-export async function apiGet<T>(path: string): Promise<T> {
-  const res = await fetch(path, { cache: "no-store" });
+export async function apiGet<T>(
+  path: string,
+  options?: { signal?: AbortSignal },
+): Promise<T> {
+  const res = await fetch(path, { cache: "no-store", signal: options?.signal });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new ApiError(

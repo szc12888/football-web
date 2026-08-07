@@ -39,8 +39,9 @@ const TH_SUB =
 export default function StandingsPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const [tid, setTid] = useState(searchParams.get("tournamentId") ?? "1");
-  const [stg, setStg] = useState(searchParams.get("stage") ?? "Group A");
+  // URL 为唯一事实源：select 显示值直接派生自 searchParams，后退/前进/直接访问均一致
+  const tid = searchParams.get("tournamentId") ?? "1";
+  const stg = searchParams.get("stage") ?? "Group A";
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [stages, setStages] = useState<string[]>([]);
   const [data, setData] = useState<StandingsRow[]>([]);
@@ -126,7 +127,6 @@ export default function StandingsPage() {
             value={tid}
             onChange={(e) => {
               const v = e.target.value;
-              setTid(v);
               router.push(`/standings?tournamentId=${v}&stage=${stg}`);
             }}
             className={selectClass}
@@ -146,7 +146,6 @@ export default function StandingsPage() {
             value={stg}
             onChange={(e) => {
               const v = e.target.value;
-              setStg(v);
               router.push(
                 `/standings?tournamentId=${tid}&stage=${encodeURIComponent(v)}`,
               );

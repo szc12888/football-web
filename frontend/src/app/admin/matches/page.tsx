@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/lib/auth-context";
@@ -29,6 +29,10 @@ export default function AdminTournamentsPage() {
     msg: string;
     type: "success" | "error";
   } | null>(null);
+  // 首帧标记：挂载时 fetchTournaments 已由上方 effect 触发，防抖 effect 首帧跳过避免重复请求
+  const firstRenderRef = useRef(true);
+  // 竞态防护：递增序号标记最新请求（latest-wins）
+  const reqSeqRef = useRef(0);
 
   useEffect(() => {
     if (!userLoading && (!user || user.role !== "admin")) router.push("/");
@@ -40,6 +44,8 @@ export default function AdminTournamentsPage() {
   };
 
   const fetchTournaments = useCallback(async (q: string) => {
+    // 竞态防护：latest-wins，快速输入搜索时丢弃过期响应
+    const seq = ++reqSeqRef.current;
     setLoading(true);
     setLoadError("");
     try {
@@ -48,11 +54,13 @@ export default function AdminTournamentsPage() {
       const res = await fetch(`/api/tournaments?${params}`);
       if (!res.ok) throw new Error();
       const body = (await res.json()) as { data: Tournament[] };
+      if (seq !== reqSeqRef.current) return;
       setTournaments(body.data);
     } catch {
+      if (seq !== reqSeqRef.current) return;
       setLoadError("加载赛事失败");
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) setLoading(false);
     }
   }, []);
 
@@ -63,6 +71,10 @@ export default function AdminTournamentsPage() {
 
   // 防抖搜索
   useEffect(() => {
+    if (firstRenderRef.current) {
+      firstRenderRef.current = false;
+      return;
+    }
     const timer = setTimeout(() => {
       void fetchTournaments(searchInput);
     }, 300);

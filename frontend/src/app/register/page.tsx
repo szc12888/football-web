@@ -84,10 +84,10 @@ export default function RegisterPage() {
             {error && (
               <div
                 role="alert"
-                className="mb-6 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 transition-colors dark:border-red-800 dark:bg-red-950/30"
+                className="mb-6 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 transition-colors dark:border-rose-800 dark:bg-rose-950/30"
               >
                 <svg
-                  className="mt-0.5 h-5 w-5 shrink-0 text-red-600 dark:text-red-400"
+                  className="mt-0.5 h-5 w-5 shrink-0 text-rose-500 dark:text-rose-400"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -97,7 +97,7 @@ export default function RegisterPage() {
                   <line x1="12" y1="8" x2="12" y2="12" />
                   <line x1="12" y1="16" x2="12.01" y2="16" />
                 </svg>
-                <p className="text-sm text-red-700 dark:text-red-300">
+                <p className="text-sm text-rose-800 dark:text-rose-300">
                   {error}
                 </p>
               </div>

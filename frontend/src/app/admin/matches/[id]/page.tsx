@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useUser } from "@/lib/auth-context";
@@ -82,6 +82,10 @@ export default function AdminTournamentMatchesPage() {
     msg: string;
     type: "success" | "error";
   } | null>(null);
+  // 首帧标记：挂载时 fetchMatches 已由 [tournamentId] effect 触发，本 effect 首帧跳过避免重复请求
+  const firstRenderRef = useRef(true);
+  // 竞态防护：递增序号标记最新请求（latest-wins）
+  const reqSeqRef = useRef(0);
 
   useEffect(() => {
     if (!userLoading && (!user || user.role !== "admin")) router.push("/");
@@ -110,10 +114,13 @@ export default function AdminTournamentMatchesPage() {
 
   // 赛事信息 + 该赛事阶段列表（用于阶段筛选）
   const fetchTournament = useCallback(async () => {
+    // 竞态防护：latest-wins，赛事切换时丢弃过期响应
+    const seq = ++reqSeqRef.current;
     try {
       const res = await fetch(`/api/tournaments/${tournamentId}`);
       if (res.ok) {
         const b = (await res.json()) as { data: Tournament };
+        if (seq !== reqSeqRef.current) return;
         setTournament(b.data);
       }
     } catch {}
@@ -123,6 +130,7 @@ export default function AdminTournamentMatchesPage() {
       );
       if (res.ok) {
         const b = (await res.json()) as { data: Match[] };
+        if (seq !== reqSeqRef.current) return;
         const set = new Set<string>();
         b.data.forEach((m) => {
           if (m.stage) set.add(m.stage);
@@ -134,6 +142,8 @@ export default function AdminTournamentMatchesPage() {
 
   const fetchMatches = useCallback(
     async (page: number, status: string, stage: string, q: string) => {
+      // 竞态防护：latest-wins，快速切换筛选/翻页时丢弃过期响应
+      const seq = ++reqSeqRef.current;
       setListLoading(true);
       setListError("");
       try {
@@ -165,6 +175,7 @@ export default function AdminTournamentMatchesPage() {
               );
               if (hit) params.set("teamId", String(hit.id));
               else {
+                if (seq !== reqSeqRef.current) return;
                 setMatches([]);
                 setPagination({ page: 1, pageSize: 20, total: 0 });
                 setListLoading(false);
@@ -179,6 +190,7 @@ export default function AdminTournamentMatchesPage() {
           data: Match[];
           pagination: Pagination;
         };
+        if (seq !== reqSeqRef.current) return;
         setMatches(body.data);
         setPagination(body.pagination);
         const ids = new Set<number>();
@@ -188,9 +200,10 @@ export default function AdminTournamentMatchesPage() {
         });
         setTeams(await fetchTeams(ids));
       } catch {
+        if (seq !== reqSeqRef.current) return;
         setListError("加载比赛列表失败");
       } finally {
-        setListLoading(false);
+        if (seq === reqSeqRef.current) setListLoading(false);
       }
     },
     [fetchTeams, tournamentId],
@@ -205,6 +218,10 @@ export default function AdminTournamentMatchesPage() {
   }, [tournamentId]);
 
   useEffect(() => {
+    if (firstRenderRef.current) {
+      firstRenderRef.current = false;
+      return;
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchMatches(1, filter, stageFilter, searchInput);
     // eslint-disable-next-line react-hooks/exhaustive-deps

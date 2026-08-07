@@ -166,7 +166,7 @@ export default function TeamsPage() {
                   : tournamentId
                     ? `${tournamentName} · 共 ${state.pagination.total} 支球队`
                     : `共 ${state.pagination.total} 支球队`
-                : "共 52 支球队"}
+                : ""}
             </p>
           </div>
           <div className="flex flex-none flex-wrap items-end gap-3">

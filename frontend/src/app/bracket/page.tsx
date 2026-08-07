@@ -159,7 +159,8 @@ function MatchCardHtml({
 export default function BracketPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const [tid, setTid] = useState(searchParams.get("tournamentId") ?? "1");
+  // URL 为唯一事实源：select 显示值直接派生自 searchParams，后退/前进/直接访问均一致
+  const tid = searchParams.get("tournamentId") ?? "1";
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [rounds, setRounds] = useState<BracketRound[]>([]);
   const [loading, setLoading] = useState(true);
@@ -229,7 +230,6 @@ export default function BracketPage() {
           <select
             value={tid}
             onChange={(e) => {
-              setTid(e.target.value);
               router.push(`/bracket?tournamentId=${e.target.value}`);
             }}
             className={`w-56 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium shadow-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/25 dark:border-slate-700 dark:bg-slate-900 dark:text-white ${focusRing}`}
@@ -344,7 +344,6 @@ export default function BracketPage() {
         <select
           value={tid}
           onChange={(e) => {
-            setTid(e.target.value);
             router.push(`/bracket?tournamentId=${e.target.value}`);
           }}
           className={`w-56 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium shadow-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/25 dark:border-slate-700 dark:bg-slate-900 dark:text-white ${focusRing}`}

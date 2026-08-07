@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useUser } from "@/lib/auth-context";
 import { apiDelete } from "@/lib/api.client";
@@ -67,8 +67,13 @@ export default function AdminTeamsPage() {
     if (!userLoading && (!user || user.role !== "admin")) router.push("/");
   }, [user, userLoading, router]);
 
+  // 竞态防护：递增序号标记最新请求，过期响应直接丢弃（latest-wins），
+  // 避免快速切换筛选/翻页时旧响应晚到覆盖新数据
+  const reqSeqRef = useRef(0);
+
   const fetchTeams = useCallback(
     async (page: number) => {
+      const seq = ++reqSeqRef.current;
       setListLoading(true);
       setListError("");
       try {
@@ -80,12 +85,14 @@ export default function AdminTeamsPage() {
           data: Team[];
           pagination: { page: number; pageSize: number; total: number };
         };
+        if (seq !== reqSeqRef.current) return;
         setTeams(body.data);
         setPagination(body.pagination);
       } catch {
+        if (seq !== reqSeqRef.current) return;
         setListError("加载球队列表失败");
       } finally {
-        setListLoading(false);
+        if (seq === reqSeqRef.current) setListLoading(false);
       }
     },
     [q],
