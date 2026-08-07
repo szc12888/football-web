@@ -98,6 +98,15 @@ npm run dev --workspace backend
 
 开始功能开发前先阅读 [Spec 编写规范](specs/README.md)；涉及 HTTP 时同时阅读 [Contract 编写规范](contracts/README.md)。
 
+## Agent / MCP 接入
+
+项目内置 stdio MCP 服务器（`scripts/football-mcp.mjs`），封装 17 个工具（赛事浏览等公开工具 + 预测 / 评论 / 收藏等需登录的工具），Agent（opencode、Claude Code、Codex 等）可通过自然语言直接调用后端能力。
+
+- 接入文档：[docs/agent/009-mcp.md](docs/agent/009-mcp.md)（前置条件、凭据注入、三客户端配置示例、工具清单、错误码与安全边界）
+- 客户端配置示例：[docs/agent/opencode.football.example.json](docs/agent/opencode.football.example.json)（照抄合并进自己的 opencode.json 即可连通）
+- Web 帮助页：启动后访问 `/help/mcp` 可在线查看工具表与调用示例
+- 冒烟测试：`npm run test:mcp`（6 用例，spawn 真实后端验证）
+
 ## 环境变量
 
 本地开发可直接运行，不设置也能启动（配置层有默认值兜底）。需要覆盖时，复制 `.env.example` 为 `.env` 并按 shell 方式加载：
