@@ -61,7 +61,7 @@ docker compose -f infra/compose.yaml down        # 停止（数据保留在命�
 - SQLite 数据由命名卷 `course-data` 持久化，挂载于容器内 `/app/backend/data`；`down` 不会删除数据，`down -v` 才会清空。查看宿主位置：`docker volume inspect course-data`
 - 镜像内置演示数据（48 队世界杯赛果、用户、球队球员大名单），首次启动自动建库灌数据，开箱即用
 - 生产环境：密钥与数据库路径一律经环境变量注入（见 `.env.example`），不写入构建产物
-- 评审/离线交付使用**镜像产物包**（无需构建、无需网络）：见 [docs/release-package.md](docs/release-package.md)，镜像与演示数据库发布于 GitHub Release（见根目录 `README.txt`）
+- 评审/离线交付使用**镜像产物包**（无需构建、无需网络）：见 [docs/release-package.md](docs/release-package.md)；下载位置：GitHub Release [待填写] 或网盘 [待填写]（验收前填入）
 
 ## 常用命令
 

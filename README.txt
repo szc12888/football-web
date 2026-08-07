@@ -19,8 +19,11 @@
      访问 http://localhost:3000
 
    方式 C（离线评审，无需网络与构建）：
-     从 GitHub Release 下载镜像产物包（worldcup-images.tar 与
-     course-demo.sqlite），详见 docs/release-package.md：
+     从下载位置获取镜像产物包（worldcup-images.tar 与
+     course-demo.sqlite）：
+       GitHub Release：[待填写——验收前填入 release 链接]
+       网盘镜像（备用）：[待填写——验收前填入网盘链接]
+     详见 docs/release-package.md，加载与启动：
        docker load -i worldcup-images.tar
        docker compose -f infra/compose.yaml up -d
 
@@ -41,6 +44,3 @@
    演示账号：管理员 admin / admin12345；普通用户 alice / alice12345
    （暂无公网部署，如需可另提供公网地址）
 
-5. 课程感想（可选）
-
-   （略）
