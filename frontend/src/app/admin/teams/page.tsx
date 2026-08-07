@@ -7,6 +7,7 @@ import { apiDelete } from "@/lib/api.client";
 import { ApiError } from "@/lib/api-error";
 import type { PlayerLinkRow, Team } from "@/lib/types";
 import { ErrorState } from "@/components/ErrorState";
+import { Pagination } from "@/components/Pagination";
 import { TeamFormModal } from "@/components/TeamFormModal";
 import { PlayerFormModal } from "@/components/PlayerFormModal";
 import { focusRing } from "@/lib/focus-ring";
@@ -36,6 +37,11 @@ export default function AdminTeamsPage() {
   > | null>(null);
 
   const [teams, setTeams] = useState<Team[]>([]);
+  const [pagination, setPagination] = useState<{
+    page: number;
+    pageSize: number;
+    total: number;
+  }>({ page: 1, pageSize: 20, total: 0 });
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState("");
 
@@ -61,22 +67,29 @@ export default function AdminTeamsPage() {
     if (!userLoading && (!user || user.role !== "admin")) router.push("/");
   }, [user, userLoading, router]);
 
-  const fetchTeams = useCallback(async () => {
-    setListLoading(true);
-    setListError("");
-    try {
-      const qs = new URLSearchParams({ pageSize: "100" });
-      if (q) qs.set("q", q);
-      const res = await fetch(`/api/teams?${qs.toString()}`);
-      if (!res.ok) throw new Error();
-      const body = (await res.json()) as { data: Team[] };
-      setTeams(body.data);
-    } catch {
-      setListError("加载球队列表失败");
-    } finally {
-      setListLoading(false);
-    }
-  }, [q]);
+  const fetchTeams = useCallback(
+    async (page: number) => {
+      setListLoading(true);
+      setListError("");
+      try {
+        const qs = new URLSearchParams({ page: String(page), pageSize: "20" });
+        if (q) qs.set("q", q);
+        const res = await fetch(`/api/teams?${qs.toString()}`);
+        if (!res.ok) throw new Error();
+        const body = (await res.json()) as {
+          data: Team[];
+          pagination: { page: number; pageSize: number; total: number };
+        };
+        setTeams(body.data);
+        setPagination(body.pagination);
+      } catch {
+        setListError("加载球队列表失败");
+      } finally {
+        setListLoading(false);
+      }
+    },
+    [q],
+  );
 
   const fetchPlayers = useCallback(async (teamId: number) => {
     setLoadingPlayerId(teamId);
@@ -99,8 +112,9 @@ export default function AdminTeamsPage() {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void fetchTeams();
-  }, [fetchTeams]);
+    void fetchTeams(pagination.page);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchTeams, pagination.page]);
 
   useEffect(() => {
     return () => {
@@ -116,6 +130,7 @@ export default function AdminTeamsPage() {
         const params = new URLSearchParams(searchParams.toString());
         if (value) params.set("q", value);
         else params.delete("q");
+        params.delete("page");
         router.push(`?${params.toString()}`);
       }, 300),
     );
@@ -158,7 +173,7 @@ export default function AdminTeamsPage() {
         await apiDelete(`/api/admin/teams/${confirm.team.id}`);
         setConfirm(null);
         showToast("已删除球队", "success");
-        void fetchTeams();
+        void fetchTeams(pagination.page);
       } else {
         const path = cascade
           ? `/api/admin/players/${confirm.player.playerId}?cascade=1`
@@ -251,7 +266,10 @@ export default function AdminTeamsPage() {
         </div>
       )}
       {listError && (
-        <ErrorState message={listError} onRetry={() => void fetchTeams()} />
+        <ErrorState
+          message={listError}
+          onRetry={() => void fetchTeams(pagination.page)}
+        />
       )}
       {!listLoading &&
         !listError &&
@@ -418,6 +436,17 @@ export default function AdminTeamsPage() {
         </div>
       )}
 
+      {!listLoading && !listError && pagination.total > 0 && (
+        <div className="mt-6 flex justify-center">
+          <Pagination
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            total={pagination.total}
+            onPageChange={(n) => setPagination((p) => ({ ...p, page: n }))}
+          />
+        </div>
+      )}
+
       {teamModal && (
         <TeamFormModal
           initial={teamModal.mode === "edit" ? teamModal.team : null}
@@ -429,7 +458,7 @@ export default function AdminTeamsPage() {
               isEdit ? "已保存球队" : `已创建球队「${t.name}」`,
               "success",
             );
-            void fetchTeams();
+            void fetchTeams(pagination.page);
           }}
         />
       )}

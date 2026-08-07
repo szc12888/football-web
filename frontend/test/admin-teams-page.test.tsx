@@ -594,7 +594,7 @@ describe("admin/teams 搜索（020 AC-06 / BR-06）", () => {
     await waitFor(() =>
       expect(
         teamFetchUrls().some(
-          (u) => u.includes("pageSize=100") && !u.includes("q="),
+          (u) => u.includes("pageSize=20") && !u.includes("q="),
         ),
       ).toBe(true),
     );
@@ -611,6 +611,60 @@ describe("admin/teams 搜索（020 AC-06 / BR-06）", () => {
     );
 
     expect(await screen.findByText("没有匹配的球队")).toBeInTheDocument();
+  });
+
+  test("020 分页：多页数据渲染分页按钮并可跳转", async () => {
+    const user = userEvent.setup();
+    const manyTeams = Array.from({ length: 25 }, (_, i) =>
+      team(i + 1, `球队${i + 1}`, `T${i + 1}`),
+    );
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.startsWith("/api/teams?")) {
+          const u = new URL(url, "http://localhost");
+          const q = u.searchParams.get("q") ?? "";
+          const page = Number(u.searchParams.get("page") ?? "1");
+          const pageSize = Number(u.searchParams.get("pageSize") ?? "20");
+          const filtered = q
+            ? manyTeams.filter((t) => t.name.includes(q))
+            : manyTeams;
+          const slice = filtered.slice((page - 1) * pageSize, page * pageSize);
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              data: slice,
+              pagination: { page, pageSize, total: filtered.length },
+            }),
+          } as unknown as Response);
+        }
+        if (url.startsWith("/api/players?teamId=")) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({ data: [] }),
+          } as unknown as Response);
+        }
+        return Promise.resolve({
+          ok: false,
+          status: 404,
+          json: async () => ({}),
+        } as unknown as Response);
+      },
+    );
+    mockedUseUser.mockReturnValue(adminUser);
+    render(
+      <MemoryRouter initialEntries={["/admin/teams"]}>
+        <AdminTeamsPage />
+      </MemoryRouter>,
+    );
+    await screen.findByText("球队1");
+
+    const page2 = screen.getByRole("button", { name: "第 2 页" });
+    await user.click(page2);
+    expect(await screen.findByText("球队21")).toBeInTheDocument();
+    expect(screen.queryByText("球队1")).not.toBeInTheDocument();
   });
 
   test("搜索过滤后展开球员仍可用", async () => {
