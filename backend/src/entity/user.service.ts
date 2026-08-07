@@ -9,6 +9,8 @@ type UserRow = {
   password_hash: string;
   role: string;
   nickname: string;
+  bio: string | null;
+  avatar_url: string | null;
   is_active: number;
   created_at: string;
   updated_at: string;
@@ -142,6 +144,8 @@ function mapUser(row: UserRow): User {
     passwordHash: row.password_hash,
     role: row.role as Role,
     nickname: row.nickname,
+    bio: row.bio,
+    avatarUrl: row.avatar_url,
     isActive: row.is_active === 1,
     createdAt: new Date(`${row.created_at.replace(" ", "T")}Z`).toISOString(),
     updatedAt: new Date(`${row.updated_at.replace(" ", "T")}Z`).toISOString(),
@@ -154,6 +158,8 @@ export function toUserProfile(user: User): UserProfile {
     username: user.username,
     role: user.role,
     nickname: user.nickname,
+    bio: user.bio,
+    avatarUrl: user.avatarUrl,
     isActive: user.isActive,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,

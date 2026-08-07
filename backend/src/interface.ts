@@ -82,6 +82,8 @@ export interface User {
   passwordHash: string;
   role: Role;
   nickname: string;
+  bio: string | null;
+  avatarUrl: string | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
