@@ -82,15 +82,17 @@ export class DatabaseService {
 
     db.exec(`
       CREATE TABLE IF NOT EXISTS users (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        username TEXT NOT NULL UNIQUE,
-        password_hash TEXT NOT NULL,
-        role TEXT NOT NULL DEFAULT 'user',
-        nickname TEXT NOT NULL,
-        is_active INTEGER NOT NULL DEFAULT 1,
-        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-      );
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          username TEXT NOT NULL UNIQUE,
+          password_hash TEXT NOT NULL,
+          role TEXT NOT NULL DEFAULT 'user',
+          nickname TEXT NOT NULL,
+          bio TEXT,
+          avatar_url TEXT,
+          is_active INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
       CREATE INDEX IF NOT EXISTS idx_users_role_active ON users(role, is_active);
       CREATE TABLE IF NOT EXISTS sessions (
         sid TEXT PRIMARY KEY,
@@ -259,6 +261,17 @@ export class DatabaseService {
     ).map((c) => c.name);
     if (tableExists("players") && !playerCols019.includes("photo_url")) {
       db.exec(`ALTER TABLE players ADD COLUMN photo_url TEXT`);
+    }
+
+    // 020：users 补 bio/avatar_url 列（幂等）
+    const userCols020 = (
+      db.prepare("PRAGMA table_info(users)").all() as Array<{ name: string }>
+    ).map((c) => c.name);
+    if (tableExists("users") && !userCols020.includes("bio")) {
+      db.exec(`ALTER TABLE users ADD COLUMN bio TEXT`);
+    }
+    if (tableExists("users") && !userCols020.includes("avatar_url")) {
+      db.exec(`ALTER TABLE users ADD COLUMN avatar_url TEXT`);
     }
 
     // 018：players 已重建为全局档案（仅 id/name/created_at），013 时代的

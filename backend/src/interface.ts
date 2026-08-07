@@ -101,9 +101,19 @@ export interface UserProfile {
   username: string;
   role: Role;
   nickname: string;
+  bio: string | null;
+  avatarUrl: string | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+/** 020：竞猜数据统计（GET /api/me/predictions/stats）。 */
+export interface PredictionStats {
+  total: number;
+  hit: number;
+  miss: number;
+  pending: number;
 }
 
 export interface AdminUserView {
