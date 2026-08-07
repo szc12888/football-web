@@ -1,17 +1,26 @@
 openapi: 3.1.0
 info:
   title: Football Tournament API
-  version: 0.1.0
+  version: 0.2.0
+  description: |
+    0.2.0：新增收藏、预测、评论、首发、球队/球员/赛事 CRUD、导入、
+    积分榜、对阵图、MCP Agent 等能力（自 0.1.0 向后兼容演进）。
 servers:
   - url: http://localhost:7001
 paths:
   /api/health:
     get:
       operationId: getHealth
+      x-spec:
+        file: specs/002-match-browsing.md
+        acceptanceCriteria: [AC-01]
       summary: 检查 API 状态
       responses:
         "200":
           description: API 正常
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -19,6 +28,9 @@ paths:
   /api/tournaments:
     get:
       operationId: listTournaments
+      x-spec:
+        file: specs/002-match-browsing.md
+        acceptanceCriteria: [AC-01, AC-02]
       summary: 赛事列表
       parameters:
         - name: q
@@ -29,6 +41,9 @@ paths:
       responses:
         "200":
           description: 赛事列表
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -48,6 +63,9 @@ paths:
   /api/tournaments/{id}:
     get:
       operationId: getTournament
+      x-spec:
+        file: specs/002-match-browsing.md
+        acceptanceCriteria: [AC-03]
       summary: 赛事详情
       parameters:
         - name: id
@@ -58,6 +76,9 @@ paths:
       responses:
         "200":
           description: 赛事详情
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -81,6 +102,9 @@ paths:
   /api/tournaments/{id}/teams:
     get:
       operationId: listTournamentTeams
+      x-spec:
+        file: specs/002-match-browsing.md
+        acceptanceCriteria: [AC-04]
       summary: 赛事球队列表（分页）
       parameters:
         - name: id
@@ -96,6 +120,7 @@ paths:
             default: 1
         - name: pageSize
           in: query
+          description: 每页条数（默认 20，超过 100 静默钳制为 100）
           schema:
             type: integer
             minimum: 1
@@ -104,6 +129,9 @@ paths:
       responses:
         "200":
           description: 赛事球队列表
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -131,6 +159,9 @@ paths:
   /api/matches:
     get:
       operationId: listMatches
+      x-spec:
+        file: specs/002-match-browsing.md
+        acceptanceCriteria: [AC-04, AC-05, AC-07, AC-08, AC-09]
       summary: 比赛列表
       parameters:
         - name: id
@@ -161,6 +192,7 @@ paths:
             minimum: 1
         - name: pageSize
           in: query
+          description: 每页条数（默认 20，超过 100 静默钳制为 100）
           schema:
             type: integer
             minimum: 1
@@ -168,6 +200,9 @@ paths:
       responses:
         "200":
           description: 比赛列表
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -187,6 +222,9 @@ paths:
   /api/matches/{id}:
     get:
       operationId: getMatch
+      x-spec:
+        file: specs/002-match-browsing.md
+        acceptanceCriteria: [AC-10, AC-22]
       summary: 比赛详情
       parameters:
         - name: id
@@ -197,6 +235,9 @@ paths:
       responses:
         "200":
           description: 比赛详情
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -220,6 +261,9 @@ paths:
   /api/matches/{id}/lineup:
     get:
       operationId: getMatchLineup
+      x-spec:
+        file: specs/014-lineup.md
+        acceptanceCriteria: [AC-01]
       summary: 该场首发（公开）
       description: 返回该场比赛的首发球员列表；starters 为空数组表示未设定
       parameters:
@@ -231,6 +275,9 @@ paths:
       responses:
         "200":
           description: 该场首发（含 matchStatus，空数组 = 未设定）
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -250,6 +297,9 @@ paths:
   /api/admin/matches/{id}/lineup:
     put:
       operationId: updateMatchLineup
+      x-spec:
+        file: specs/014-lineup.md
+        acceptanceCriteria: [AC-02, AC-03, AC-04, AC-05]
       summary: 全量替换该场首发（admin，仅 scheduled）
       description: 传入列表即最终首发（0-11 人，全量替换语义）；比赛开赛后返回 409 MATCH_LINEUP_LOCKED
       security:
@@ -269,6 +319,9 @@ paths:
       responses:
         "200":
           description: 更新后的首发
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -311,6 +364,10 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
   /api/matches/{matchId}/comments:
     get:
+      operationId: listComments
+      x-spec:
+        file: specs/008-comments.md
+        acceptanceCriteria: [AC-01, AC-02, AC-03]
       summary: 按比赛分页查询评论（公开）
       parameters:
         - name: page
@@ -318,7 +375,12 @@ paths:
           schema: { type: integer, minimum: 1, default: 1 }
         - name: pageSize
           in: query
-          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+          description: 每页条数（默认 20，超过 100 静默钳制为 100）
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
         - name: matchId
           in: path
           required: true
@@ -326,6 +388,9 @@ paths:
       responses:
         "200":
           description: 评论列表（含分页信封）
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -337,6 +402,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
     post:
+      operationId: createComment
+      x-spec:
+        file: specs/008-comments.md
+        acceptanceCriteria: [AC-04, AC-05, AC-06]
       summary: 发布评论（需登录）
       security:
         - cookieAuth: []
@@ -354,6 +423,9 @@ paths:
       responses:
         "201":
           description: 创建成功
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -382,6 +454,10 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
   /api/comments/{commentId}:
     delete:
+      operationId: removeComment
+      x-spec:
+        file: specs/008-comments.md
+        acceptanceCriteria: [AC-07, AC-08, AC-09]
       summary: 删除评论（本人或管理员，软删除）
       security:
         - cookieAuth: []
@@ -393,6 +469,15 @@ paths:
       responses:
         "204":
           description: 删除成功（幂等）
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+        "400":
+          description: commentId 非正整数
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
         "401":
           description: 未登录
           content:
@@ -414,6 +499,9 @@ paths:
   /api/admin/matches:
     post:
       operationId: createMatch
+      x-spec:
+        file: specs/017-create-match.md
+        acceptanceCriteria: [AC-01, AC-02, AC-03, AC-04, AC-05, AC-06]
       summary: 新建比赛（admin；scheduled 起步，自动关联赛事球队）
       description: |
         status 固定 scheduled（body 传 status 且非 scheduled → 400 INVALID_MATCH）。
@@ -435,6 +523,9 @@ paths:
       responses:
         "201":
           description: 创建成功
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -482,6 +573,9 @@ paths:
   /api/admin/matches/{id}:
     delete:
       operationId: deleteMatch
+      x-spec:
+        file: specs/017c-match-lifecycle.md
+        acceptanceCriteria: [AC-04, AC-05]
       summary: 删除比赛（admin）
       description: |
         事务内清理该比赛全部依赖（该场首发 match_lineups、预测 predictions、
@@ -498,6 +592,9 @@ paths:
       responses:
         "204":
           description: 删除成功
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
         "401":
           description: 未登录
           content:
@@ -518,6 +615,9 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
     patch:
       operationId: updateMatchResult
+      x-spec:
+        file: specs/004-match-result-entry.md
+        acceptanceCriteria: [AC-03, AC-04, AC-05, AC-06, AC-10, AC-13]
       summary: 录入/修改比赛结果（admin）
       security:
         - cookieAuth: []
@@ -536,6 +636,9 @@ paths:
       responses:
         "200":
           description: 更新后的比赛
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -583,6 +686,9 @@ paths:
   /api/admin/teams:
     post:
       operationId: createTeam
+      x-spec:
+        file: specs/015-team-player-crud.md
+        acceptanceCriteria: [AC-01, AC-02, AC-03]
       summary: 创建球队（admin）
       security:
         - cookieAuth: []
@@ -595,6 +701,9 @@ paths:
       responses:
         "201":
           description: 创建成功
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -636,6 +745,9 @@ paths:
   /api/admin/teams/{id}:
     patch:
       operationId: updateTeam
+      x-spec:
+        file: specs/015-team-player-crud.md
+        acceptanceCriteria: [AC-04, AC-05]
       summary: 更新球队（admin，部分更新 name/shortName/logoUrl）
       security:
         - cookieAuth: []
@@ -654,6 +766,9 @@ paths:
       responses:
         "200":
           description: 更新后的球队
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -700,6 +815,9 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
     delete:
       operationId: removeTeam
+      x-spec:
+        file: specs/015-team-player-crud.md
+        acceptanceCriteria: [AC-06, AC-07]
       summary: 删除球队（admin；被引用时拒绝，不级联）
       security:
         - cookieAuth: []
@@ -712,6 +830,9 @@ paths:
       responses:
         "204":
           description: 删除成功
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
         "401":
           description: 未登录
           content:
@@ -745,6 +866,9 @@ paths:
   /api/admin/players:
     get:
       operationId: listAdminPlayers
+      x-spec:
+        file: specs/019b-player-admin.md
+        acceptanceCriteria: [AC-01, AC-02, AC-03]
       summary: 全局球员档案列表（admin，019b：分页 + q 姓名模糊搜索，每条档案 + 完整参赛摘要 + photoUrl）
       security:
         - cookieAuth: []
@@ -773,6 +897,9 @@ paths:
       responses:
         "200":
           description: 分页档案列表（summary 按 tournament_players.id DESC，最新关联在前）
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -816,6 +943,9 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
     post:
       operationId: createPlayer
+      x-spec:
+        file: specs/018-tournament-players.md
+        acceptanceCriteria: [AC-03, AC-04, AC-05]
       summary: 创建球员（admin，018：档案 + 赛事级关联行；playerId 可复用档案）
       security:
         - cookieAuth: []
@@ -828,6 +958,9 @@ paths:
       responses:
         "201":
           description: 创建成功（关联行视角 Player）
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -875,6 +1008,9 @@ paths:
   /api/admin/players/{id}:
     patch:
       operationId: updatePlayer
+      x-spec:
+        file: specs/019a-players-browse.md
+        acceptanceCriteria: [AC-01, AC-02]
       summary: 更新球员（admin，id = 档案 id；name 改档案，number/position/isStarter 对全部关联行生效；拒绝换赛事/换队）
       security:
         - cookieAuth: []
@@ -894,6 +1030,9 @@ paths:
       responses:
         "200":
           description: 更新后的档案 + 完整参赛摘要（PlayerProfile）
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -940,6 +1079,9 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
     delete:
       operationId: removePlayer
+      x-spec:
+        file: specs/015-team-player-crud.md
+        acceptanceCriteria: [AC-08, AC-09]
       summary: 删除球员档案（admin；存在赛事关联行或首发引用时默认拒绝，cascade=1 级联清除）
       security:
         - cookieAuth: []
@@ -960,6 +1102,9 @@ paths:
       responses:
         "204":
           description: 删除成功
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
         "401":
           description: 未登录
           content:
@@ -993,6 +1138,9 @@ paths:
   /api/admin/player-links/{linkId}:
     delete:
       operationId: removePlayerLink
+      x-spec:
+        file: specs/019b-player-admin.md
+        acceptanceCriteria: [AC-04, AC-05, AC-06]
       summary: 按关联行 id 移除单条参赛关联（admin，019b BR-05；档案保留，match_lineups 引用不受影响）
       security:
         - cookieAuth: []
@@ -1007,6 +1155,9 @@ paths:
       responses:
         "204":
           description: 关联行已删除（档案与首发引用保留）
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
         "400":
           description: 参数错误（linkId 非正整数）
           content:
@@ -1040,6 +1191,9 @@ paths:
   /api/admin/tournaments:
     post:
       operationId: createTournament
+      x-spec:
+        file: specs/017b-tournament-closed-loop.md
+        acceptanceCriteria: [AC-01, AC-02]
       summary: 创建赛事（admin）
       security:
         - cookieAuth: []
@@ -1052,6 +1206,9 @@ paths:
       responses:
         "201":
           description: 创建成功
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1093,6 +1250,9 @@ paths:
   /api/admin/tournaments/{id}:
     patch:
       operationId: updateTournament
+      x-spec:
+        file: specs/017c-match-lifecycle.md
+        acceptanceCriteria: [AC-06]
       summary: 部分更新赛事（admin）
       description: |
         可更新 name/year/country（部分字段，至少一个）；改名与其他赛事撞名 →
@@ -1114,6 +1274,9 @@ paths:
       responses:
         "200":
           description: 更新后的赛事
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1154,6 +1317,9 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
     delete:
       operationId: deleteTournament
+      x-spec:
+        file: specs/017c-match-lifecycle.md
+        acceptanceCriteria: [AC-05]
       summary: 删除赛事（admin）
       description: |
         事务内清理该赛事全部依赖（各比赛的首发/预测/评论/留痕/收藏 →
@@ -1170,6 +1336,9 @@ paths:
       responses:
         "204":
           description: 删除成功
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
         "401":
           description: 未登录
           content:
@@ -1191,6 +1360,9 @@ paths:
   /api/admin/tournaments/{id}/teams:
     get:
       operationId: listTournamentAdminTeams
+      x-spec:
+        file: specs/017b-tournament-closed-loop.md
+        acceptanceCriteria: [AC-03, AC-04]
       summary: 该赛事已选球队（admin）
       security:
         - cookieAuth: []
@@ -1203,6 +1375,9 @@ paths:
       responses:
         "200":
           description: 球队列表
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1233,6 +1408,9 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
     put:
       operationId: replaceTournamentTeams
+      x-spec:
+        file: specs/017b-tournament-closed-loop.md
+        acceptanceCriteria: [AC-05, AC-06]
       summary: 全量替换赛事球队（admin）
       description: |
         移除的球队若已被该赛事下比赛引用（home/away）→ 409 TEAM_IN_USE
@@ -1260,6 +1438,9 @@ paths:
       responses:
         "200":
           description: 更新后的球队列表
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1303,6 +1484,9 @@ paths:
   /api/tournaments/{id}/qualified-teams:
     get:
       operationId: getQualifiedTeams
+      x-spec:
+        file: specs/017b-tournament-closed-loop.md
+        acceptanceCriteria: [AC-07]
       summary: 晋级候选球队（公开，017b）
       description: |
         按轮次返回可选的晋级球队：Round of 32 = 该赛事全部球队（不做小组出线计算）；
@@ -1323,6 +1507,9 @@ paths:
       responses:
         "200":
           description: 候选球队
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1341,6 +1528,12 @@ paths:
                         type: integer
                       pendingMessage:
                         type: string
+        "400":
+          description: stage 参数缺失/非法
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
         "404":
           description: 赛事不存在（TOURNAMENT_NOT_FOUND）
           content:
@@ -1350,6 +1543,9 @@ paths:
   /api/admin/import:
     post:
       operationId: importData
+      x-spec:
+        file: specs/016-import.md
+        acceptanceCriteria: [AC-01, AC-02, AC-03]
       summary: 批量导入赛事/球队/球员/比赛（admin；JSON 数组，type 区分类型）
       description: |
         仅 admin 可调用。body 为顶层 JSON 数组（空数组非法）。每条记录独立校验，
@@ -1382,6 +1578,9 @@ paths:
       responses:
         "201":
           description: 导入成功（skipped 为重复跳过的条数）
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1421,7 +1620,13 @@ paths:
   /api/standings:
     get:
       operationId: getStandings
+      x-spec:
+        file: specs/005a-standings.md
+        acceptanceCriteria: [AC-01, AC-02, AC-03]
       summary: 小组赛积分榜
+      description: |
+        积分/排名收敛在后端计算；积分相同按（净胜球、进球数、队名）排序。
+        读取时计算，无需人工二次修改。
       parameters:
         - name: tournamentId
           in: query
@@ -1434,6 +1639,9 @@ paths:
       responses:
         "200":
           description: 积分榜
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1459,6 +1667,9 @@ paths:
   /api/tournaments/stages:
     get:
       operationId: getTournamentStages
+      x-spec:
+        file: specs/005a-standings.md
+        acceptanceCriteria: [AC-04]
       summary: 赛事的小组/阶段列表
       parameters:
         - name: tournamentId
@@ -1468,6 +1679,9 @@ paths:
       responses:
         "200":
           description: 阶段列表
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1484,6 +1698,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
+        "404":
+          description: 赛事不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
         default:
           description: 错误
           content:
@@ -1493,7 +1713,13 @@ paths:
   /api/bracket:
     get:
       operationId: getBracket
+      x-spec:
+        file: specs/005b-bracket.md
+        acceptanceCriteria: [AC-01, AC-02, AC-03]
       summary: 淘汰赛对阵图
+      description: |
+        按赛事返回树状轮次；点球决胜场次以 penaltyWinnerTeamId 判定晋级方，
+        penalty 比分独立于常规比分。
       parameters:
         - name: tournamentId
           in: query
@@ -1502,6 +1728,9 @@ paths:
       responses:
         "200":
           description: 对阵图分组
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1527,6 +1756,9 @@ paths:
   /api/players:
     get:
       operationId: listPlayers
+      x-spec:
+        file: specs/019a-players-browse.md
+        acceptanceCriteria: [AC-01, AC-02]
       summary: 球员列表（018：关联行 / 019a：档案分页 + 参赛摘要）
       description: |
         018 BR-07 + 019a BR-02 语义：
@@ -1579,6 +1811,9 @@ paths:
           description: |
             teamId 模式 → 扁平 { data: PlayerLink[] }（无分页）；
             档案模式 → { data: PlayerSearchItem[], pagination: { page, pageSize, total } }
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1608,6 +1843,9 @@ paths:
   /api/players/{id}:
     get:
       operationId: getPlayer
+      x-spec:
+        file: specs/019a-players-browse.md
+        acceptanceCriteria: [AC-01, AC-02]
       summary: 球员档案详情（019a BR-03，公开）
       description: |
         返回全局档案 + 完整参赛履历（summary 按 tournament_players.created_at DESC,
@@ -1622,6 +1860,9 @@ paths:
       responses:
         "200":
           description: 档案 + 完整履历
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1645,6 +1886,9 @@ paths:
   /api/teams:
     get:
       operationId: listTeams
+      x-spec:
+        file: specs/002-match-browsing.md
+        acceptanceCriteria: [AC-01]
       summary: 球队列表（分页）
       parameters:
         - name: q
@@ -1660,6 +1904,7 @@ paths:
             default: 1
         - name: pageSize
           in: query
+          description: 每页条数（默认 20，超过 100 静默钳制为 100）
           schema:
             type: integer
             minimum: 1
@@ -1668,6 +1913,9 @@ paths:
       responses:
         "200":
           description: 球队列表
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1680,6 +1928,12 @@ paths:
                       $ref: "#/components/schemas/Team"
                   pagination:
                     $ref: "#/components/schemas/Pagination"
+        "400":
+          description: 分页参数非法
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
         default:
           description: 错误
           content:
@@ -1689,6 +1943,9 @@ paths:
   /api/teams/{id}:
     get:
       operationId: getTeam
+      x-spec:
+        file: specs/006b-teams-players.md
+        acceptanceCriteria: [AC-01, AC-02, AC-03]
       summary: 球队详情
       parameters:
         - name: id
@@ -1699,6 +1956,9 @@ paths:
       responses:
         "200":
           description: 球队详情
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1722,6 +1982,9 @@ paths:
   /api/auth/register:
     post:
       operationId: registerUser
+      x-spec:
+        file: specs/003-user-identity.md
+        acceptanceCriteria: [AC-01, AC-02, AC-03]
       summary: 注册新用户
       requestBody:
         required: true
@@ -1736,6 +1999,8 @@ paths:
             Set-Cookie:
               schema:
                 type: string
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1759,6 +2024,9 @@ paths:
   /api/auth/login:
     post:
       operationId: loginUser
+      x-spec:
+        file: specs/003-user-identity.md
+        acceptanceCriteria: [AC-04]
       summary: 登录
       requestBody:
         required: true
@@ -1773,6 +2041,8 @@ paths:
             Set-Cookie:
               schema:
                 type: string
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1796,21 +2066,33 @@ paths:
   /api/auth/logout:
     post:
       operationId: logoutUser
+      x-spec:
+        file: specs/003-user-identity.md
+        acceptanceCriteria: [AC-06]
       summary: 登出
       security:
         - cookieAuth: []
       responses:
         "204":
           description: 登出成功
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
   /api/auth/me:
     get:
       operationId: getCurrentUser
+      x-spec:
+        file: specs/003-user-identity.md
+        acceptanceCriteria: [AC-05]
       summary: 当前会话用户
       security:
         - cookieAuth: []
       responses:
         "200":
           description: 当前用户
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1828,6 +2110,9 @@ paths:
   /api/me/password:
     patch:
       operationId: changePassword
+      x-spec:
+        file: specs/003-user-identity.md
+        acceptanceCriteria: [AC-07, AC-08]
       summary: 当前用户改密码
       security:
         - cookieAuth: []
@@ -1840,6 +2125,9 @@ paths:
       responses:
         "200":
           description: 改密成功
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1857,10 +2145,13 @@ paths:
   /api/me/profile:
     patch:
       operationId: updateProfile
+      x-spec:
+        file: specs/003-user-identity.md
+        acceptanceCriteria: [AC-07, AC-09]
       summary: 当前用户改昵称/简介/头像链接（020）
       description: |
         部分更新：nickname（1-50）/ bio（1-200，空串=清除 null）/ avatarUrl
-        （相对或绝对 URL，null=清除，>500 拒绝）。password 由既有改密接口处理。
+        （http/https 或 /uploads/ 开头，null=清除，>500 拒绝）。password 由既有改密接口处理。
       security:
         - cookieAuth: []
       requestBody:
@@ -1881,6 +2172,9 @@ paths:
       responses:
         "200":
           description: 更新成功
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1904,6 +2198,9 @@ paths:
   /api/me/avatar:
     post:
       operationId: uploadAvatar
+      x-spec:
+        file: specs/020-user-center.md
+        acceptanceCriteria: [AC-01, AC-02, AC-03]
       summary: 上传头像（multipart，020）
       description: |
         仅本人可传。multipart 字段 file；MIME 白名单 jpeg/png/webp/gif；≤2MB。
@@ -1925,6 +2222,9 @@ paths:
       responses:
         "201":
           description: 上传成功
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -1952,6 +2252,9 @@ paths:
   /uploads/{name}:
     get:
       operationId: getUpload
+      x-spec:
+        file: specs/020-user-center.md
+        acceptanceCriteria: [AC-04]
       summary: 静态文件（头像，公开）
       description: |
         仅匹配 avatar-<数字>-<数字>.<jpg|png|webp|gif> 白名单（双重防路径穿越）；
@@ -1965,6 +2268,9 @@ paths:
       responses:
         "200":
           description: 图片内容
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             image/*:
               schema:
@@ -1978,6 +2284,10 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
   /api/me/favorites:
     get:
+      operationId: listMyFavorites
+      x-spec:
+        file: specs/006-favorites.md
+        acceptanceCriteria: [AC-07, AC-08, AC-10]
       summary: 我的收藏列表（分页）
       security:
         - cookieAuth: []
@@ -1992,10 +2302,18 @@ paths:
           schema: { type: integer, minimum: 1, default: 1 }
         - name: pageSize
           in: query
-          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+          description: 每页条数（默认 20，超过 100 静默钳制为 100）
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
       responses:
         "200":
           description: 收藏列表
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -2014,6 +2332,10 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
   /api/me/favorites/{type}/{id}:
     get:
+      operationId: isFavorite
+      x-spec:
+        file: specs/006-favorites.md
+        acceptanceCriteria: [AC-05]
       summary: 查询是否已收藏
       security:
         - cookieAuth: []
@@ -2030,6 +2352,9 @@ paths:
       responses:
         "200":
           description: 是否已收藏
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -2053,6 +2378,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
     put:
+      operationId: addFavorite
+      x-spec:
+        file: specs/006-favorites.md
+        acceptanceCriteria: [AC-03, AC-04]
       summary: 收藏（幂等）
       security:
         - cookieAuth: []
@@ -2069,6 +2398,9 @@ paths:
       responses:
         "200":
           description: 收藏成功（已存在也 200）
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -2096,6 +2428,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
     delete:
+      operationId: removeFavorite
+      x-spec:
+        file: specs/006-favorites.md
+        acceptanceCriteria: [AC-06, AC-11]
       summary: 取消收藏（幂等）
       security:
         - cookieAuth: []
@@ -2112,6 +2448,9 @@ paths:
       responses:
         "204":
           description: 已取消（未收藏也 204）
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
         "400":
           description: 非法 type / id
           content:
@@ -2127,6 +2466,9 @@ paths:
   /api/me/predictions/stats:
     get:
       operationId: myPredictionStats
+      x-spec:
+        file: specs/020-user-center.md
+        acceptanceCriteria: [AC-01, AC-02, AC-03]
       summary: 竞猜数据统计（020）
       description: |
         单次 SQL 分组计数：total 全部、hit=完赛且比分一致、miss=完赛且比分不一致、
@@ -2136,6 +2478,9 @@ paths:
       responses:
         "200":
           description: 统计
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -2153,6 +2498,9 @@ paths:
   /api/me/predictions:
     get:
       operationId: listMyPredictions
+      x-spec:
+        file: specs/007-predictions.md
+        acceptanceCriteria: [AC-01, AC-02, AC-03, AC-04]
       summary: 我的预测列表（分页 + result 过滤）
       security:
         - cookieAuth: []
@@ -2162,7 +2510,12 @@ paths:
           schema: { type: integer, minimum: 1, default: 1 }
         - name: pageSize
           in: query
-          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+          description: 每页条数（默认 20，超过 100 静默钳制为 100）
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
         - name: result
           in: query
           schema:
@@ -2170,6 +2523,9 @@ paths:
       responses:
         "200":
           description: 预测列表
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -2197,6 +2553,9 @@ paths:
   /api/me/predictions/{matchId}:
     put:
       operationId: upsertPrediction
+      x-spec:
+        file: specs/007-predictions.md
+        acceptanceCriteria: [AC-05, AC-06, AC-07, AC-08]
       summary: 提交/修改预测（开赛前）
       security:
         - cookieAuth: []
@@ -2214,6 +2573,9 @@ paths:
       responses:
         "200":
           description: 预测成功
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -2248,6 +2610,9 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
     get:
       operationId: getPredictionResult
+      x-spec:
+        file: specs/007-predictions.md
+        acceptanceCriteria: [AC-09, AC-10]
       summary: 我的预测 + 命中结果
       security:
         - cookieAuth: []
@@ -2259,6 +2624,9 @@ paths:
       responses:
         "200":
           description: 预测与命中结果
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -2288,6 +2656,9 @@ paths:
   /api/admin/users:
     get:
       operationId: listUsers
+      x-spec:
+        file: specs/003-user-identity.md
+        acceptanceCriteria: [AC-10, AC-11, AC-12]
       summary: 管理员列出用户
       security:
         - cookieAuth: []
@@ -2300,6 +2671,7 @@ paths:
             default: 1
         - in: query
           name: pageSize
+          description: 每页条数（默认 20，超过 100 静默钳制为 100）
           schema:
             type: integer
             minimum: 1
@@ -2318,6 +2690,9 @@ paths:
       responses:
         "200":
           description: 用户列表
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -2345,6 +2720,9 @@ paths:
   /api/admin/users/{id}:
     get:
       operationId: getUser
+      x-spec:
+        file: specs/003-user-identity.md
+        acceptanceCriteria: [AC-10]
       summary: 管理员获取单个用户
       security:
         - cookieAuth: []
@@ -2357,6 +2735,9 @@ paths:
       responses:
         "200":
           description: 用户
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -2385,6 +2766,9 @@ paths:
                 $ref: "#/components/schemas/ErrorBody"
     patch:
       operationId: updateUser
+      x-spec:
+        file: specs/003-user-identity.md
+        acceptanceCriteria: [AC-13, AC-15]
       summary: 管理员改用户 role/active/nickname
       security:
         - cookieAuth: []
@@ -2403,6 +2787,9 @@ paths:
       responses:
         "200":
           description: 更新成功
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -2432,6 +2819,9 @@ paths:
   /api/admin/users/{id}/password:
     post:
       operationId: resetUserPassword
+      x-spec:
+        file: specs/003-user-identity.md
+        acceptanceCriteria: [AC-14]
       summary: 管理员重置用户密码
       security:
         - cookieAuth: []
@@ -2450,6 +2840,9 @@ paths:
       responses:
         "200":
           description: 重置成功
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
           content:
             application/json:
               schema:
@@ -2482,6 +2875,14 @@ components:
       type: apiKey
       in: cookie
       name: sid
+  headers:
+    XRequestId:
+      description: |
+        全链路追踪 ID：客户端可传入合法的 X-Request-Id，否则后端生成。
+        所有响应（含错误响应）均携带；与错误体 error.requestId 及服务端日志一致。
+        此处仅在成功响应示例声明，错误响应（ErrorBody）同样携带。
+      schema:
+        type: string
   schemas:
     Health:
       type: object
@@ -2975,8 +3376,12 @@ components:
           description: 点球大战客队进球数（仅点球场次非 null）
         status:
           $ref: "#/components/schemas/MatchStatus"
-        round: { type: string }
-        stage: { type: string }
+        round:
+          type: string
+          nullable: true
+        stage:
+          type: string
+          nullable: true
         kickoffAt:
           type: string
           format: date-time
@@ -3075,7 +3480,10 @@ components:
           { type: string, format: date-time, description: 关联行创建时间 }
     PlayerSummaryEntry:
       type: object
-      description: 档案参赛摘要条目（018 BR-07：combobox 上下文，始终完整携带）
+      description: |
+        档案参赛摘要条目（018 BR-07：combobox 上下文，始终完整携带）。
+        linkId（019b 起）：关联行主键，仅档案模式（GET /api/players）与管理端
+        （GET /api/admin/players）响应携带；旧数据/旧客户端可不读取。
       required:
         [
           tournamentId,
@@ -3087,6 +3495,10 @@ components:
           isStarter,
         ]
       properties:
+        linkId:
+          type: integer
+          nullable: true
+          description: 关联行主键（tournament_players.id），仅档案模式/管理端响应携带
         tournamentId: { type: integer }
         tournamentName: { type: string }
         teamId: { type: integer }

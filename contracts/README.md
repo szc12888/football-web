@@ -95,14 +95,14 @@ JSON 错误统一采用以下语义；字段的正式定义应放入 `components
   "error": {
     "code": "VALIDATION_FAILED",
     "message": "请求参数不合法",
-    "details": [{ "field": "title", "reason": "minLength" }]
-  },
-  "requestId": "req-7f31"
+    "details": [{ "field": "title", "reason": "minLength" }],
+    "requestId": "req-7f31"
+  }
 }
 ```
 
 - `error.code` 是供程序判断的稳定代码；`message` 面向用户；`details` 可选且不得泄露 SQL、堆栈、密钥或内部路径。
-- 所有响应必须返回 `X-Request-Id`。客户端可传入合法的 `X-Request-Id`，否则后端生成；错误体中的 `requestId` 必须与响应头和日志一致。
+- 所有响应必须返回 `X-Request-Id`。客户端可传入合法的 `X-Request-Id`，否则后端生成；错误体中的 `error.requestId` 必须与响应头和日志一致。
 - 第一个受保护接口出现时，在 `components/securitySchemes` 定义统一方案。受保护 operation 用 `security` 声明，公开 operation 显式使用 `security: []`；不能只在文字或 Controller 中隐含鉴权。
 - 鉴权只证明身份，资源权限必须由服务端逐项判断并默认拒绝。凭据不得放在 Query、响应、错误详情或日志中。
 - Agent、Skill 或 MCP 是普通调用方，必须复用同一 REST 契约，不能绕过鉴权与业务规则。
