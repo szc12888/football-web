@@ -31,9 +31,12 @@ function PlayerBadges({ players }: { players: Player[] }) {
     players: sortPlayers(players).filter((p) => p.position === pos),
   })).filter((g) => g.players.length > 0);
   return (
-    <div className="space-y-3">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {groups.map((g) => (
-        <div key={g.pos}>
+        <div
+          key={g.pos}
+          className="rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-700 dark:bg-slate-900"
+        >
           <span className="mb-1.5 flex items-center gap-2 text-[12px] font-semibold text-slate-500 dark:text-slate-400">
             {POSITION_LABELS[g.pos]}
             <span className="rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-500 dark:bg-slate-700 dark:text-slate-400">
@@ -56,7 +59,7 @@ function PlayerBadges({ players }: { players: Player[] }) {
                 >
                   {p.number}
                 </span>
-                <span className="text-[13px] font-medium text-slate-900 dark:text-white">
+                <span className="truncate text-[13px] font-medium text-slate-900 dark:text-white">
                   {p.name}
                 </span>
               </Link>
@@ -216,19 +219,26 @@ export default async function TeamDetailPage({
           ) : (
             <div className="space-y-4">
               {playerGroups.map((group) => (
-                <div
+                <details
                   key={group.tournamentId}
-                  className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800"
+                  open
+                  className="group overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800"
                 >
-                  <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-700 dark:bg-slate-900">
+                  <summary className="flex cursor-pointer list-none items-center gap-2 border-b border-slate-200 bg-white px-4 py-2.5 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 [&::-webkit-details-marker]:hidden">
                     <span className="text-sm font-semibold text-slate-900 dark:text-white">
                       {group.tournamentName} · {group.players.length} 人
                     </span>
-                  </div>
+                    <span
+                      aria-hidden="true"
+                      className="ml-auto inline-block text-[11px] text-slate-400 transition-transform group-open:rotate-180"
+                    >
+                      ▾
+                    </span>
+                  </summary>
                   <div className="p-3.5">
                     <PlayerBadges players={group.players} />
                   </div>
-                </div>
+                </details>
               ))}
             </div>
           )}
