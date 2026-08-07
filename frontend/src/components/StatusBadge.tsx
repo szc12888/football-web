@@ -1,4 +1,5 @@
 import type { MatchStatus } from "@/lib/types";
+import { getEffectiveStatus } from "@/lib/effective-status";
 
 const STATUS_LABEL: Record<MatchStatus, string> = {
   scheduled: "未开始",
@@ -15,12 +16,20 @@ const STATUS_STYLE: Record<MatchStatus, string> = {
     "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300",
 };
 
-export function StatusBadge({ status }: { status: MatchStatus }) {
+export function StatusBadge({
+  status,
+  kickoffAt,
+}: {
+  status: MatchStatus;
+  kickoffAt?: string | null;
+}) {
+  // scheduled 但开赛时间已到 → 显示进行中（显示层派生，不改后端字段）
+  const s = getEffectiveStatus({ status, kickoffAt });
   return (
     <span
-      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[status]}`}
+      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[s]}`}
     >
-      {STATUS_LABEL[status]}
+      {STATUS_LABEL[s]}
     </span>
   );
 }

@@ -36,7 +36,7 @@ export function MatchCard({
               <span>{awayTeam.name}</span>
             </span>
           </div>
-          <StatusBadge status={match.status} />
+          <StatusBadge status={match.status} kickoffAt={match.kickoffAt} />
         </div>
         <div className="mt-2 flex items-center justify-between text-sm text-slate-600 dark:text-slate-400">
           <time dateTime={match.kickoffAt}>

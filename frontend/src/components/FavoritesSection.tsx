@@ -216,7 +216,12 @@ export function FavoritesSection() {
                       </Link>
                     ) : null}
                     <div className="flex flex-none items-center gap-3">
-                      {item.match && <StatusBadge status={item.match.status} />}
+                      {item.match && (
+                        <StatusBadge
+                          status={item.match.status}
+                          kickoffAt={item.match.kickoffAt}
+                        />
+                      )}
                       <button
                         type="button"
                         onClick={() => handleRemove(item)}

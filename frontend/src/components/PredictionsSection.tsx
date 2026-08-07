@@ -13,6 +13,7 @@ import { EmptyState } from "./EmptyState";
 import { Skeleton } from "./Skeleton";
 import { Pagination } from "./Pagination";
 import { formatKickoffAt } from "@/lib/format";
+import { getEffectiveStatus } from "@/lib/effective-status";
 import { focusRing } from "@/lib/focus-ring";
 
 const PAGE_SIZE = 10;
@@ -207,7 +208,7 @@ export function PredictionsSection() {
                           <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
                             待定
                           </span>
-                          {p.match.status === "scheduled" ? (
+                          {getEffectiveStatus(p.match) === "scheduled" ? (
                             <span className="rounded-full border border-slate-300 px-2 py-0.5 text-[11px] font-medium text-slate-500 dark:border-slate-600 dark:text-slate-400">
                               未开始
                             </span>

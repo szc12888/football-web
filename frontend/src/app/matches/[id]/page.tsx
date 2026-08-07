@@ -313,7 +313,7 @@ export default async function MatchDetailPage({
       <section className="relative mb-7 overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-7">
         <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-600 to-emerald-500" />
         <div className="mb-4 flex items-center justify-between">
-          <StatusBadge status={match.status} />
+          <StatusBadge status={match.status} kickoffAt={match.kickoffAt} />
           <div className="flex items-center gap-2">
             <MatchAdminPanel match={match} />
             <FavoriteButton type="match" targetId={match.id} />
@@ -417,6 +417,7 @@ export default async function MatchDetailPage({
           penaltyAwayScore={match.penaltyAwayScore}
           homeTeamName={home.name ?? ""}
           awayTeamName={away.name ?? ""}
+          kickoffAt={match.kickoffAt}
         />
       </section>
 

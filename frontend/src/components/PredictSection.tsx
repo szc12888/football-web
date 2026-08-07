@@ -8,6 +8,7 @@ import { apiPut } from "@/lib/api.client";
 import { ApiError } from "@/lib/api-error";
 import type { Prediction, PredictionResult } from "@/lib/types";
 import { focusRing } from "@/lib/focus-ring";
+import { getEffectiveStatus } from "@/lib/effective-status";
 
 const inputClass = `w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-center text-[22px] font-bold tabular-nums text-slate-900 transition-colors focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:bg-slate-900 ${focusRing}`;
 
@@ -19,6 +20,7 @@ export function PredictSection({
   penaltyAwayScore = null,
   homeTeamName,
   awayTeamName,
+  kickoffAt,
 }: {
   matchId: number;
   actualHomeScore: number | null;
@@ -27,6 +29,7 @@ export function PredictSection({
   penaltyAwayScore?: number | null;
   homeTeamName: string;
   awayTeamName: string;
+  kickoffAt?: string;
 }) {
   const router = useRouter();
   const { user, loading: userLoading } = useUser();
@@ -138,7 +141,12 @@ export function PredictSection({
   }
 
   const hasPrediction = Boolean(data?.prediction);
-  const matchStatus = data?.matchStatus ?? "scheduled";
+  // 已开赛但状态未录入（scheduled + 开赛时间已到）→ 视为进行中锁定，
+  // 与后端预测接口按开赛时间返回 409 的判定保持一致
+  const matchStatus = getEffectiveStatus({
+    status: data?.matchStatus ?? "scheduled",
+    kickoffAt,
+  });
 
   return (
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">

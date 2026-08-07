@@ -19,6 +19,7 @@ import { CreateMatchModal } from "@/components/CreateMatchModal";
 import { ManageTeamsModal } from "@/components/ManageTeamsModal";
 import { Pagination as PaginationNav } from "@/components/Pagination";
 import { focusRing } from "@/lib/focus-ring";
+import { getEffectiveStatus } from "@/lib/effective-status";
 
 const STATUS_LABELS: Record<MatchStatus, string> = {
   scheduled: "未开始",
@@ -84,8 +85,11 @@ export default function AdminTournamentMatchesPage() {
   } | null>(null);
   // 首帧标记：挂载时 fetchMatches 已由 [tournamentId] effect 触发，本 effect 首帧跳过避免重复请求
   const firstRenderRef = useRef(true);
-  // 竞态防护：递增序号标记最新请求（latest-wins）
-  const reqSeqRef = useRef(0);
+  // 竞态防护：赛事/阶段请求与比赛列表请求各自独立计数（latest-wins）。
+  // 不可共用一个计数器——fetchMatches 与 fetchTournament 经常连调，
+  // 后者会递增计数导致前者的响应被当作过期丢弃（列表不刷新的 bug）
+  const tournamentSeqRef = useRef(0);
+  const matchSeqRef = useRef(0);
 
   useEffect(() => {
     if (!userLoading && (!user || user.role !== "admin")) router.push("/");
@@ -115,12 +119,12 @@ export default function AdminTournamentMatchesPage() {
   // 赛事信息 + 该赛事阶段列表（用于阶段筛选）
   const fetchTournament = useCallback(async () => {
     // 竞态防护：latest-wins，赛事切换时丢弃过期响应
-    const seq = ++reqSeqRef.current;
+    const seq = ++tournamentSeqRef.current;
     try {
       const res = await fetch(`/api/tournaments/${tournamentId}`);
       if (res.ok) {
         const b = (await res.json()) as { data: Tournament };
-        if (seq !== reqSeqRef.current) return;
+        if (seq !== tournamentSeqRef.current) return;
         setTournament(b.data);
       }
     } catch {}
@@ -130,7 +134,7 @@ export default function AdminTournamentMatchesPage() {
       );
       if (res.ok) {
         const b = (await res.json()) as { data: Match[] };
-        if (seq !== reqSeqRef.current) return;
+        if (seq !== tournamentSeqRef.current) return;
         const set = new Set<string>();
         b.data.forEach((m) => {
           if (m.stage) set.add(m.stage);
@@ -143,7 +147,7 @@ export default function AdminTournamentMatchesPage() {
   const fetchMatches = useCallback(
     async (page: number, status: string, stage: string, q: string) => {
       // 竞态防护：latest-wins，快速切换筛选/翻页时丢弃过期响应
-      const seq = ++reqSeqRef.current;
+      const seq = ++matchSeqRef.current;
       setListLoading(true);
       setListError("");
       try {
@@ -165,17 +169,15 @@ export default function AdminTournamentMatchesPage() {
               `/api/tournaments/${tournamentId}/teams?pageSize=100`,
             );
             if (tRes.ok) {
-              const tb = (await tRes.json()) as {
-                data: { list: Team[] };
-              };
-              const hit = tb.data.list.find(
+              const tb = (await tRes.json()) as { data: Team[] };
+              const hit = tb.data.find(
                 (t) =>
                   t.name.toLowerCase().includes(trimmed.toLowerCase()) ||
                   t.shortName.toLowerCase().includes(trimmed.toLowerCase()),
               );
               if (hit) params.set("teamId", String(hit.id));
               else {
-                if (seq !== reqSeqRef.current) return;
+                if (seq !== matchSeqRef.current) return;
                 setMatches([]);
                 setPagination({ page: 1, pageSize: 20, total: 0 });
                 setListLoading(false);
@@ -190,7 +192,7 @@ export default function AdminTournamentMatchesPage() {
           data: Match[];
           pagination: Pagination;
         };
-        if (seq !== reqSeqRef.current) return;
+        if (seq !== matchSeqRef.current) return;
         setMatches(body.data);
         setPagination(body.pagination);
         const ids = new Set<number>();
@@ -200,10 +202,10 @@ export default function AdminTournamentMatchesPage() {
         });
         setTeams(await fetchTeams(ids));
       } catch {
-        if (seq !== reqSeqRef.current) return;
+        if (seq !== matchSeqRef.current) return;
         setListError("加载比赛列表失败");
       } finally {
-        if (seq === reqSeqRef.current) setListLoading(false);
+        if (seq === matchSeqRef.current) setListLoading(false);
       }
     },
     [fetchTeams, tournamentId],
@@ -466,8 +468,10 @@ export default function AdminTournamentMatchesPage() {
                   >
                     删除
                   </button>
-                  <span className={`ml-auto ${badgeClass(m.status)}`}>
-                    {STATUS_LABELS[m.status]}
+                  <span
+                    className={`ml-auto ${badgeClass(getEffectiveStatus(m))}`}
+                  >
+                    {STATUS_LABELS[getEffectiveStatus(m)]}
                   </span>
                 </div>
               </div>
