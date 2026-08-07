@@ -35,7 +35,8 @@ const TOOLS: Array<{
     name: "football_list_matches",
     endpoint: "GET /api/matches",
     auth: false,
-    params: "tournamentId/teamId/status/stage/page 可选",
+    params:
+      "tournamentId/teamId/status/stage/page 可选；可竞猜（未开赛）比赛请用 status=scheduled 过滤，进行中/已结束不可预测（409）",
   },
   {
     name: "football_get_match",

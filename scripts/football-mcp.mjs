@@ -153,7 +153,7 @@ server.registerTool(
   "football_list_matches",
   {
     description:
-      "按条件分页查询比赛列表，支持 tournamentId/teamId/status(scheduled|in_progress|finished)/stage 过滤",
+      "按条件分页查询比赛列表，支持 tournamentId/teamId/status/stage 过滤。注意：只有未开赛的比赛（status=scheduled 且开赛时间未到）才能预测比分；进行中与已结束的比赛不可预测（预测接口返回 409 PREDICTION_LOCKED）。查找当前可竞猜的比赛时请用 status=scheduled 过滤",
     inputSchema: {
       tournamentId: z
         .number()
