@@ -14,7 +14,7 @@
 
 ## 下载位置
 
-- GitHub Release：[待填写——验收前填入 release 链接]
+- GitHub Release：https://github.com/szc12888/football-web/releases/tag/v1.0.0
 - 网盘镜像（备用）：[待填写——验收前填入网盘链接]
 
 ## 一、加载镜像（一次性）
