@@ -63,7 +63,7 @@
 
 ## 5. 客户端接入
 
-- `opencode.json`：`mcp.football = { type: "local", command: ["node", "scripts/football-mcp.mjs"], environment: { MCP_BACKEND_URL: "http://127.0.0.1:7001", MCP_USERNAME: "${MCP_USERNAME}", MCP_PASSWORD: "${MCP_PASSWORD}" }, enabled: true }`——用户名/密码经 `${VAR}` 从系统环境变量展开，**配置文件不含凭据字面量**；未设置时登录类工具报 `MCP_CREDENTIALS_NOT_CONFIGURED`
+- `opencode.json`：`mcp.football = { type: "local", command: ["node", "scripts/football-mcp.mjs"], environment: { MCP_BACKEND_URL: "http://127.0.0.1:7001", MCP_USERNAME: "{env:MCP_USERNAME}", MCP_PASSWORD: "{env:MCP_PASSWORD}" }, enabled: true }`——用户名/密码经 `{env:VAR}`（opencode） 从系统环境变量展开，**配置文件不含凭据字面量**；未设置时登录类工具报 `MCP_CREDENTIALS_NOT_CONFIGURED`
 - `.env.example`：新增 MCP 配置项说明（MCP_BACKEND_URL/MCP_USERNAME/MCP_PASSWORD + 示例值与注释），真实凭据由部署者自行设置
 - WorkBuddy：按课程验收文档连接同一 server（stdio），工具列表可见
 

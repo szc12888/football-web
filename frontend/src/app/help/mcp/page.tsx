@@ -237,33 +237,93 @@ export default function HelpMcpPage() {
             3. 客户端配置
           </h2>
           <p className="mt-2 text-[13px] text-slate-500 dark:text-slate-400">
-            opencode 配置（合并进你自己的 opencode.json；完整示例见{" "}
+            凭据一律通过环境变量注入（
             <code className="rounded bg-slate-100 px-1 py-0.5 text-[12px] dark:bg-slate-800">
-              docs/agent/opencode.football.example.json
+              MCP_BACKEND_URL
             </code>
-            ）：
+            、
+            <code className="rounded bg-slate-100 px-1 py-0.5 text-[12px] dark:bg-slate-800">
+              MCP_USERNAME
+            </code>
+            、
+            <code className="rounded bg-slate-100 px-1 py-0.5 text-[12px] dark:bg-slate-800">
+              MCP_PASSWORD
+            </code>
+            ），配置中禁止写死账号密码。不同客户端的插值语法不同，按你的客户端选一段：
           </p>
-          <div className="mt-3">
-            <CodeBlock
-              title="opencode.json"
-              code={`"football": {
+          <div className="mt-3 space-y-4">
+            <div>
+              <p className="mb-1.5 text-[12px] font-semibold text-slate-600 dark:text-slate-300">
+                opencode（语法{" "}
+                <code className="rounded bg-slate-100 px-1 py-0.5 text-[11px] dark:bg-slate-800">
+                  {"{env:VAR}"}
+                </code>
+                ；合并进 opencode.json，完整示例见
+                docs/agent/opencode.football.example.json）
+              </p>
+              <CodeBlock
+                title="opencode.json"
+                code={`"football": {
   "type": "local",
   "command": ["node", "scripts/football-mcp.mjs"],
   "enabled": true,
   "environment": {
     "MCP_BACKEND_URL": "http://127.0.0.1:7001",
-    "MCP_USERNAME": "\${MCP_USERNAME}",
-    "MCP_PASSWORD": "\${MCP_PASSWORD}"
+    "MCP_USERNAME": "{env:MCP_USERNAME}",
+    "MCP_PASSWORD": "{env:MCP_PASSWORD}"
   }
 }`}
-            />
+              />
+            </div>
+            <div>
+              <p className="mb-1.5 text-[12px] font-semibold text-slate-600 dark:text-slate-300">
+                Claude Code（语法{" "}
+                <code className="rounded bg-slate-100 px-1 py-0.5 text-[11px] dark:bg-slate-800">
+                  {"${VAR}"}
+                </code>
+                ；写入项目根 .mcp.json）
+              </p>
+              <CodeBlock
+                title=".mcp.json"
+                code={`{
+  "mcpServers": {
+    "football": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["scripts/football-mcp.mjs"],
+      "env": {
+        "MCP_BACKEND_URL": "http://127.0.0.1:7001",
+        "MCP_USERNAME": "\${MCP_USERNAME}",
+        "MCP_PASSWORD": "\${MCP_PASSWORD}"
+      }
+    }
+  }
+}`}
+              />
+            </div>
+            <div>
+              <p className="mb-1.5 text-[12px] font-semibold text-slate-600 dark:text-slate-300">
+                Codex（语法{" "}
+                <code className="rounded bg-slate-100 px-1 py-0.5 text-[11px] dark:bg-slate-800">
+                  {"${VAR}"}
+                </code>
+                ；写入 ~/.codex/config.toml）
+              </p>
+              <CodeBlock
+                title="config.toml"
+                code={`[mcp_servers.football]
+command = "node"
+args = ["scripts/football-mcp.mjs"]
+env = { MCP_BACKEND_URL = "http://127.0.0.1:7001", MCP_USERNAME = "\${MCP_USERNAME}", MCP_PASSWORD = "\${MCP_PASSWORD}" }`}
+              />
+            </div>
           </div>
           <p className="mt-2 text-[13px] text-slate-500 dark:text-slate-400">
             WorkBuddy 或其他 MCP 客户端：添加 stdio server，命令{" "}
             <code className="rounded bg-slate-100 px-1 py-0.5 text-[12px] dark:bg-slate-800">
               node scripts/football-mcp.mjs
             </code>
-            ，工作目录为仓库根，注入上述三个环境变量。重启客户端后工具列表出现{" "}
+            ，工作目录为仓库根，注入上述三个环境变量（按该客户端的环境变量展开语法）。重启客户端后工具列表出现{" "}
             <code className="rounded bg-slate-100 px-1 py-0.5 text-[12px] dark:bg-slate-800">
               football_*
             </code>{" "}

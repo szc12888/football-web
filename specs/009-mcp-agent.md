@@ -55,7 +55,7 @@
 - **AC-05**：缺必填参数（如 football_get_match 无 id）→ 工具层拒绝（isError），不发出 HTTP 请求。
 - **AC-06**：后端返回的错误信封含 requestId 时，错误文本包含 requestId；无 requestId 时用 "unknown" 占位，文本结构完整。
 - **AC-07**：后端未启动时调用任何工具 → `MCP_BACKEND_UNREACHABLE`（中文提示），不抛堆栈。
-- **AC-08**：`opencode.json` 配置 `mcp.football` 后，opencode 工具列表可见 football_* 工具，自然语言请求（如"查 2026 世界杯积分榜"）可触发真实后端调用并返回结果（录屏存证）。
+- **AC-08**：`opencode.json` 配置 `mcp.football` 后，opencode 工具列表可见 football_* 工具，自然语言请求（如"查 2026 世界杯积分榜"）可触发真实后端调用并返回结果（录屏存证）。**多客户端配置（补充）**：凭据一律经环境变量注入（MCP_BACKEND_URL/MCP_USERNAME/MCP_PASSWORD，配置禁止写死）；**插值语法因客户端而异**——opencode 用 `{env:VAR}`、Claude Code 与 Codex 用 `${VAR}`（展开系统环境变量）；`docs/agent/009-mcp.md` 与帮助页 `/help/mcp` 按客户端分别给出示例。
 - **AC-09**：`docs/agent/009-mcp.md` 含完整 17 工具清单、参数映射表、调用步骤、结果解释规则、安全边界说明。
 - **AC-10（零凭据字面量）**：server 未配置 MCP_USERNAME/MCP_PASSWORD 启动时，公开类工具调用正常；登录类工具调用 → `MCP_CREDENTIALS_NOT_CONFIGURED`（明确中文提示）；`football-mcp.mjs` 源码与 `opencode.json` 中搜索不到任何密码字面量（演示账号值仅存在于 `.env.example` 注释）。
 - **AC-11**：`.env.example` 含 MCP 配置项说明（MCP_BACKEND_URL/MCP_USERNAME/MCP_PASSWORD + 示例值与注释）。
