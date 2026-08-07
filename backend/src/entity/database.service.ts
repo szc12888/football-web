@@ -788,7 +788,9 @@ export class DatabaseService {
         const parsed = parseSquadRows(squad.rows);
         const current = (countLinks.get(tid, squad.teamId) as { n: number }).n;
         if (current === parsed.length) continue;
-        // 重建：先取该队旧关联行对应的档案（删除关联行前缓存），用于按名字复用
+        // 重建：先取该队旧关联行对应的档案（删除关联行前缓存），用于按名字复用；
+        // 再加"孤儿同名档案"池（019b 重建 tournament_players 后旧档案无关联行，
+        // 优先复用它们，避免全员新建导致档案翻倍）。
         const oldPlayers = db
           .prepare(
             `SELECT tp.player_id AS pid, p.name AS name
@@ -796,6 +798,13 @@ export class DatabaseService {
                WHERE tp.tournament_id = ? AND tp.team_id = ?`,
           )
           .all(tid, squad.teamId) as Array<{ pid: number; name: string }>;
+        const orphanPool = db
+          .prepare(
+            `SELECT p.id AS pid, p.name AS name FROM players p
+             WHERE NOT EXISTS (SELECT 1 FROM tournament_players tp
+                               WHERE tp.player_id = p.id)`,
+          )
+          .all() as Array<{ pid: number; name: string }>;
         db.exec("BEGIN");
         let ok = false;
         try {
@@ -804,9 +813,11 @@ export class DatabaseService {
           ).run(tid, squad.teamId);
           const used = new Set<number>();
           for (const item of parsed) {
-            let pid = oldPlayers.find(
-              (p) => p.name === item.name && !used.has(p.pid),
-            )?.pid;
+            let pid =
+              oldPlayers.find((p) => p.name === item.name && !used.has(p.pid))
+                ?.pid ??
+              orphanPool.find((p) => p.name === item.name && !used.has(p.pid))
+                ?.pid;
             if (pid === undefined) {
               const r = insertPlayer.get(item.name) as { id: number };
               pid = r.id;
