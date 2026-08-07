@@ -5,7 +5,10 @@ import { ApiError } from "@/lib/api-error";
 import type { AdminPlayerArchive, Tournament } from "@/lib/types";
 
 vi.mock("@/lib/auth-context", () => ({ useUser: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("@/lib/api.client", () => ({
   apiPost: vi.fn(),
   apiPatch: vi.fn(),

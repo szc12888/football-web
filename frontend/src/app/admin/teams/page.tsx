@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useUser } from "@/lib/auth-context";
 import { apiDelete } from "@/lib/api.client";
 import { ApiError } from "@/lib/api-error";
@@ -26,7 +26,14 @@ const dangerBtn = `rounded-full border border-rose-200 px-3 py-1 text-xs font-se
 
 export default function AdminTeamsPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, loading: userLoading } = useUser();
+  const q = searchParams.get("q") ?? "";
+
+  const [searchInput, setSearchInput] = useState(q);
+  const [searchTimer, setSearchTimer] = useState<ReturnType<
+    typeof setTimeout
+  > | null>(null);
 
   const [teams, setTeams] = useState<Team[]>([]);
   const [listLoading, setListLoading] = useState(true);
@@ -58,7 +65,9 @@ export default function AdminTeamsPage() {
     setListLoading(true);
     setListError("");
     try {
-      const res = await fetch("/api/teams?pageSize=100");
+      const qs = new URLSearchParams({ pageSize: "100" });
+      if (q) qs.set("q", q);
+      const res = await fetch(`/api/teams?${qs.toString()}`);
       if (!res.ok) throw new Error();
       const body = (await res.json()) as { data: Team[] };
       setTeams(body.data);
@@ -67,7 +76,7 @@ export default function AdminTeamsPage() {
     } finally {
       setListLoading(false);
     }
-  }, []);
+  }, [q]);
 
   const fetchPlayers = useCallback(async (teamId: number) => {
     setLoadingPlayerId(teamId);
@@ -92,6 +101,25 @@ export default function AdminTeamsPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchTeams();
   }, [fetchTeams]);
+
+  useEffect(() => {
+    return () => {
+      if (searchTimer) clearTimeout(searchTimer);
+    };
+  }, [searchTimer]);
+
+  function onSearchChange(value: string) {
+    setSearchInput(value);
+    if (searchTimer) clearTimeout(searchTimer);
+    setSearchTimer(
+      setTimeout(() => {
+        const params = new URLSearchParams(searchParams.toString());
+        if (value) params.set("q", value);
+        else params.delete("q");
+        router.push(`?${params.toString()}`);
+      }, 300),
+    );
+  }
 
   const showToast = (msg: string, type: "success" | "error") => {
     setToast({ msg, type });
@@ -188,6 +216,30 @@ export default function AdminTeamsPage() {
         </button>
       </header>
 
+      <div className="relative mb-6">
+        <input
+          type="search"
+          value={searchInput}
+          onChange={(e) => onSearchChange(e.target.value)}
+          placeholder="搜索球队名称，如 红狼"
+          aria-label="搜索球队"
+          className={`w-full rounded-full border border-slate-200 bg-white py-2.5 pl-11 pr-4 text-sm text-slate-900 placeholder-slate-400 transition-colors focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder-slate-500 ${focusRing}`}
+        />
+        <svg
+          className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="7" />
+          <path d="M21 21l-4.3-4.3" />
+        </svg>
+      </div>
+
       {listLoading && (
         <div className="space-y-3">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -201,11 +253,23 @@ export default function AdminTeamsPage() {
       {listError && (
         <ErrorState message={listError} onRetry={() => void fetchTeams()} />
       )}
-      {!listLoading && !listError && teams.length === 0 && (
-        <p className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
-          暂无球队，点击「新建球队」创建
-        </p>
-      )}
+      {!listLoading &&
+        !listError &&
+        teams.length === 0 &&
+        (q ? (
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center dark:border-slate-800 dark:bg-slate-800">
+            <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+              没有匹配的球队
+            </p>
+            <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+              换个关键词试试，或清空搜索查看全部球队
+            </p>
+          </div>
+        ) : (
+          <p className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
+            暂无球队，点击「新建球队」创建
+          </p>
+        ))}
 
       {!listLoading && !listError && teams.length > 0 && (
         <div className="space-y-3">

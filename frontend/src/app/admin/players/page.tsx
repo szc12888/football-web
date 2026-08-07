@@ -10,6 +10,7 @@ import { PhotoAvatar } from "@/components/PhotoAvatar";
 import { PlayerArchiveModal } from "@/components/PlayerArchiveModal";
 import { PlayerLinksModal } from "@/components/PlayerLinksModal";
 import { ErrorState } from "@/components/ErrorState";
+import { Pagination as PaginationNav } from "@/components/Pagination";
 import { focusRing } from "@/lib/focus-ring";
 
 const PAGE_SIZE = 20;
@@ -245,42 +246,12 @@ export default function AdminPlayersPage() {
           ))}
 
           {totalPages > 1 && (
-            <nav
-              aria-label="分页"
-              className="flex items-center justify-center gap-2 pt-2"
-            >
-              <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page <= 1}
-                aria-label="上一页"
-                className={`${smallBtn} disabled:opacity-40`}
-              >
-                上一页
-              </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
-                <button
-                  key={n}
-                  onClick={() => setPage(n)}
-                  aria-label={`第 ${n} 页`}
-                  aria-current={n === page ? "page" : undefined}
-                  className={`rounded-full px-3 py-1 text-sm ${
-                    n === page
-                      ? "bg-emerald-600 text-white"
-                      : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                  } ${focusRing}`}
-                >
-                  {n}
-                </button>
-              ))}
-              <button
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page >= totalPages}
-                aria-label="下一页"
-                className={`${smallBtn} disabled:opacity-40`}
-              >
-                下一页
-              </button>
-            </nav>
+            <PaginationNav
+              page={pagination.page}
+              pageSize={pagination.pageSize}
+              total={pagination.total}
+              onPageChange={(n) => setPage(n)}
+            />
           )}
         </div>
       )}

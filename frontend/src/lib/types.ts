@@ -54,8 +54,20 @@ export interface UserProfile {
   role: "user" | "admin";
   nickname: string;
   isActive: boolean;
+  /** 个人简介（1-200 字，空/清除时为 null） */
+  bio?: string | null;
+  /** 头像相对路径或绝对 URL，为空时 PhotoAvatar 回退昵称首字符 */
+  avatarUrl?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** GET /api/me/predictions/stats 预测统计（一次 SQL 分组计数） */
+export interface PredictionStats {
+  total: number;
+  hit: number;
+  miss: number;
+  pending: number;
 }
 
 export interface StandingsRow {

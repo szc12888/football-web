@@ -1,10 +1,11 @@
 import { describe, test, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 vi.mock("@/lib/auth-context", () => ({ useUser: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
   useParams: () => ({ id: "1" }),
 }));
 vi.mock("@/lib/api.client", () => ({
@@ -197,6 +198,47 @@ describe("admin/matches/[id] 编辑首发入口（014/017b AC-10）", () => {
     expect(
       await screen.findByRole("checkbox", { name: "选择 主队球员1" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("admin/matches/[id] 分页（020 AC-05）", () => {
+  test("渲染 Pagination，点击第 2 页重新请求 page=2", async () => {
+    mockedUseUser.mockReturnValue(adminUser);
+    const calls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      (input: RequestInfo | URL) => {
+        const url = String(input);
+        calls.push(url);
+        if (url.startsWith("/api/matches?")) {
+          const query = new URL(url, "http://x").searchParams;
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              data: [matchRow],
+              pagination: {
+                page: Number(query.get("page") ?? "1"),
+                pageSize: 20,
+                total: 25,
+              },
+            }),
+          } as unknown as Response);
+        }
+        return Promise.resolve({
+          ok: false,
+          status: 404,
+          json: async () => ({}),
+        } as unknown as Response);
+      },
+    );
+    render(<AdminTournamentMatchesPage />);
+    await screen.findByRole("button", { name: /编辑比赛/ });
+    await userEvent.click(
+      await screen.findByRole("button", { name: "第 2 页" }),
+    );
+    await waitFor(() =>
+      expect(calls.some((c) => c.includes("page=2"))).toBe(true),
+    );
   });
 });
 

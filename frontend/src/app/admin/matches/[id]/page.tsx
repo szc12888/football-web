@@ -17,6 +17,7 @@ import { ErrorState } from "@/components/ErrorState";
 import { LineupEditor } from "@/components/LineupEditor";
 import { CreateMatchModal } from "@/components/CreateMatchModal";
 import { ManageTeamsModal } from "@/components/ManageTeamsModal";
+import { Pagination as PaginationNav } from "@/components/Pagination";
 import { focusRing } from "@/lib/focus-ring";
 
 const STATUS_LABELS: Record<MatchStatus, string> = {
@@ -459,20 +460,15 @@ export default function AdminTournamentMatchesPage() {
       )}
 
       {totalPages > 1 && (
-        <div className="mt-6 flex items-center justify-center gap-1.5">
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
-            <button
-              key={n}
-              onClick={() => fetchMatches(n, filter, stageFilter, searchInput)}
-              className={`h-9 min-w-9 rounded-full px-2.5 text-sm font-semibold ${
-                n === pagination.page
-                  ? "bg-emerald-600 text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-emerald-600/10 dark:bg-slate-800 dark:text-slate-300"
-              } ${focusRing}`}
-            >
-              {n}
-            </button>
-          ))}
+        <div className="mt-6">
+          <PaginationNav
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            total={pagination.total}
+            onPageChange={(n) =>
+              void fetchMatches(n, filter, stageFilter, searchInput)
+            }
+          />
         </div>
       )}
 

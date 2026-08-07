@@ -7,6 +7,7 @@ import type { Pagination, Team } from "@/lib/types";
 import { ErrorState } from "@/components/ErrorState";
 import { EmptyState } from "@/components/EmptyState";
 import { Skeleton } from "@/components/Skeleton";
+import { Pagination as PaginationNav } from "@/components/Pagination";
 import { focusRing } from "@/lib/focus-ring";
 
 const PAGE_SIZE = 12;
@@ -132,12 +133,6 @@ export default function TeamsPage() {
     if (value) params.set("tournamentId", value);
     else params.delete("tournamentId");
     params.delete("page");
-    router.push(`?${params.toString()}`);
-  }
-
-  function goToPage(n: number) {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("page", String(n));
     router.push(`?${params.toString()}`);
   }
 
@@ -291,34 +286,11 @@ export default function TeamsPage() {
       </section>
 
       {state.status === "success" && state.data.length > 0 && (
-        <nav
-          aria-label="分页"
-          className="mt-9 mb-14 flex flex-wrap items-center justify-center gap-2"
-        >
-          {Array.from(
-            {
-              length: Math.max(
-                1,
-                Math.ceil(state.pagination.total / PAGE_SIZE),
-              ),
-            },
-            (_, i) => i + 1,
-          ).map((n) => (
-            <button
-              key={n}
-              onClick={() => goToPage(n)}
-              aria-label={`第 ${n} 页`}
-              aria-current={n === page ? "page" : undefined}
-              className={`inline-flex h-10 min-w-10 items-center justify-center rounded-full px-3 text-sm font-semibold transition-colors ${
-                n === page
-                  ? "bg-emerald-600 text-white shadow-sm"
-                  : "border border-transparent bg-slate-100 text-slate-500 hover:border-emerald-600 hover:bg-emerald-600/10 hover:text-emerald-600 dark:bg-slate-800 dark:text-slate-400"
-              } ${focusRing}`}
-            >
-              {n}
-            </button>
-          ))}
-        </nav>
+        <PaginationNav
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={state.pagination.total}
+        />
       )}
     </main>
   );

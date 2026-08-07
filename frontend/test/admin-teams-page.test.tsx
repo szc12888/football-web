@@ -1,12 +1,21 @@
 ﻿import { describe, test, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import {
+  MemoryRouter,
+  useSearchParams as useReactSearchParams,
+  useNavigate,
+} from "react-router-dom";
 import { ApiError } from "@/lib/api-error";
 import type { Player, PlayerLinkRow, Team } from "@/lib/types";
 
 vi.mock("@/lib/auth-context", () => ({ useUser: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => useReactSearchParams()[0],
+  useRouter: () => {
+    const navigate = useNavigate();
+    return { push: (url: string) => navigate(url) };
+  },
 }));
 vi.mock("@/lib/api.client", () => ({
   apiPost: vi.fn(),
@@ -85,12 +94,14 @@ function mockFetchAdmin() {
   spy.mockImplementation((input: RequestInfo | URL) => {
     const url = String(input);
     if (url.startsWith("/api/teams?")) {
+      const q = new URLSearchParams(url.split("?")[1]).get("q") ?? "";
+      const data = q ? teams.filter((t) => t.name.includes(q)) : teams;
       return Promise.resolve({
         ok: true,
         status: 200,
         json: async () => ({
-          data: teams,
-          pagination: { page: 1, pageSize: 100, total: 2 },
+          data,
+          pagination: { page: 1, pageSize: 100, total: data.length },
         }),
       } as unknown as Response);
     }
@@ -156,7 +167,11 @@ function mockFetchAdmin() {
 async function renderPage() {
   mockedUseUser.mockReturnValue(adminUser);
   mockFetchAdmin();
-  render(<AdminTeamsPage />);
+  render(
+    <MemoryRouter initialEntries={["/admin/teams"]}>
+      <AdminTeamsPage />
+    </MemoryRouter>,
+  );
   await screen.findByText("红狼");
 }
 
@@ -532,5 +547,88 @@ describe("admin/teams 球员 CRUD（015 AC-06..AC-08）", () => {
       expect(mockedApiDelete).toHaveBeenCalledWith("/api/admin/players/102"),
     );
     expect(await screen.findByText("已删除球员")).toBeInTheDocument();
+  });
+});
+
+describe("admin/teams 搜索（020 AC-06 / BR-06）", () => {
+  function teamFetchUrls() {
+    return vi
+      .mocked(globalThis.fetch)
+      .mock.calls.map((c) => String(c[0]))
+      .filter((u) => u.startsWith("/api/teams"));
+  }
+
+  test("输入关键词：防抖 300ms 后请求带 q，列表按 q 过滤", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+
+    await user.type(
+      screen.getByRole("searchbox", { name: "搜索球队" }),
+      "红狼",
+    );
+    await waitFor(() =>
+      expect(
+        teamFetchUrls().some((u) => u.includes("q=%E7%BA%A2%E7%8B%BC")),
+      ).toBe(true),
+    );
+    // 防抖合并：连续输入两个字符只触发一次带 q 的请求
+    expect(teamFetchUrls().filter((u) => u.includes("q="))).toHaveLength(1);
+    expect(screen.getByText("红狼")).toBeInTheDocument();
+    expect(screen.queryByText("蓝鹰")).not.toBeInTheDocument();
+  });
+
+  test("清空搜索框：不带 q 重新请求，恢复全量列表", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    const search = screen.getByRole("searchbox", { name: "搜索球队" });
+
+    await user.type(search, "红");
+    await waitFor(() =>
+      expect(teamFetchUrls().some((u) => u.includes("q="))).toBe(true),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText("蓝鹰")).not.toBeInTheDocument(),
+    );
+
+    await user.clear(search);
+    await waitFor(() =>
+      expect(
+        teamFetchUrls().some(
+          (u) => u.includes("pageSize=100") && !u.includes("q="),
+        ),
+      ).toBe(true),
+    );
+    expect(await screen.findByText("蓝鹰")).toBeInTheDocument();
+  });
+
+  test("搜索无结果显示「没有匹配的球队」空态", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+
+    await user.type(
+      screen.getByRole("searchbox", { name: "搜索球队" }),
+      "不存在的队",
+    );
+
+    expect(await screen.findByText("没有匹配的球队")).toBeInTheDocument();
+  });
+
+  test("搜索过滤后展开球员仍可用", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+
+    await user.type(
+      screen.getByRole("searchbox", { name: "搜索球队" }),
+      "红狼",
+    );
+    await waitFor(() =>
+      expect(teamFetchUrls().some((u) => u.includes("q="))).toBe(true),
+    );
+    await screen.findByText("红狼");
+    expect(screen.queryByText("蓝鹰")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "查看 红狼 球员" }));
+    expect(await screen.findByText("张三")).toBeInTheDocument();
+    expect(screen.getByText("李四")).toBeInTheDocument();
   });
 });

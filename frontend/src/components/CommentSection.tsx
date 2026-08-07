@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useUser } from "@/lib/auth-context";
 import { apiGet, apiPost, apiDelete } from "@/lib/api.client";
 import type { CommentItem, CommentListResponse } from "@/lib/types";
+import { Pagination } from "@/components/Pagination";
 import { focusRing } from "@/lib/focus-ring";
 
 const MAX_COMMENT_LENGTH = 500;
@@ -27,36 +28,6 @@ function formatTime(iso: string): string {
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days} 天前`;
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-// 分页页码序列：页数多时保留首尾 + 当前页附近，中间用省略号折叠
-function getPageNumbers(
-  current: number,
-  totalPages: number,
-): Array<number | "ellipsis"> {
-  if (totalPages <= 7) {
-    return Array.from({ length: totalPages }, (_, i) => i + 1);
-  }
-  const candidates = [
-    1,
-    2,
-    current - 1,
-    current,
-    current + 1,
-    totalPages - 1,
-    totalPages,
-  ];
-  const sorted = candidates
-    .filter((p) => p >= 1 && p <= totalPages)
-    .sort((a, b) => a - b);
-  const result: Array<number | "ellipsis"> = [];
-  let previous = 0;
-  sorted.forEach((p) => {
-    if (p - previous > 1) result.push("ellipsis");
-    result.push(p);
-    previous = p;
-  });
-  return result;
 }
 
 function Spinner({ className = "h-4 w-4" }: { className?: string }) {
@@ -181,7 +152,6 @@ export function CommentSection({ matchId }: { matchId: number }) {
   }
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const pageNumbers = getPageNumbers(page, totalPages);
 
   const canDelete = (comment: CommentItem): boolean =>
     !comment.isDeleted &&
@@ -376,54 +346,12 @@ export function CommentSection({ matchId }: { matchId: number }) {
         </div>
 
         {totalPages > 1 ? (
-          <nav
-            aria-label="评论分页"
-            className="mt-6 flex flex-wrap items-center justify-center gap-2"
-          >
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => page > 1 && setPage(page - 1)}
-              className="rounded-full bg-slate-100 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-            >
-              上一页
-            </button>
-            {pageNumbers.map((item, index) => {
-              if (item === "ellipsis") {
-                return (
-                  <span
-                    key={`ellipsis-${index}`}
-                    className="px-1 text-sm text-slate-400"
-                  >
-                    …
-                  </span>
-                );
-              }
-              return (
-                <button
-                  key={item}
-                  type="button"
-                  aria-current={item === page ? "page" : undefined}
-                  onClick={() => setPage(item)}
-                  className={`h-9 w-9 rounded-full text-sm font-medium transition ${
-                    item === page
-                      ? "bg-emerald-600 font-semibold text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-                  } ${focusRing}`}
-                >
-                  {item}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              disabled={page >= totalPages}
-              onClick={() => page < totalPages && setPage(page + 1)}
-              className="rounded-full bg-slate-100 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-            >
-              下一页
-            </button>
-          </nav>
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            onPageChange={setPage}
+          />
         ) : null}
       </div>
     </section>

@@ -13,6 +13,10 @@ vi.mock("next/link", () => ({
     children: React.ReactNode;
   }) => <a href={href}>{children}</a>,
 }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 import { useUser } from "@/lib/auth-context";
 const mockedUseUser = vi.mocked(useUser);
@@ -330,7 +334,7 @@ describe("CommentSection", () => {
     });
     render(<CommentSection matchId={1} />);
     expect(await screen.findByText("这场踢得漂亮")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "2" }));
+    await userEvent.click(screen.getByRole("button", { name: "第 2 页" }));
     expect(await screen.findByText("第二页评论")).toBeInTheDocument();
     expect(calls.some((c) => c.url.includes("page=2"))).toBe(true);
   });
@@ -380,7 +384,7 @@ describe("CommentSection", () => {
     );
     render(<CommentSection matchId={1} />);
     expect(await screen.findByText("这场踢得漂亮")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "2" }));
+    await userEvent.click(screen.getByRole("button", { name: "第 2 页" }));
     expect(await screen.findByText("第二页唯一评论")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "删除" }));
     await waitFor(() => {

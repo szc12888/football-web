@@ -161,6 +161,9 @@ describe("TeamsPage", () => {
     });
     render(wrap(<TeamsPage />));
     await screen.findByText("球队1");
+    // 52 队 / 12 = 5 页（≤5 全显），窗口不收缩
+    expect(screen.getByRole("button", { name: "第 5 页" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "第 6 页" })).toBeNull();
     await userEvent.click(
       await screen.findByRole("button", { name: "第 2 页" }),
     );
