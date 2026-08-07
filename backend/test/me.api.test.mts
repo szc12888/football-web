@@ -146,3 +146,122 @@ test("AC-09: PATCH /api/me/profile updates nickname", async () => {
     stopServer();
   }
 });
+
+test("AC-04: PATCH /api/me/profile updates bio", async () => {
+  await startServer();
+  try {
+    const cookie = await loginAs("alice", "alice12345");
+    const r = await fetch(`${baseUrl}/api/me/profile`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ bio: "热爱足球十年的老球迷" }),
+    });
+    assert.equal(r.status, 200);
+    const b = (await r.json()) as { data: { bio: string | null } };
+    assert.equal(b.data.bio, "热爱足球十年的老球迷");
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-04: empty bio clears to null", async () => {
+  await startServer();
+  try {
+    const cookie = await loginAs("bob", "bob12345");
+    const set = await fetch(`${baseUrl}/api/me/profile`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ bio: "先写一段简介" }),
+    });
+    assert.equal(set.status, 200);
+    const clear = await fetch(`${baseUrl}/api/me/profile`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ bio: "" }),
+    });
+    assert.equal(clear.status, 200);
+    const b = (await clear.json()) as { data: { bio: string | null } };
+    assert.equal(b.data.bio, null);
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-04: bio longer than 200 chars returns 400", async () => {
+  await startServer();
+  try {
+    const cookie = await loginAs("alice", "alice12345");
+    const r = await fetch(`${baseUrl}/api/me/profile`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ bio: "足".repeat(201) }),
+    });
+    assert.equal(r.status, 400);
+    const b = (await r.json()) as { error: { code: string } };
+    assert.equal(b.error.code, "INVALID_QUERY");
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-04: PATCH /api/me/profile updates avatarUrl and null clears", async () => {
+  await startServer();
+  try {
+    const cookie = await loginAs("bob", "bob12345");
+    const set = await fetch(`${baseUrl}/api/me/profile`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ avatarUrl: "/uploads/avatar-2-123.jpg" }),
+    });
+    assert.equal(set.status, 200);
+    const setBody = (await set.json()) as {
+      data: { avatarUrl: string | null };
+    };
+    assert.equal(setBody.data.avatarUrl, "/uploads/avatar-2-123.jpg");
+
+    const clear = await fetch(`${baseUrl}/api/me/profile`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ avatarUrl: null }),
+    });
+    assert.equal(clear.status, 200);
+    const clearBody = (await clear.json()) as {
+      data: { avatarUrl: string | null };
+    };
+    assert.equal(clearBody.data.avatarUrl, null);
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-04: avatarUrl longer than 500 chars returns 400", async () => {
+  await startServer();
+  try {
+    const cookie = await loginAs("alice", "alice12345");
+    const r = await fetch(`${baseUrl}/api/me/profile`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ avatarUrl: "a".repeat(501) }),
+    });
+    assert.equal(r.status, 400);
+    const b = (await r.json()) as { error: { code: string } };
+    assert.equal(b.error.code, "INVALID_QUERY");
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-04: non-string bio returns 400", async () => {
+  await startServer();
+  try {
+    const cookie = await loginAs("alice", "alice12345");
+    const r = await fetch(`${baseUrl}/api/me/profile`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ bio: 123 }),
+    });
+    assert.equal(r.status, 400);
+  } finally {
+    stopServer();
+  }
+});

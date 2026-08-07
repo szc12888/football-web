@@ -31,14 +31,37 @@ export class UserBizService {
     return toUserProfile(user);
   }
 
-  updateProfile(userId: number, input: { nickname?: string }): UserProfile {
+  /** 020：bio/avatarUrl 可选部分更新；undefined 不改动，null 清除。 */
+  updateProfile(
+    userId: number,
+    input: {
+      nickname?: string;
+      bio?: string | null;
+      avatarUrl?: string | null;
+    },
+  ): UserProfile {
     const current = this.userService.findById(userId);
     if (!current) throw userNotFound();
+    const patch: {
+      nickname?: string;
+      bio?: string | null;
+      avatarUrl?: string | null;
+    } = {};
     const nickname = input.nickname?.trim();
     if (nickname && nickname !== current.nickname) {
-      return this.userService.updateProfile(userId, nickname);
+      patch.nickname = nickname;
     }
-    return toUserProfile(current);
+    if (input.bio !== undefined && input.bio !== current.bio) {
+      patch.bio = input.bio;
+    }
+    if (
+      input.avatarUrl !== undefined &&
+      input.avatarUrl !== current.avatarUrl
+    ) {
+      patch.avatarUrl = input.avatarUrl;
+    }
+    if (Object.keys(patch).length === 0) return toUserProfile(current);
+    return this.userService.updateProfile(userId, patch);
   }
 
   adminUpdateUser(
@@ -60,7 +83,7 @@ export class UserBizService {
       this.userService.setActive(targetId, input.isActive);
     }
     if (input.nickname !== undefined && input.nickname !== target.nickname) {
-      this.userService.updateProfile(targetId, input.nickname);
+      this.userService.updateProfile(targetId, { nickname: input.nickname });
     }
     return toUserProfile(this.userService.findById(targetId)!);
   }

@@ -123,6 +123,8 @@ test("AC-01: unauthenticated requests return 401", async () => {
     assert.equal(get.status, 401);
     const list = await fetch(`${baseUrl}/api/me/predictions`);
     assert.equal(list.status, 401);
+    const stats = await fetch(`${baseUrl}/api/me/predictions/stats`);
+    assert.equal(stats.status, 401);
   } finally {
     stopServer();
   }
@@ -308,6 +310,50 @@ test("AC-14: predictions table empty on first start", async () => {
   await startServer();
   try {
     assert.equal(countPredictions(), 0);
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-15: stats counts hit/miss/pending from single SQL", async () => {
+  await startServer();
+  try {
+    const cookie = await loginAs("alice", "alice12345");
+    // match 1 finished 2:1 → 预测 2:1 = hit
+    seedPrediction(2, 1, 2, 1);
+    // match 2 finished 0:0 → 预测 1:1 = miss
+    seedPrediction(2, 2, 1, 1);
+    // match 4 scheduled → pending
+    seedPrediction(2, 4, 1, 1);
+    const r = await fetch(`${baseUrl}/api/me/predictions/stats`, {
+      headers: { Cookie: cookie },
+    });
+    assert.equal(r.status, 200);
+    assert.deepEqual((await r.json()).data, {
+      total: 3,
+      hit: 1,
+      miss: 1,
+      pending: 1,
+    });
+  } finally {
+    stopServer();
+  }
+});
+
+test("AC-16: stats returns all zeroes without predictions", async () => {
+  await startServer();
+  try {
+    const cookie = await loginAs("alice", "alice12345");
+    const r = await fetch(`${baseUrl}/api/me/predictions/stats`, {
+      headers: { Cookie: cookie },
+    });
+    assert.equal(r.status, 200);
+    assert.deepEqual((await r.json()).data, {
+      total: 0,
+      hit: 0,
+      miss: 0,
+      pending: 0,
+    });
   } finally {
     stopServer();
   }

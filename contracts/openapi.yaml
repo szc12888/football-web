@@ -1857,7 +1857,10 @@ paths:
   /api/me/profile:
     patch:
       operationId: updateProfile
-      summary: 当前用户改昵称
+      summary: 当前用户改昵称/简介/头像链接（020）
+      description: |
+        部分更新：nickname（1-50）/ bio（1-200，空串=清除 null）/ avatarUrl
+        （相对或绝对 URL，null=清除，>500 拒绝）。password 由既有改密接口处理。
       security:
         - cookieAuth: []
       requestBody:
@@ -1869,6 +1872,12 @@ paths:
               properties:
                 nickname:
                   type: string
+                bio:
+                  type: string
+                  maxLength: 200
+                avatarUrl:
+                  type: string
+                  maxLength: 500
       responses:
         "200":
           description: 更新成功
@@ -1880,8 +1889,89 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/UserProfile"
+        "400":
+          description: 参数错误（bio 超长/类型非法）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
         "401":
           description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+  /api/me/avatar:
+    post:
+      operationId: uploadAvatar
+      summary: 上传头像（multipart，020）
+      description: |
+        仅本人可传。multipart 字段 file；MIME 白名单 jpeg/png/webp/gif；≤2MB。
+        **禁止手动设置 Content-Type，浏览器自动携带 boundary。**
+        成功后更新 avatar_url 并删除旧头像文件。返回相对 URL（/uploads/...）。
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: 上传成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [avatarUrl]
+                    properties:
+                      avatarUrl:
+                        type: string
+        "400":
+          description: 缺文件/非图片 MIME/超过 2MB
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+  /uploads/{name}:
+    get:
+      operationId: getUpload
+      summary: 静态文件（头像，公开）
+      description: |
+        仅匹配 avatar-<数字>-<数字>.<jpg|png|webp|gif> 白名单（双重防路径穿越）；
+        其余 404；不存在 404；成功 200 image/*。
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 图片内容
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: 非法文件名或文件不存在
           content:
             application/json:
               schema:
@@ -2034,6 +2124,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
+  /api/me/predictions/stats:
+    get:
+      operationId: myPredictionStats
+      summary: 竞猜数据统计（020）
+      description: |
+        单次 SQL 分组计数：total 全部、hit=完赛且比分一致、miss=完赛且比分不一致、
+        pending=未完赛。无预测时全 0。
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: 统计
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PredictionStats"
+        "401":
+          description: 未登录
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
   /api/me/predictions:
     get:
       operationId: listMyPredictions
@@ -2041,8 +2157,7 @@ paths:
       security:
         - cookieAuth: []
       parameters:
-        - name: page
-          in: query
+        - name: page          in: query
           schema: { type: integer, minimum: 1, default: 1 }
         - name: pageSize
           in: query
@@ -2515,6 +2630,12 @@ components:
           enum: [user, admin]
         nickname:
           type: string
+        bio:
+          type: string
+          nullable: true
+        avatarUrl:
+          type: string
+          nullable: true
         isActive:
           type: boolean
         createdAt:
@@ -3134,6 +3255,14 @@ components:
             type: integer
             minimum: 1
       description: 全量替换语义：传入列表即最终首发（0-11 人）
+    PredictionStats:
+      type: object
+      required: [total, hit, miss, pending]
+      properties:
+        total: { type: integer }
+        hit: { type: integer }
+        miss: { type: integer }
+        pending: { type: integer }
     Prediction:
       type: object
       required:

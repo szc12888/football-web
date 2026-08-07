@@ -24,7 +24,7 @@ export class UserService {
   findById(id: number): User | null {
     const row = this.database.database
       .prepare(
-        `SELECT id, username, password_hash, role, nickname, is_active, created_at, updated_at
+        `SELECT id, username, password_hash, role, nickname, bio, avatar_url, is_active, created_at, updated_at
          FROM users WHERE id = ?`,
       )
       .get(id) as UserRow | undefined;
@@ -34,7 +34,7 @@ export class UserService {
   findByUsername(username: string): User | null {
     const row = this.database.database
       .prepare(
-        `SELECT id, username, password_hash, role, nickname, is_active, created_at, updated_at
+        `SELECT id, username, password_hash, role, nickname, bio, avatar_url, is_active, created_at, updated_at
          FROM users WHERE username = ?`,
       )
       .get(username) as UserRow | undefined;
@@ -83,7 +83,7 @@ export class UserService {
     ).n;
     const rows = this.database.database
       .prepare(
-        `SELECT id, username, password_hash, role, nickname, is_active, created_at, updated_at
+        `SELECT id, username, password_hash, role, nickname, bio, avatar_url, is_active, created_at, updated_at
          FROM users ${whereSql}
          ORDER BY id ASC
          LIMIT ? OFFSET ?`,
@@ -108,12 +108,35 @@ export class UserService {
     if (result.changes === 0) throw userNotFound();
   }
 
-  updateProfile(id: number, nickname: string): UserProfile {
+  /** 020：部分更新 nickname/bio/avatarUrl；bio/avatarUrl 传 null 表示清除。 */
+  updateProfile(
+    id: number,
+    input: {
+      nickname?: string;
+      bio?: string | null;
+      avatarUrl?: string | null;
+    },
+  ): UserProfile {
+    const sets: string[] = [];
+    const params: Array<string | number | null> = [];
+    if (input.nickname !== undefined) {
+      sets.push("nickname = ?");
+      params.push(input.nickname);
+    }
+    if (input.bio !== undefined) {
+      sets.push("bio = ?");
+      params.push(input.bio);
+    }
+    if (input.avatarUrl !== undefined) {
+      sets.push("avatar_url = ?");
+      params.push(input.avatarUrl);
+    }
+    if (sets.length === 0) return toUserProfile(this.findById(id)!);
+    sets.push("updated_at = CURRENT_TIMESTAMP");
+    params.push(id);
     const result = this.database.database
-      .prepare(
-        `UPDATE users SET nickname = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-      )
-      .run(nickname, id);
+      .prepare(`UPDATE users SET ${sets.join(", ")} WHERE id = ?`)
+      .run(...params);
     if (result.changes === 0) throw userNotFound();
     return toUserProfile(this.findById(id)!);
   }

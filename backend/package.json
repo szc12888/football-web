@@ -14,7 +14,8 @@
     "@midwayjs/bootstrap": "^4.2.1",
     "@midwayjs/core": "^4.2.1",
     "@midwayjs/koa": "^4.2.1",
-    "@midwayjs/logger": "^4.0.1"
+    "@midwayjs/logger": "^4.0.1",
+    "koa-body": "^8.0.0"
   },
   "devDependencies": {
     "@midwayjs/mock": "^4.2.1",

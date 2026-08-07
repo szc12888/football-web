@@ -9,6 +9,7 @@ import {
   PredictionItem,
   PredictionResult,
   PredictionResultValue,
+  PredictionStats,
   Team,
 } from "../interface";
 import { predictionLocked } from "../utils/http-error";
@@ -161,6 +162,32 @@ export class PredictionService {
     return {
       data: rows.map((r) => mapItem(r)),
       pagination: { page, pageSize: pSize, total },
+    };
+  }
+
+  stats(userId: number): PredictionStats {
+    const row = this.database.database
+      .prepare(
+        `SELECT
+           COUNT(*) AS total,
+           COUNT(CASE WHEN m.status = 'finished' AND p.home_score = m.home_score AND p.away_score = m.away_score THEN 1 END) AS hit,
+           COUNT(CASE WHEN m.status = 'finished' AND (p.home_score != m.home_score OR p.away_score != m.away_score) THEN 1 END) AS miss,
+           COUNT(CASE WHEN m.status != 'finished' THEN 1 END) AS pending
+         FROM predictions p
+         JOIN matches m ON m.id = p.match_id
+         WHERE p.user_id = ?`,
+      )
+      .get(userId) as {
+      total: number;
+      hit: number;
+      miss: number;
+      pending: number;
+    };
+    return {
+      total: row.total,
+      hit: row.hit,
+      miss: row.miss,
+      pending: row.pending,
     };
   }
 

@@ -45,11 +45,42 @@ function parseChangePasswordInput(body: unknown): {
   return { oldPassword: b.oldPassword, newPassword: b.newPassword };
 }
 
-function parseUpdateProfileInput(body: unknown): { nickname?: string } {
+function parseUpdateProfileInput(body: unknown): {
+  nickname?: string;
+  bio?: string | null;
+  avatarUrl?: string | null;
+} {
   if (!body || typeof body !== "object") throw invalidQuery("请求体无效");
   const b = body as Record<string, unknown>;
-  if (b.nickname !== undefined && typeof b.nickname !== "string") {
-    throw invalidQuery("nickname 必须为字符串");
+  const result: {
+    nickname?: string;
+    bio?: string | null;
+    avatarUrl?: string | null;
+  } = {};
+  if (b.nickname !== undefined) {
+    if (typeof b.nickname !== "string") {
+      throw invalidQuery("nickname 必须为字符串");
+    }
+    result.nickname = b.nickname;
   }
-  return { nickname: b.nickname as string | undefined };
+  if (b.bio !== undefined) result.bio = parseBio(b.bio);
+  if (b.avatarUrl !== undefined) result.avatarUrl = parseAvatarUrl(b.avatarUrl);
+  return result;
+}
+
+/** 020 BR-02：bio 1-200 字，空串（或全空白）清除为 null。 */
+function parseBio(raw: unknown): string | null {
+  if (typeof raw !== "string") throw invalidQuery("bio 必须为字符串");
+  const trimmed = raw.trim();
+  if (trimmed.length > 200) throw invalidQuery("bio 不能超过 200 字符");
+  return trimmed === "" ? null : trimmed;
+}
+
+/** 020：avatarUrl 可选、不校验格式（null 清除，>500 字符拒绝）——同 photoUrl 契约。 */
+function parseAvatarUrl(raw: unknown): string | null {
+  if (raw === null) return null;
+  if (typeof raw !== "string")
+    throw invalidQuery("avatarUrl 必须为字符串或 null");
+  if (raw.length > 500) throw invalidQuery("avatarUrl 不能超过 500 字符");
+  return raw;
 }

@@ -73,6 +73,12 @@ export class PredictionController {
     };
   }
 
+  @Get("/stats")
+  async stats(ctx: AuthedContext) {
+    const user = requireUser(ctx);
+    return { data: this.predictionService.stats(user.id) };
+  }
+
   @Get("/:matchId")
   async getOne(ctx: AuthedContext, @Param() params: { matchId: string }) {
     const user = requireUser(ctx);

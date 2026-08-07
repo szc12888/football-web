@@ -47,6 +47,8 @@ export const ERROR_CODES = {
   MATCH_DUPLICATE: "MATCH_DUPLICATE",
   MATCH_STAGE_LOCKED: "MATCH_STAGE_LOCKED",
   INVALID_MATCH: "INVALID_MATCH",
+  INVALID_UPLOAD: "INVALID_UPLOAD",
+  AVATAR_NOT_FOUND: "AVATAR_NOT_FOUND",
 } as const;
 
 export function notFound(code: string, label: string): AppError {
@@ -225,4 +227,12 @@ export function matchStageLocked(): AppError {
     409,
     "该阶段比赛已开始，无法新增",
   );
+}
+
+export function invalidUpload(message: string): AppError {
+  return new AppError(ERROR_CODES.INVALID_UPLOAD, 400, message);
+}
+
+export function avatarNotFound(): AppError {
+  return new AppError(ERROR_CODES.AVATAR_NOT_FOUND, 404, "头像文件不存在");
 }
