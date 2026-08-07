@@ -78,15 +78,19 @@
 
 ## 验证映射
 
-| AC        | 验证方式                       | 命令或可复现步骤                                         | 结果   |
-| --------- | ------------------------------ | -------------------------------------------------------- | ------ |
-| AC-01..04 | API / Contract Test + 组件测试 | me.api 扩展（bio/avatarUrl/上传/静态）+ me-page 组件测试 | 待实现 |
-| AC-05     | 组件测试                       | pagination 用例 + 各接入页面断言                         | 待实现 |
-| AC-06     | 组件测试                       | admin-teams 搜索用例                                     | 待实现 |
-| 全量      | npm run check                  | lint + format + test + build                             | 待实现 |
+| AC        | 验证方式                       | 命令或可复现步骤                                                                | 结果 |
+| --------- | ------------------------------ | ------------------------------------------------------------------------------- | ---- |
+| AC-01..04 | API / Contract Test + 组件测试 | me.api 9/9 + avatar.api 8/8 + me-page 15/15（bio/avatarUrl/上传/静态/标签切换） | 通过 |
+| AC-05     | 组件测试                       | pagination.test + 9 接入文件 76/76（窗口/步进/输入跳转）                        | 通过 |
+| AC-06     | 组件测试                       | admin-teams-page 19/19（搜索防抖/空态/与展开共存）                              | 通过 |
+| 全量      | npm run check                  | lint + format + test + build                                                    | 通过 |
 
 ## 验收记录
 
-- `npm run check`：待执行。
-- 人工验收：待实现后执行（上传头像、标签切换、翻页体验）。
-- 已知限制：无头像裁剪；上传文件无垃圾回收兜底（换头像即删旧）；竞猜成就徽章仅预留。
+- 实现：subagent-driven 两批并行（后端 3 + 前端 3），TDD。提交：后端 `61396bb`、前端 `132f8a9`。
+- 数据层（主 agent）：users 加 bio/avatar_url（`d781dc7`）+ user 映射带出（`951f022`）；interface 预加 UserProfile.bio/avatarUrl + PredictionStats。
+- 关键决策落地：头像上传 koa-body 路由级中间件（不污染全局 JSON 解析）+ MIME 白名单 + 2MB 上限 + 换头像删旧文件；静态服务双重防护（basename + 锚定正则 + 固定目录）；stats 单条聚合 SQL（COUNT(CASE)，无预测天然 0）；Pagination 组件加可选 onPageChange（state 驱动场景）；CommentSection 独立分页统一替换；/me 用 TABS 配置数组（加标签只改配置）；上传后 refetch() 同步全局头像。
+- 实际修复：B1 补 user.service 写路径（bio/avatarUrl 持久化）；B2 删旧头像 basename 误判（末段提取 + 白名单）；B3 stats 路由声明在 /:matchId 之前（否则被参数路由吞）。
+- `npm run check`：通过（后端 178 + 前端全量 + build + format:check）。
+- 人工验收：待执行（上传头像、标签切换、翻页体验、球队搜索）。
+- 已知限制：无头像裁剪；上传文件换头像即删（无兜底 GC）；竞猜成就徽章仅预留扩展位。
