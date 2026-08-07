@@ -322,6 +322,7 @@ describe("matches/[id] page", () => {
           homeTeamId: 2,
           awayTeamId: 4,
           status: "scheduled",
+          kickoffAt: "2026-08-20T13:00:00Z",
           homeScore: null,
           awayScore: null,
         }),

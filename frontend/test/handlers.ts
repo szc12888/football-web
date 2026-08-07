@@ -2,13 +2,9 @@ import { http, HttpResponse } from "msw";
 import type { Match } from "@/lib/types";
 import { SAMPLE_MATCHES, SAMPLE_TEAMS, SAMPLE_TOURNAMENT } from "./sample-data";
 
-// In jsdom tests `@/lib/config`'s `API_BASE` evaluates to `""` (window exists),
-// which yields a relative path that msw cannot match against the absolute
-// fetch URLs used by tests. Use a test-local absolute base so handlers
-// always intercept `http://localhost:7001/api/...` requests. The production
-// config ternary is intentionally left untouched.
-const API_BASE = process.env.BACKEND_INTERNAL_URL ?? "http://localhost:7001";
-
+// jsdom 中组件用相对路径 fetch（解析为 `http://localhost/api/...`），
+// 契约测试等场景可能用绝对 `http://localhost:7001/api/...`。
+// 统一用 `*/api/...` 通配前缀，任意 host 都能命中（msw 的 `*` 匹配主机名部分）。
 function paged(matches: Match[], page: number, pageSize: number) {
   const start = (page - 1) * pageSize;
   return HttpResponse.json({
@@ -18,10 +14,17 @@ function paged(matches: Match[], page: number, pageSize: number) {
 }
 
 export const handlers = [
-  http.get(`${API_BASE}/api/tournaments`, () =>
+  http.get("*/api/tournaments", () =>
     HttpResponse.json({ data: [SAMPLE_TOURNAMENT] }),
   ),
-  http.get(`${API_BASE}/api/tournaments/:id`, ({ params }) => {
+  http.get("*/api/tournaments/stages", () =>
+    HttpResponse.json({
+      data: Array.from(
+        new Set(SAMPLE_MATCHES.map((m) => m.stage).filter(Boolean)),
+      ).sort(),
+    }),
+  ),
+  http.get("*/api/tournaments/:id", ({ params }) => {
     const id = Number(params.id);
     if (id !== 1)
       return HttpResponse.json(
@@ -30,7 +33,13 @@ export const handlers = [
       );
     return HttpResponse.json({ data: SAMPLE_TOURNAMENT });
   }),
-  http.get(`${API_BASE}/api/teams/:id`, ({ params }) => {
+  http.get("*/api/tournaments/:id/teams", () =>
+    HttpResponse.json({
+      data: SAMPLE_TEAMS,
+      pagination: { page: 1, pageSize: 100, total: SAMPLE_TEAMS.length },
+    }),
+  ),
+  http.get("*/api/teams/:id", ({ params }) => {
     const t = SAMPLE_TEAMS.find((x) => x.id === Number(params.id));
     if (!t)
       return HttpResponse.json(
@@ -39,7 +48,8 @@ export const handlers = [
       );
     return HttpResponse.json({ data: t });
   }),
-  http.get(`${API_BASE}/api/matches`, ({ request }) => {
+  http.get("*/api/standings", () => HttpResponse.json({ data: [] })),
+  http.get("*/api/matches", ({ request }) => {
     const url = new URL(request.url);
     const status = url.searchParams.get("status");
     const tournamentId = url.searchParams.get("tournamentId");
@@ -71,7 +81,7 @@ export const handlers = [
     if (status) list = list.filter((m) => m.status === status);
     return paged(list, page, pageSize);
   }),
-  http.get(`${API_BASE}/api/matches/:id`, ({ params }) => {
+  http.get("*/api/matches/:id", ({ params }) => {
     const m = SAMPLE_MATCHES.find((x) => x.id === Number(params.id));
     if (!m)
       return HttpResponse.json(
@@ -80,4 +90,10 @@ export const handlers = [
       );
     return HttpResponse.json({ data: m });
   }),
+  http.get("*/api/matches/:id/comments", () =>
+    HttpResponse.json({
+      data: [],
+      pagination: { page: 1, pageSize: 10, total: 0 },
+    }),
+  ),
 ];

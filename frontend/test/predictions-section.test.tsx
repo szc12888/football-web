@@ -68,7 +68,7 @@ function item(
       tournamentId: 1,
       homeTeamId: 1,
       awayTeamId: 2,
-      kickoffAt: "2026-08-05T13:00:00Z",
+      kickoffAt: "2026-08-20T13:00:00Z",
       status: matchStatus as PredictionItem["match"]["status"],
       homeScore: actualHome,
       awayScore: actualAway,
