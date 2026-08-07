@@ -1,22 +1,50 @@
-# Web 开发课程项目
+# Football Hub 足球赛事信息服务平台
 
-这是一个用于 Web 全栈开发课程的 npm workspaces 单仓库：足球赛事信息服务平台。串起 Next.js、Tailwind CSS、Midway.js、SQLite、OpenAPI、自动化测试和容器化部署。
+一个开箱即用的足球赛事信息服务平台：赛程浏览、积分榜、淘汰赛对阵图、球队与球员档案、比分预测、比赛评论、收藏与个人中心，覆盖游客、注册用户、管理员三种角色。内置 2026 世界杯 48 队真实赛果演示数据（含加时与点球决胜）。
+
+全 TypeScript 单仓库（npm workspaces）：前端 Next.js 16 + Tailwind CSS 4，后端 Midway.js 4 + SQLite，契约驱动开发（OpenAPI 为 HTTP 边界唯一真相源），自动化测试与 Docker 容器化开箱即用。
 
 ## 功能特性
 
-- **赛事浏览（游客免登录）**：赛程与比赛详情、积分榜（三级排序 + 并列排名）、淘汰赛对阵图（点球决胜高亮）、球队与球员档案、世界杯真实赛果演示数据
-- **用户能力（注册登录）**：收藏比赛/球队、赛果比分预测（开赛后锁定、命中统计）、比赛评论互动、个人中心（头像上传、资料修改、竞猜数据）
-- **管理员能力**：比赛结果录入（单向状态机 + 操作留痕）、球队/球员/赛事管理、文件批量导入、每场首发维护
-- **工程化**：Spec → OpenAPI 契约 → 实现 → 测试全链路追溯、自动化测试（后端 HTTP 契约测试 + 前端组件测试 + E2E）、Docker Compose 容器化部署、MCP 工具接入（Agent 可调用）
+**公开浏览（游客免登录）**
+
+- 赛事列表与详情：赛程按阶段/球队/状态筛选、比赛 ID 直达搜索
+- 积分榜：积分计算、三级排序、并列排名（小组赛阶段）
+- 淘汰赛对阵图：数据驱动树状布局，胜者晋级路径高亮，点球决胜单独标注
+- 球队与球员：48 队真实名单（1248+ 名球员、首发/替补、号码/位置/照片）、球队近期战绩与多赛事归属
+- 每场首发：小组赛 72 场真实首发名单，位置分组展示
+
+**用户能力（注册登录后）**
+
+- 收藏比赛与球队，个人收藏夹集中管理
+- 比分预测：开赛前提交/修改，开赛后锁定；完赛后自动比对命中（含加时最终比分，点球不计入），方向猜对单独提示
+- 比赛评论互动（1-500 字，软删除留痕）
+- 个人中心：头像上传（类型/大小白名单校验）、昵称/简介修改、密码修改、竞猜数据统计（命中/未中/待定）
+
+**管理员能力**
+
+- 比赛结果录入：`scheduled → in_progress → finished` 单向状态机，操作留痕（操作人 + 时间）
+- 赛事/球队/球员全生命周期管理：新建、编辑、删除（引用保护）、赛事内球队管理
+- 每场首发维护（每队 11 人，开赛后锁定）
+- 文件批量导入：赛事/球队/球员/比赛四种类型，事务化整体校验，逐条错误提示
+
+**工程与平台**
+
+- 契约驱动：`contracts/openapi.yaml` 为 HTTP 边界唯一真相源，前后端按同一契约实现
+- 并发一致性：预测场景四层防护（数据库唯一约束 + 事务 + 开赛时间条件校验 + 前端防重复提交），附并发压测脚本与报告
+- 可观测性：统一错误信封（code/message）、`requestId` 串联单次请求全部日志、结构化请求日志
+- 容器化：Docker Compose 双容器（backend + frontend standalone），命名卷持久化，健康检查，离线镜像产物包
+- Agent 接入：内置 stdio MCP 服务器（17 个工具），opencode / Claude Code / Codex 均可配置调用
 
 ## 技术栈
 
-- 前端：Next.js 16、React 19、TypeScript、Tailwind CSS 4
-- 后端：Midway.js 4、Koa、TypeScript
-- 数据库：Node.js 内置 SQLite
+- 前端：Next.js 16（App Router，RSC 优先）、React 19、TypeScript、Tailwind CSS 4
+- 后端：Midway.js 4（Koa）、TypeScript
+- 数据库：Node.js 内置 SQLite（零外部依赖）
+- 测试：Vitest（组件/单元）、node:test（后端 HTTP 契约）、Playwright（E2E）
 - 工程化：npm workspaces、Prettier、ESLint、GitHub Actions、Docker Compose
 
-## 快速开始
+## 快速开始（本地开发）
 
 环境要求：Node.js 24.14.1 及以上、npm 11 及以上。
 
@@ -32,23 +60,19 @@ npm run dev
 - 后端健康检查：http://localhost:7001/api/health
 - API 契约：`contracts/openapi.yaml`
 
-前端通过同源 `/api/*` 与 `/uploads/*` 路径代理后端，因此浏览器端不需要额外配置 CORS。
+前端通过同源 `/api/*` 与 `/uploads/*` 路径代理后端，浏览器端无需配置 CORS。首次启动自动建库并灌入演示数据（48 队世界杯赛果 + 演示账号 + 球队球员大名单），开箱即用。
+
+**演示账号**：管理员 `admin` / `admin12345`；普通用户 `alice` / `alice12345`
 
 ## Docker 部署
 
-环境要求：Docker Desktop（含 Compose v2+）。容器内为 Linux（linux/amd64），Windows 宿主机可直接构建运行。
+环境要求：Docker Desktop（含 Compose v2+）。镜像为 linux/amd64，Windows / macOS / Linux 宿主机均可直接构建运行。
 
 ```bash
 docker compose -f infra/compose.yaml up -d --build
 ```
 
-一条命令完成构建并启动前后端双容器（`--build` 在镜像不存在或 Dockerfile 变更时隐式重建）。
-
-启动后访问：
-
-- Web 页面：http://localhost:3000
-- 后端健康检查：http://localhost:3000/api/health（经前端同源代理）
-- 演示账号：管理员 `admin` / `admin12345`；普通用户 `alice` / `alice12345`
+一条命令完成构建并启动前后端双容器（首次拉取基础镜像需要联网；已有镜像时用 `up -d --no-build` 可离线启动）。
 
 常用运维命令：
 
@@ -58,20 +82,61 @@ docker compose -f infra/compose.yaml logs -f     # 查看日志
 docker compose -f infra/compose.yaml down        # 停止（数据保留在命名卷）
 ```
 
-- SQLite 数据由命名卷 `course-data` 持久化，挂载于容器内 `/app/backend/data`；`down` 不会删除数据，`down -v` 才会清空。查看宿主位置：`docker volume inspect course-data`
-- 镜像内置演示数据（48 队世界杯赛果、用户、球队球员大名单），首次启动自动建库灌数据，开箱即用
+- SQLite 数据由命名卷 `course-data` 持久化，挂载于容器内 `/app/backend/data`；`down` 不删数据，`down -v` 才清空。查看宿主位置：`docker volume inspect course-data`
+- 镜像内置演示数据，首次启动自动建库，开箱即用
 - 生产环境：密钥与数据库路径一律经环境变量注入（见 `.env.example`），不写入构建产物
-- 评审/离线交付使用**镜像产物包**（无需构建、无需网络）：见 [docs/release-package.md](docs/release-package.md)；下载位置：GitHub Release [v1.0.0](https://github.com/szc12888/football-web/releases/tag/v1.0.0) 或网盘 [待填写]（验收前填入）
+
+**离线部署（无需网络与构建）**：从 GitHub [Release v1.0.0](https://github.com/szc12888/football-web/releases/tag/v1.0.0) 下载镜像产物包（`worldcup-images.tar` + `course-demo.sqlite`），详见 [docs/release-package.md](docs/release-package.md)：
+
+```bash
+docker load -i worldcup-images.tar
+docker compose -f infra/compose.yaml up -d
+```
+
+## 演示数据
+
+- **2026 世界杯真实赛果**：48 队、12 组 72 场小组赛 + 32 场淘汰赛，全部含真实比分（含加时最终比分）与 4 场点球决胜
+- **真实球员大名单**：48 队 × 26 人（1248 人），小组赛首战首发标记；72 场小组赛真实首发名单
+- **两个虚构演示队**：`红狼` 与 `蓝鹰`，用于管理员功能演示（结果录入、首发维护、球员管理）
+
+数据仅用于功能演示，比分与名单来源为公开赛事资料。
+
+## 测试
+
+```bash
+npm run test          # 全部测试（后端 + 前端）
+npm run test --workspace backend     # 后端 HTTP 契约测试（spawn 真实服务 + fetch）
+npm run test --workspace frontend    # 前端组件/单元测试（Vitest）
+npm run test:e2e --workspace frontend  # 浏览器 E2E（Playwright，串行）
+npm run check         # 门禁：lint + test + build 串行执行
+```
+
+- 后端测试直接 spawn 编译后的真实服务并走 HTTP 断言，覆盖成功/边界/错误路径，逐条对应 Spec 验收标准
+- 并发场景（预测防重复）有独立脚本：`scripts/concurrency-prediction.mjs`（10 并发同用户同比赛 → 数据库仅 1 条）
+- 详细报告：性能排查与竞态分析见 [docs/reports](docs/reports/)
+- 门禁全绿截图（`npm run check`）：
+
+<details>
+<summary>构建 / 前端测试 / 后端测试（点击展开）</summary>
+
+<img src="docs/build_test.png" width="700" alt="npm run check 构建阶段">
+
+<img src="docs/front_test.png" width="700" alt="前端测试 276/276">
+
+<img src="docs/back_test.png" width="700" alt="后端测试 181/181">
+
+</details>
+
+（图片文件在 `docs/` 下）
 
 ## 常用命令
 
 ```bash
 npm run dev           # 同时启动前端与后端
 npm run build         # 构建全部工作区
-npm run test          # 运行全部测试
 npm run lint          # 运行静态检查
 npm run format        # 格式化代码与文档
-npm run check         # 执行 lint、test 和 build
+npm run check         # 门禁：lint、test、build
 npm run check:env     # 检查本地 Node/npm 环境
 ```
 
@@ -86,13 +151,13 @@ npm run dev --workspace backend
 
 ```text
 .
-├── frontend/          # Next.js 用户界面
+├── frontend/          # Next.js 用户界面（App Router + RSC）
 ├── backend/           # Midway.js API 与 SQLite 数据访问
-├── specs/             # 需求与验收标准
-├── contracts/         # OpenAPI 等跨端契约
-├── docs/              # Agent 接入文档与开发记录（计划、设计稿）
-├── scripts/           # 本地开发脚本
-├── infra/             # Docker 等部署配置
+├── specs/             # 功能规格与验收标准（含编写规范）
+├── contracts/         # OpenAPI 契约（HTTP 边界唯一真相源）
+├── docs/              # 架构文档、工程报告、Agent 接入文档
+├── scripts/           # 开发脚本（MCP 服务器、数据生成、并发压测等）
+├── infra/             # Docker Compose 与 Dockerfile
 ├── .github/           # CI 工作流
 └── .cursor/           # 编辑器项目规则
 ```
@@ -101,30 +166,26 @@ npm run dev --workspace backend
 
 ## Agent / MCP 接入
 
-项目内置 stdio MCP 服务器（`scripts/football-mcp.mjs`），封装 17 个工具（赛事浏览等公开工具 + 预测 / 评论 / 收藏等需登录的工具），Agent（opencode、Claude Code、Codex 等）可通过自然语言直接调用后端能力。
+项目内置 stdio MCP 服务器（`scripts/football-mcp.mjs`），封装 17 个工具（赛事浏览等公开工具 + 预测 / 评论 / 收藏等需登录工具），Agent（opencode、Claude Code、Codex 等）可通过自然语言直接调用后端能力。
 
 - 接入文档：[docs/agent/009-mcp.md](docs/agent/009-mcp.md)（前置条件、凭据注入、三客户端配置示例、工具清单、错误码与安全边界）
-- 客户端配置示例：[docs/agent/opencode.football.example.json](docs/agent/opencode.football.example.json)（照抄合并进自己的 opencode.json 即可连通）
-- Web 帮助页：启动后访问 `/help/mcp` 可在线查看工具表与调用示例
-- 冒烟测试：`npm run test:mcp`（6 用例，spawn 真实后端验证）
+- 客户端配置示例：[docs/agent/opencode.football.example.json](docs/agent/opencode.football.example.json)
+- Web 帮助页：启动后访问 `/help/mcp` 在线查看工具表与调用示例
 
-## 课程交付材料
+## 演示视频
 
-- **功能演示录屏**：浏览器核心路径录屏（浏览赛程 → 登录 → 比分预测 → 赛后评论）与 Agent 调用录屏（MCP 自然语言调用）。视频文件位置与访问地址：[待补充——文件/链接将在验收前填入]
-- **x64 镜像产物包**：`linux/amd64` 双容器镜像（frontend + backend）+ 演示数据库 + 资源文件打包，评审无需自行构建即可运行。本机路径：`deliverable/football-deliverable.tar`（内含 `worldcup-images.tar`、`course-demo.sqlite`、`INSTALL.txt`，加载说明见包内文件）；网盘下载链接：[待补充——验收前填入]
-- **处理报告**：
-  - 性能问题排查报告：[docs/reports/performance-analysis.md](docs/reports/performance-analysis.md)（发现 → 定位 → 解决 → 同条件验证）
-  - 竞态资源分析报告：[docs/reports/race-condition-analysis.md](docs/reports/race-condition-analysis.md)（场景 → 风险 → 机制 → 并发测试）
-- **课程评审清单**：根目录 [README.txt](README.txt)（纯文本：仓库地址、一条命令启动、挂载说明、访问地址、演示账号）
+- 浏览器核心功能演示（浏览 → 登录 → 预测 → 评论 → 管理员功能）：[web-demo.mp4](https://github.com/szc12888/football-web/releases/download/v1.0.1/web-demo.mp4)
+- Agent 调用演示（MCP 自然语言调用后端）：[mcp-demo.mp4](https://github.com/szc12888/football-web/releases/download/v1.0.1/mcp-demo.mp4)
+- 网盘备用：[百度网盘](https://pan.baidu.com/s/1JO8TBObkTz_aNre2A8_RNQ)（提取码 ic83）
 
 ## 环境变量
 
-本地开发可直接运行，不设置也能启动（配置层有默认值兜底）。需要覆盖时，复制 `.env.example` 为 `.env` 并按 shell 方式加载：
+本地开发可直接运行（配置层有默认值兜底）。需要覆盖时，复制 `.env.example` 为 `.env` 并按 shell 方式加载：
 
 - Linux/macOS：`set -a && source .env && set +a` 后运行 `npm run dev`
-- Windows PowerShell：`.\scripts\load-env.ps1` 后运行 `npm run dev`（UTF-8 安全；若本机执行策略为 Restricted 拦截脚本，先执行 `Set-ExecutionPolicy -Scope Process Bypass`；若已配置本机 profile，也可直接使用 `Load-EnvFile`）
-- Windows cmd：`for /f "tokens=1,* delims==" %a in ('findstr /b /v "^#" ".env"') do set "%a=%b"` 后运行 `npm run dev`（findstr 负责过滤 `#` 注释行；空值行会置空变量，不影响）
-- Docker 部署：`docker compose` 自动读取根目录 `.env`，无需手动加载
+- Windows PowerShell：`.\scripts\load-env.ps1` 后运行 `npm run dev`
+- Windows cmd：`for /f "tokens=1,* delims==" %a in ('findstr /b /v "^#" ".env"') do set "%a=%b"` 后运行 `npm run dev`
+- Docker 部署：`docker compose` 自动读取根目录 `.env`
 
 | 变量                            | 默认值                      | 说明                                                                    |
 | ------------------------------- | --------------------------- | ----------------------------------------------------------------------- |
@@ -137,3 +198,14 @@ npm run dev --workspace backend
 | `MCP_USERNAME` / `MCP_PASSWORD` | 空                          | MCP 登录类工具的演示账号凭据，生产必须替换                              |
 
 不要提交 `.env`、数据库文件或密钥。
+
+## 文档
+
+- [系统架构](docs/architecture.md)：分层架构（Controller / Service / ORM / Middleware）、鉴权与会话、并发一致性设计
+- [性能问题排查报告](docs/reports/performance-analysis.md)：发现 → 定位 → 解决 → 同条件验证
+- [竞态资源分析报告](docs/reports/race-condition-analysis.md)：场景 → 风险 → 机制 → 并发测试
+- [API 契约](contracts/openapi.yaml)：全部 HTTP 接口的请求/响应/错误结构
+
+## 许可
+
+MIT License，见 [LICENSE](LICENSE)。

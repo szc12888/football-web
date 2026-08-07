@@ -1,6 +1,6 @@
 # 镜像产物包（Release Package）
 
-本包用于课程验收：评审无需自行构建即可运行完整服务，可离线操作（不依赖网络）。
+本包用于离线部署：无需自行构建即可运行完整服务，可离线操作（不依赖网络）。
 
 ## 包含内容
 
@@ -10,12 +10,16 @@
 | `course-demo.sqlite`  | 演示数据库（48 队世界杯真实赛果 + 演示账号 + 真实开球时间） |
 | 本文件                | 加载与启动说明                                              |
 
-评审环境要求：Docker（含 Compose v2+）。
+环境要求：Docker（含 Compose v2+）。
 
 ## 下载位置
 
-- GitHub Release：https://github.com/szc12888/football-web/releases/tag/v1.0.0
-- 网盘镜像（备用）：[待填写——验收前填入网盘链接]
+- GitHub Release：https://github.com/szc12888/football-web/releases/tag/v1.0.1
+  - `worldcup-images.tar`：linux/amd64 双容器镜像
+  - `course-demo.sqlite`：演示数据库（干净初始数据）
+  - `web-demo.mp4`：浏览器核心功能演示视频
+  - `mcp-demo.mp4`：Agent（MCP）调用演示视频
+- 网盘镜像（备用）：https://pan.baidu.com/s/1JO8TBObkTz_aNre2A8_RNQ（提取码 ic83）
 
 ## 一、加载镜像（一次性）
 
