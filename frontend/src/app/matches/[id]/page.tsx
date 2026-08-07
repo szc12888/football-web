@@ -40,43 +40,30 @@ function computeForm(teamId: number, matches: Match[]): FormItem[] {
     });
 }
 
-function PlayerRowList({
-  players,
-  label,
-}: {
-  players: Player[];
-  label: string;
-}) {
+function PlayerRowList({ players }: { players: Player[] }) {
   if (players.length === 0) return null;
   return (
-    <div>
-      {label === "首发" && (
-        <span className="mb-1 inline-block rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-semibold text-white">
-          首发 {players.length}
-        </span>
-      )}
-      <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
-        {players.map((p) => (
-          <Link
-            key={p.id}
-            href={`/players/${p.id}`}
-            className={`flex items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800 ${focusRing}`}
+    <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+      {players.map((p) => (
+        <Link
+          key={p.id}
+          href={`/players/${p.id}`}
+          className={`flex items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800 ${focusRing}`}
+        >
+          <span
+            className={`flex h-7 w-7 flex-none items-center justify-center rounded-lg font-mono text-xs font-bold tabular-nums ${
+              p.position === "GK"
+                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+            }`}
           >
-            <span
-              className={`flex h-7 w-7 flex-none items-center justify-center rounded-lg font-mono text-xs font-bold tabular-nums ${
-                p.position === "GK"
-                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                  : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-              }`}
-            >
-              {p.number}
-            </span>
-            <span className="truncate text-[13.5px] text-slate-900 dark:text-white">
-              {p.name}
-            </span>
-          </Link>
-        ))}
-      </div>
+            {p.number}
+          </span>
+          <span className="truncate text-[13.5px] text-slate-900 dark:text-white">
+            {p.name}
+          </span>
+        </Link>
+      ))}
     </div>
   );
 }
@@ -235,42 +222,32 @@ function TeamCard({
         </section>
 
         <section className="flex-1 border-t border-slate-200 pt-3.5 dark:border-slate-700">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400">
-              球员名单
-            </span>
-            <span className="text-xs text-slate-400 dark:text-slate-500">
-              {players.length} 人
-            </span>
-          </div>
           {players.length === 0 ? (
             <div className="rounded-xl border-1.5 border-dashed border-slate-300 px-3 py-5 text-center text-[13px] text-slate-400 dark:border-slate-600 dark:text-slate-500">
               该赛事暂无球员名单
             </div>
           ) : (
-            <div className="space-y-2.5">
-              <PlayerRowList
-                players={players.filter((p) => p.isStarter)}
-                label="首发"
-              />
-              <details className="group">
-                <summary className="cursor-pointer list-none text-xs font-semibold text-slate-500 transition-colors hover:text-emerald-600 dark:text-slate-400 dark:hover:text-emerald-400 [&::-webkit-details-marker]:hidden">
-                  替补 {players.filter((p) => !p.isStarter).length} 人
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-center justify-between [&::-webkit-details-marker]:hidden">
+                <span className="text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400">
+                  球员名单
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="text-xs text-slate-400 dark:text-slate-500">
+                    {players.length} 人
+                  </span>
                   <span
                     aria-hidden="true"
-                    className="ml-1 inline-block transition-transform group-open:rotate-180"
+                    className="inline-block text-[10px] text-slate-400 transition-transform group-open:rotate-180"
                   >
                     ▾
                   </span>
-                </summary>
-                <div className="mt-1.5">
-                  <PlayerRowList
-                    players={players.filter((p) => !p.isStarter)}
-                    label="替补"
-                  />
-                </div>
-              </details>
-            </div>
+                </span>
+              </summary>
+              <div className="mt-2.5">
+                <PlayerRowList players={players} />
+              </div>
+            </details>
           )}
         </section>
       </div>

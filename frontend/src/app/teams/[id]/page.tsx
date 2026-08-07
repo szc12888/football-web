@@ -10,6 +10,12 @@ import { Skeleton } from "@/components/Skeleton";
 import { focusRing } from "@/lib/focus-ring";
 
 const POSITION_ORDER: PlayerPosition[] = ["GK", "DF", "MF", "FW"];
+const POSITION_LABELS: Record<PlayerPosition, string> = {
+  GK: "门将",
+  DF: "后卫",
+  MF: "中场",
+  FW: "前锋",
+};
 
 function sortPlayers(players: Player[]): Player[] {
   return [...players].sort(
@@ -20,30 +26,43 @@ function sortPlayers(players: Player[]): Player[] {
 }
 
 function PlayerBadges({ players }: { players: Player[] }) {
+  const groups = POSITION_ORDER.map((pos) => ({
+    pos,
+    players: sortPlayers(players).filter((p) => p.position === pos),
+  })).filter((g) => g.players.length > 0);
   return (
-    <div className="flex flex-wrap gap-2">
-      {sortPlayers(players).map((p) => (
-        <Link
-          key={p.id}
-          href={`/players/${p.id}`}
-          className={`flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-2 pr-3 transition-colors hover:border-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-emerald-500 ${focusRing}`}
-        >
-          <span
-            className={`flex h-7 w-7 flex-none items-center justify-center rounded-lg font-mono text-xs font-bold tabular-nums ${
-              p.position === "GK"
-                ? "border border-emerald-600/30 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400"
-                : "border border-slate-200 bg-white text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400"
-            }`}
-          >
-            {p.number}
+    <div className="space-y-3">
+      {groups.map((g) => (
+        <div key={g.pos}>
+          <span className="mb-1.5 flex items-center gap-2 text-[12px] font-semibold text-slate-500 dark:text-slate-400">
+            {POSITION_LABELS[g.pos]}
+            <span className="rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-slate-500 dark:bg-slate-700 dark:text-slate-400">
+              {g.players.length}
+            </span>
           </span>
-          <span className="text-[13px] font-medium text-slate-900 dark:text-white">
-            {p.name}
-          </span>
-          <span className="flex-none rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-            {p.position}
-          </span>
-        </Link>
+          <div className="flex flex-col gap-1.5">
+            {g.players.map((p) => (
+              <Link
+                key={p.id}
+                href={`/players/${p.id}`}
+                className={`flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-2 pr-3 transition-colors hover:border-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-emerald-500 ${focusRing}`}
+              >
+                <span
+                  className={`flex h-7 w-7 flex-none items-center justify-center rounded-lg font-mono text-xs font-bold tabular-nums ${
+                    p.position === "GK"
+                      ? "border border-emerald-600/30 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400"
+                      : "border border-slate-200 bg-white text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400"
+                  }`}
+                >
+                  {p.number}
+                </span>
+                <span className="text-[13px] font-medium text-slate-900 dark:text-white">
+                  {p.name}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
       ))}
     </div>
   );

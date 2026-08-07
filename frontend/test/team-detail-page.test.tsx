@@ -145,16 +145,16 @@ describe("teams/[id] page", () => {
     expect(screen.getByText("示例超级杯 · 2 人")).toBeInTheDocument();
   });
 
-  test("AC-10: 组内球员徽章显示号码与位置缩写", async () => {
+  test("AC-10: 赛事组内按职位分组展示（门将/后卫/中场/前锋 + 号码）", async () => {
     vi.mocked(apiGet).mockResolvedValueOnce({ data: detail });
     const Page = (await import("@/app/teams/[id]/page")).default;
     const { container } = render(
       await Page({ params: Promise.resolve({ id: "1" }) }),
     );
-    // 位置缩写 GK/DF/FW 出现（组内不设分组标题，徽章带缩写）
-    expect(container.textContent).toContain("GK");
-    expect(container.textContent).toContain("DF");
-    expect(container.textContent).toContain("FW");
+    // 职位分组标题（中文）出现
+    expect(container.textContent).toContain("门将");
+    expect(container.textContent).toContain("后卫");
+    expect(container.textContent).toContain("前锋");
     expect(container.textContent).toContain("9");
   });
 
