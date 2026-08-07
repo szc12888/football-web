@@ -25,10 +25,13 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
 任何涉及代码、Spec、契约或配置的提交，`git add`/`git commit` 前必须按序完成，缺一不可：
 
 1. **格式化**：`npm run format`（`prettier --write .`），随后 `npm run format:check` 必须全绿；不得跳过这一步直接提交未格式化的文件。
+   - **Windows 注意**：本地 `format:check` 报的 CRLF warn（`git checkout` 后的工作区行尾差异）是假阳性——验证方法：`git status` 无未提交改动 + 该文件内容与 prettier 输出归一化换行后一致即视为通过；**CI 在 Linux 上取 LF 会绿**。若 CI 红且本地绿，先怀疑 CRLF 假阳性，再查真实差异。
+   - **YAML 陷阱（曾致 CI 红）**：`contracts/openapi.yaml` 必须保持合法 YAML——**禁止 compact mapping 嵌套**（如 `- name: page in: query` 同一行）；编辑 OpenAPI 后必须 `npx prettier --check contracts/openapi.yaml` + `node -e "require('js-yaml').load(require('fs').readFileSync('contracts/openapi.yaml','utf8'))"` 双验证，**不要用"删除尾部换行"这类 trick edit 处理 YAML 块**（会把后续行并入上一行产生语法错误）。
 2. **本地门禁**：`npm run check`（lint + test + build）串行通过；本地与 CI 跑同一命令。
 3. **只提交相关改动**：`git add` 仅暂存本次意图涉及的文件，不混入未提交的工作区改动或模板既有问题；格式化产出的无关变更单独成提交或暂不提交。
 4. **提交信息**：Conventional Commits `type(scope): subject`，动词开头、小写开头、末尾无句号；一条提交只表达一个意图。
 5. **外部行为未变时声明**：纯文档、格式化或行为保持型重构，在提交信息或交付说明中注明"外部行为不变"。
+6. **CI 红即查**：push 后若 GitHub Action 失败，第一时间 `gh run list` + `gh run view <id> --log-failed` 定位（format:check / lint / test / build 哪一步），修复后补提交，禁止"本地绿 = CI 一定绿"的假设。
 
 > 教学提示：CI（`.github/workflows/ci.yml`）会在 push 到 `main` 或 PR 时重跑 `npm run check` 与 `npm run format:check`。本地不跑等于把失败推到 CI，浪费反馈周期。
 
