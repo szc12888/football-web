@@ -35,15 +35,15 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
 
 > 教学提示：CI（`.github/workflows/ci.yml`）会在 push 到 `main` 或 PR 时重跑 `npm run check` 与 `npm run format:check`。本地不跑等于把失败推到 CI，浪费反馈周期。
 
-## 本地运行适配（不入版本库）
+## 本地运行适配（已入库但跨平台兼容）
 
-下列改动仅用于在 Windows 本机让 `npm run dev` 能跑起来，是**本地适配补丁，不进入任何提交、不推送**：
+下列改动最初是为 Windows 本机让 `npm run dev` 能跑起来的本地适配，**历史上已被提交入库**（eb766ca 时期带入）。经核实全部跨平台兼容（Linux/mac/CI 均正常），故保留在仓库中，不删除、不再视为"未跟踪本地补丁"：
 
-- `frontend/package.json`：把 `dev` 脚本从 `next dev --port ${FRONTEND_PORT:-3000}` 改为 `node dev.js`（Windows 不支持该端口展开语法）。
-- `frontend/dev.js`（未跟踪）：本地启动包装脚本。
-- `package.json` / `package-lock.json`：新增 `cross-env` 开发依赖以支撑跨平台环境变量。
+- `frontend/package.json`：`dev` 脚本为 `node dev.js`（替代 bash 端口展开 `next dev --port ${FRONTEND_PORT:-3000}`，Windows cmd 不支持该展开；dev.js 只用 execSync/npx 等跨平台 API）。
+- `frontend/dev.js`（已入库）：本地启动包装脚本。
+- 根 `package.json` / `package-lock.json`：`cross-env` 开发依赖。根部脚本未引用（死依赖，与 backend 提升安装共用一份）；backend 的 dev/start 脚本真正使用它跨平台设置 `NODE_ENV`。
 
-这些文件保持未提交状态；若误被暂存，用 `git restore --staged <file>` 取消暂存后再提交。课程作业的真实启动方式以仓库内置脚本为准；如需迁移到跨平台启动，另起 Spec 处理，不要把这些本地补丁提交。
+如需把 dev 启动迁移为纯标准脚本（恢复 bash 展开），另起 Spec 处理；当前状态不影响任何平台运行。
 
 此外 `.gitignore` 已加入 `/docs/lesson/*.md`：课程题目文档（`project_A.md`、`lesson conclusion.md`、`project_B.md`）作为本地参考资料，不进入版本库。
 
@@ -276,7 +276,7 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
 - **请求日志已实现**：`RequestContextMiddleware` 对每次请求打 `[request] METHOD path status durationMs requestId=...`（info；handler 抛错 warn/error 带 code/stack）——项目"requestId 串联全部日志"规范补齐（此前后端从不打请求日志，AC-08 录屏第 8 步因此不可行）。
 - **seed 数据已模块化**：`database.service.ts` 3146→701 行；`squadSeed`/`lineupSeed` 抽到 `backend/src/seed/squad-data.ts` + `lineup-data.ts`（export const，机械切分行为不变，verify 10/10+7/7 全过）。数据模块入版本库；`backend/data/`（运行时 SQLite）被 gitignore。
 - **球员展示决策（勿重复讨论）**：比赛详情页"球员名单"**去首发/替补分组**（与"该场首发"区重复——is_starter 快照与真实首发对小组赛首战是同一批人），只显示该赛事全名单（可折叠 details 默认收起）；球队详情页按赛事分组（details 默认展开可折叠），赛事组内**职位分类卡片横排**（门将/后卫/中场/前锋）+ 卡片内**球员竖排**（号码+名字，可点击跳球员详情）。
-- **021 容器化**：**完成并验证**。spec `docs/superpowers/specs/2026-08-07-021-dockerize-design.md`，AC-01..08 全过（本机 Docker Desktop 29.6 + Compose v5.2）。双容器：backend（node:24-alpine 多阶段，runtime `npm ci --omit=dev` + 只拷 dist/bootstrap.js，**CMD 必须 `WORKDIR /app/backend`**——Midway 按 cwd 找 configuration，根目录会 `MidwayMainFrameworkMissingError`）；frontend（**拷 `.next/standalone/frontend` + `standalone/node_modules`（在 standalone 根，不在 frontend/ 子目录——只拷 frontend/ 会 `Cannot find module 'next'`）** + `.next/static`，`node frontend/server.js`）。命名卷 course-data 挂 `/app/backend/data`（**镜像内须预建目录 chown node，否则卷挂载点 root 属主、node 用户写不了数据库**）。compose 必配：`HOSTNAME: 0.0.0.0`（**Docker 默认注入 HOSTNAME=容器 ID，Next standalone 用它作监听地址→只绑容器内网 IP，容器内健康检查连不上，宿主转发仍通——表象是"宿主能访问但容器 unhealthy"**）；`COOKIE_SECURE: "false"`（生产 NODE_ENV 默认 true，http 演示发不了 cookie）；frontend 健康检查 `fetch('http://localhost:3000/')`。rewrites `/api` + `/uploads` 代理，`BACKEND_INTERNAL_URL` **构建期 ARG**（rewrites 构建时求值，运行时 env 无效）。**SSR 直连坑**：`frontend/src/lib/config.ts` 的 SSR 分支 `process.env.BACKEND_INTERNAL_URL ?? "http://localhost:7001"`——rewrites 走 ARG，但 config.ts 是运行时模块，**runtime stage 必须再注入 ENV/compose environment**（Dockerfile runtime `ARG + ENV` + compose `BACKEND_INTERNAL_URL: http://backend:7001` 双保险），否则容器内回退 localhost:7001 → 页面报 "Server Components render" ECONNREFUSED（health 经代理仍通——表象是"health OK 但页面全挂"）。**代理踩坑（Windows + clash 7890）**：Docker Desktop 29.x `daemon.json` proxies 只对 `docker pull` 生效；**build 的 token 拉取在客户端侧（buildx CLI）**，必须命令前 `$env:HTTP_PROXY="http://127.0.0.1:7890"; $env:HTTPS_PROXY="..."`；`settings-store.json` 的 `UseContainerdSnapshotter=false`（containerd snapshotter 下 buildkit 拉取不走 daemon 代理）+ `~/.docker/daemon.json` proxies 已本机配置（不入库）。演示账号 admin/admin12345、alice/alice12345 与 README 一致。`npm run check` 全绿后提交 `feat(infra): docker compose`。
+- **021 容器化**：**完成并验证**。spec `docs/superpowers/specs/2026-08-07-021-dockerize-design.md`，AC-01..08 全过（本机 Docker Desktop 29.6 + Compose v5.2）。双容器：backend（node:24-alpine 多阶段，runtime `npm ci --omit=dev` + 只拷 dist/bootstrap.js，**CMD 必须 `WORKDIR /app/backend`**——Midway 按 cwd 找 configuration，根目录会 `MidwayMainFrameworkMissingError`）；frontend（**拷 `.next/standalone/frontend` + `standalone/node_modules`（在 standalone 根，不在 frontend/ 子目录——只拷 frontend/ 会 `Cannot find module 'next'`）** + `.next/static`，`node frontend/server.js`）。命名卷 course-data 挂 `/app/backend/data`（**镜像内须预建目录 chown node，否则卷挂载点 root 属主、node 用户写不了数据库**）。compose 必配：`HOSTNAME: 0.0.0.0`（**Docker 默认注入 HOSTNAME=容器 ID，Next standalone 用它作监听地址→只绑容器内网 IP，容器内健康检查连不上，宿主转发仍通——表象是"宿主能访问但容器 unhealthy"**）；`COOKIE_SECURE: "false"`（生产 NODE_ENV 默认 true，http 演示发不了 cookie）；frontend 健康检查 `fetch('http://localhost:3000/')`。rewrites `/api` + `/uploads` 代理，`BACKEND_INTERNAL_URL` **构建期 ARG**（rewrites 构建时求值，运行时 env 无效）。**SSR 直连坑**：`frontend/src/lib/config.ts` 的 SSR 分支 `process.env.BACKEND_INTERNAL_URL ?? "http://localhost:7001"`——rewrites 走 ARG，但 config.ts 是运行时模块，**runtime stage 必须再注入 ENV/compose environment**（Dockerfile runtime `ARG + ENV` + compose `BACKEND_INTERNAL_URL: http://backend:7001` 双保险），否则容器内回退 localhost:7001 → 页面报 "Server Components render" ECONNREFUSED（health 经代理仍通——表象是"health OK 但页面全挂"）。**代理踩坑（Windows + 本地代理）**：Docker Desktop 的 `daemon.json` proxies 只对 `docker pull` 生效；**build 的 token 拉取在客户端侧（buildx CLI）**，必须命令前注入 `HTTP_PROXY`/`HTTPS_PROXY` 指向本地代理端口（如 `http://127.0.0.1:7890`，按本机代理实际端口调整）；`settings-store.json` 需关闭 `UseContainerdSnapshotter`（containerd snapshotter 下 buildkit 拉取不走 daemon 代理）。演示账号 admin/admin12345、alice/alice12345 与 README 一致。`npm run check` 全绿后提交 `feat(infra): docker compose`。
 - **subagent 派发（勿重复踩坑）**：
   - **prompt 必须写超时处理指示**：subagent 的 bash 工具默认 120s 超时，后端全量测试 `npm run test --workspace backend`（spawn 每 test 起后端）需 2-4 分钟会**卡断停住**。派发 prompt 必须写明：长时间命令用显式 `timeout` 参数（如 600000ms）；宁可拆小（单文件 `node --test backend/test/xxx.test.mts`）也不要跑会超时的全量命令；任何命令卡住/超时立即报告 DONE_WITH_CONCERNS/BLOCKED，禁止无限重试或静默等待。派发前检查 prompt 是否含超时处理说明（008 Task 3 曾因漏写导致 subagent 停住）。
   - **TDD 证据必须收集**：测试任务 prompt 要明确要求先跑 RED（记录失败输出）再实现 GREEN——否则 reviewer 无法确认测试是否先失败过（subagent-driven 模板要求 TDD Evidence）。
@@ -286,7 +286,7 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
   - 比赛状态三态 `scheduled`/`in_progress`/`finished`（含 `in_progress`）。
   - 后端测试用 **spawn 真实后端（`node bootstrap.js`）+ fetch** 的 HTTP 契约测试；`@midwayjs/mock` `createApp` 在本环境不可用（Midway 装饰器只能由完整 tsc 编译加载）。backend `test` 脚本为 `npm run build && node --test`。Service 级单测已弃（装饰器服务无法在原生 node --test 导入）。
   - 统一错误信封 + `x-request-id` 由**单个合并 koa 中间件**（try/catch 包 `next()`）实现；`@Catch` filter 的 `app.useFilter` 在 onReady 不生效，已放弃。仅 `AppError` 与 404 路径进入信封；非 AppError 错误（如遗留端点 Midway httpError）原样 re-throw 保留框架默认处理。
-- **本地不入库**（Windows 适配，勿提交/推送）：`frontend/package.json` 的 `dev` 脚本改 `node dev.js`、未跟踪 `frontend/dev.js`；根 `package.json`/`package-lock.json` 的 `cross-env` 开发依赖。`frontend/eslint.config.mjs` 已全局忽略 `dev.js`。
+- **本地适配已入库**（Windows 适配，跨平台兼容，勿再按"未跟踪"处理）：`frontend/package.json` 的 `dev` 脚本为 `node dev.js`、`frontend/dev.js` 已入库；根 `package.json`/`package-lock.json` 的 `cross-env` 开发依赖（根部未引用，backend 脚本在用）。`frontend/eslint.config.mjs` 已全局忽略 `dev.js`。
 - **scratch**：`.superpowers/sdd/`（task briefs、ledger、review 包）已 gitignore，不入库；`git clean -fdx` 会清除，可从 git log 恢复进度。
 
 ## UI 设计系统（Design System）

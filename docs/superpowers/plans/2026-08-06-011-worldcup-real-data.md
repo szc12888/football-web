@@ -133,7 +133,7 @@ git commit -m "feat(backend): add penalty shootout columns to match model"
 
 **Files:**
 
-- Create: `.superpowers/sdd/worldcup-data.mjs`（数据模块：48 队代码映射 + 104 场，从 `C:/Users/szc12/AppData/Local/Temp/opencode/wc/matches.json` 生成——主 agent 执行）
+- Create: `.superpowers/sdd/worldcup-data.mjs`（数据模块：48 队代码映射 + 104 场，从临时工作目录的维基解析产物 matches.json 生成——主 agent 执行）
 - Modify: `scripts/gen-worldcup-sql.mjs`（重写：import 数据模块 → 生成 teams/matches SQL）
 - Modify: `backend/src/entity/database.service.ts`（seed 块：teams 5-52 真实名单 + matches 11-114 真实赛果 + penalty 列）
 - Create: `scripts/verify-worldcup-data.mjs`（一致性断言：48 队/104 场/12×6/32 淘汰/4 点球/冠军 Spain）

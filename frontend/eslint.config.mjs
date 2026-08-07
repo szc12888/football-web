@@ -10,8 +10,8 @@ export default defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // dev.js is a local-only Windows wrapper (not version-controlled); ignore
-    // so `eslint .` does not flag its require() import on machines that have it.
+    // dev.js 是 Windows 本地适配的 dev 启动包装（跨平台兼容，已入库）；
+    // 仍全局忽略，避免个别机器未安装该文件时 eslint 对 require() 报错。
     "dev.js",
   ]),
 ]);

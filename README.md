@@ -121,7 +121,8 @@ npm run dev --workspace backend
 本地开发可直接运行，不设置也能启动（配置层有默认值兜底）。需要覆盖时，复制 `.env.example` 为 `.env` 并按 shell 方式加载：
 
 - Linux/macOS：`set -a && source .env && set +a` 后运行 `npm run dev`
-- Windows PowerShell：`Get-Content .env | ForEach-Object { if ($_ -match '^([^#][^=]*)=(.*)$') { [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process') } }` 后运行 `npm run dev`
+- Windows PowerShell：`.\scripts\load-env.ps1` 后运行 `npm run dev`（UTF-8 安全；若本机执行策略为 Restricted 拦截脚本，先执行 `Set-ExecutionPolicy -Scope Process Bypass`；若已配置本机 profile，也可直接使用 `Load-EnvFile`）
+- Windows cmd：`for /f "tokens=1,* delims==" %a in ('findstr /b /v "^#" ".env"') do set "%a=%b"` 后运行 `npm run dev`（findstr 负责过滤 `#` 注释行；空值行会置空变量，不影响）
 - Docker 部署：`docker compose` 自动读取根目录 `.env`，无需手动加载
 
 | 变量                            | 默认值                      | 说明                                                                    |
