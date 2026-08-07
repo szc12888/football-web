@@ -91,14 +91,14 @@ npm run dev --workspace backend
 ├── backend/           # Midway.js API 与 SQLite 数据访问
 ├── specs/             # 需求与验收标准
 ├── contracts/         # OpenAPI 等跨端契约
-├── docs/              # 架构及课程资料
+├── docs/              # Agent 接入文档与开发记录（计划、设计稿）
 ├── scripts/           # 本地开发脚本
 ├── infra/             # Docker 等部署配置
 ├── .github/           # CI 工作流
 └── .cursor/           # 编辑器项目规则
 ```
 
-建议从 [课程指南](docs/course-guide.md) 开始，再阅读 [系统架构](docs/architecture.md) 和 [模板结构审查](docs/architecture-review.md)。开始功能开发前先阅读 [Spec 编写规范](specs/README.md)；涉及 HTTP 时同时阅读 [Contract 编写规范](contracts/README.md)。
+开始功能开发前先阅读 [Spec 编写规范](specs/README.md)；涉及 HTTP 时同时阅读 [Contract 编写规范](contracts/README.md)。
 
 ## 环境变量
 
