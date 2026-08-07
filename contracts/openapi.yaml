@@ -2157,7 +2157,8 @@ paths:
       security:
         - cookieAuth: []
       parameters:
-        - name: page          in: query
+        - name: page
+          in: query
           schema: { type: integer, minimum: 1, default: 1 }
         - name: pageSize
           in: query
