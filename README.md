@@ -2,8 +2,6 @@
 
 这是一个用于 Web 全栈开发课程的 npm workspaces 单仓库：足球赛事信息服务平台。串起 Next.js、Tailwind CSS、Midway.js、SQLite、OpenAPI、自动化测试和容器化部署。
 
-- GitHub 仓库：https://github.com/szc12888/football-web.git
-
 ## 功能特性
 
 - **赛事浏览（游客免登录）**：赛程与比赛详情、积分榜（三级排序 + 并列排名）、淘汰赛对阵图（点球决胜高亮）、球队与球员档案、世界杯真实赛果演示数据
@@ -102,13 +100,20 @@ npm run dev --workspace backend
 
 ## 环境变量
 
-默认值足以完成本地开发。需要覆盖时，将 `.env.example` 复制为 `.env` 并在启动命令所在的终端加载它：
+本地开发可直接运行，不设置也能启动（配置层有默认值兜底）。需要覆盖时，复制 `.env.example` 为 `.env` 并按 shell 方式加载：
 
-```bash
-set -a && source .env && set +a
-npm run dev
-```
+- Linux/macOS：`set -a && source .env && set +a` 后运行 `npm run dev`
+- Windows PowerShell：`Get-Content .env | ForEach-Object { if ($_ -match '^([^#][^=]*)=(.*)$') { [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process') } }` 后运行 `npm run dev`
+- Docker 部署：`docker compose` 自动读取根目录 `.env`，无需手动加载
 
-生产环境务必设置 `COOKIE_SIGN_KEY`（会话 cookie 签名密钥，32+ 随机字符；默认值仅用于本地演示）与 `AUTH_RATE_LIMIT`（登录限流阈值，默认 30 次/分钟），详见 `.env.example`。
+| 变量                            | 默认值                      | 说明                                                                    |
+| ------------------------------- | --------------------------- | ----------------------------------------------------------------------- |
+| `BACKEND_PORT`                  | `7001`                      | 后端监听端口                                                            |
+| `DATABASE_PATH`                 | `./data/course-demo.sqlite` | SQLite 数据库文件路径                                                   |
+| `COOKIE_SIGN_KEY`               | `football-dev-key`          | 会话 cookie 签名密钥。生产必须设置为 32+ 随机字符（默认值仅限本地演示） |
+| `AUTH_RATE_LIMIT`               | `30`                        | 登录/注册 IP 限流阈值（次/分钟），调低可防在线爆破                      |
+| `SESSION_TTL_SECONDS`           | `604800`                    | 会话有效期（秒）                                                        |
+| `MCP_BACKEND_URL`               | `http://127.0.0.1:7001`     | MCP 工具连接的后端地址                                                  |
+| `MCP_USERNAME` / `MCP_PASSWORD` | 空                          | MCP 登录类工具的演示账号凭据，生产必须替换                              |
 
 不要提交 `.env`、数据库文件或密钥。
