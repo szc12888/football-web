@@ -44,14 +44,14 @@
 
 ## 验证映射
 
-| AC    | 验证方式                        | 命令或可复现步骤                                                             | 结果 / 证据 |
-| ----- | ------------------------------- | ---------------------------------------------------------------------------- | ----------- |
-| AC-01 | API 测试（spawn 真实后端）      | `node --test backend/test/seed.guards.test.mts`                              | 通过（3/3，2026-08-07） |
-| AC-02 | API 测试（spawn 真实后端）      | 同上                                                                         | 通过（同上） |
-| AC-03 | API 测试（spawn 真实后端）      | 同上                                                                         | 通过（同上） |
-| AC-04 | API 测试（spawn 真实后端）      | 同上（测试仅断言服务可用与数据状态，日志项人工复核）                         | 通过（容器日志确认 `[seed] tournament 1 已被删除，跳过 team 1 大名单重建`） |
-| -     | 仓库门禁                        | `npm run check`（后端与前端全量 lint/test/build）                            | 通过（lint 0 error；后端 181 测试 1 次偶发 ECONNRESET 单文件重跑确认通过；前端 270；build 通过） |
-| -     | Docker 场景复核（人工/命令）    | 容器内删除赛事 1 后 `docker compose restart backend`，健康检查通过           | 通过（2026-08-07 实证：重启后 Healthy；health 200；/api/tournaments 仅剩世界杯；/api/tournaments/1 404） |
+| AC    | 验证方式                     | 命令或可复现步骤                                                   | 结果 / 证据                                                                                              |
+| ----- | ---------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| AC-01 | API 测试（spawn 真实后端）   | `node --test backend/test/seed.guards.test.mts`                    | 通过（3/3，2026-08-07）                                                                                  |
+| AC-02 | API 测试（spawn 真实后端）   | 同上                                                               | 通过（同上）                                                                                             |
+| AC-03 | API 测试（spawn 真实后端）   | 同上                                                               | 通过（同上）                                                                                             |
+| AC-04 | API 测试（spawn 真实后端）   | 同上（测试仅断言服务可用与数据状态，日志项人工复核）               | 通过（容器日志确认 `[seed] tournament 1 已被删除，跳过 team 1 大名单重建`）                              |
+| -     | 仓库门禁                     | `npm run check`（后端与前端全量 lint/test/build）                  | 通过（lint 0 error；后端 181 测试 1 次偶发 ECONNRESET 单文件重跑确认通过；前端 270；build 通过）         |
+| -     | Docker 场景复核（人工/命令） | 容器内删除赛事 1 后 `docker compose restart backend`，健康检查通过 | 通过（2026-08-07 实证：重启后 Healthy；health 200；/api/tournaments 仅剩世界杯；/api/tournaments/1 404） |
 
 ## 验收记录
 
