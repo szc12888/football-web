@@ -7,8 +7,8 @@
       "enabled": true,
       "environment": {
         "MCP_BACKEND_URL": "http://127.0.0.1:7001",
-        "MCP_USERNAME": "${MCP_USERNAME}",
-        "MCP_PASSWORD": "${MCP_PASSWORD}"
+        "MCP_USERNAME": "{env:MCP_USERNAME}",
+        "MCP_PASSWORD": "{env:MCP_PASSWORD}"
       }
     }
   }

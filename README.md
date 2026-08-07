@@ -2,6 +2,8 @@
 
 这是一个用于 Web 全栈开发课程的 npm workspaces 单仓库：足球赛事信息服务平台。串起 Next.js、Tailwind CSS、Midway.js、SQLite、OpenAPI、自动化测试和容器化部署。
 
+- GitHub 仓库：https://github.com/szc12888/football-web.git
+
 ## 技术栈
 
 - 前端：Next.js 16、React 19、TypeScript、Tailwind CSS 4
@@ -32,9 +34,10 @@ npm run dev
 环境要求：Docker Desktop（含 Compose v2+）。容器内为 Linux（linux/amd64），Windows 宿主机可直接构建运行。
 
 ```bash
-docker compose -f infra/compose.yaml build
-docker compose -f infra/compose.yaml up -d
+docker compose -f infra/compose.yaml up -d --build
 ```
+
+一条命令完成构建并启动前后端双容器（`--build` 在镜像不存在或 Dockerfile 变更时隐式重建）。
 
 启动后访问：
 
@@ -88,7 +91,7 @@ npm run dev --workspace backend
 └── .cursor/           # 编辑器项目规则
 ```
 
-建议从 [课程指南](docs/course-guide.md) 开始，再阅读 [系统架构](docs/architecture.md)、[模板结构审查](docs/architecture-review.md) 和第一个 [功能规格](specs/001-course-catalog.md)。开始功能开发前先阅读 [Spec 编写规范](specs/README.md)；涉及 HTTP 时同时阅读 [Contract 编写规范](contracts/README.md)。
+建议从 [课程指南](docs/course-guide.md) 开始，再阅读 [系统架构](docs/architecture.md) 和 [模板结构审查](docs/architecture-review.md)。开始功能开发前先阅读 [Spec 编写规范](specs/README.md)；涉及 HTTP 时同时阅读 [Contract 编写规范](contracts/README.md)。
 
 ## 环境变量
 
@@ -98,5 +101,7 @@ npm run dev --workspace backend
 set -a && source .env && set +a
 npm run dev
 ```
+
+生产环境务必设置 `COOKIE_SIGN_KEY`（会话 cookie 签名密钥，32+ 随机字符；默认值仅用于本地演示）与 `AUTH_RATE_LIMIT`（登录限流阈值，默认 30 次/分钟），详见 `.env.example`。
 
 不要提交 `.env`、数据库文件或密钥。
