@@ -107,6 +107,15 @@ npm run dev --workspace backend
 - Web 帮助页：启动后访问 `/help/mcp` 可在线查看工具表与调用示例
 - 冒烟测试：`npm run test:mcp`（6 用例，spawn 真实后端验证）
 
+## 课程交付材料
+
+- **功能演示录屏**：浏览器核心路径录屏（浏览赛程 → 登录 → 比分预测 → 赛后评论）与 Agent 调用录屏（MCP 自然语言调用）。视频文件位置与访问地址：[待补充——文件/链接将在验收前填入]
+- **x64 镜像产物包**：`linux/amd64` 双容器镜像（frontend + backend）+ 演示数据库 + 资源文件打包，评审无需自行构建即可运行。打包与挂载说明见上文「Docker 部署」与 [infra/compose.yaml](infra/compose.yaml)；产物包下载位置：[待补充——路径/链接将在验收前填入]
+- **处理报告**：
+  - 性能问题排查报告：[docs/reports/performance-analysis.md](docs/reports/performance-analysis.md)（发现 → 定位 → 解决 → 同条件验证）
+  - 竞态资源分析报告：[docs/reports/race-condition-analysis.md](docs/reports/race-condition-analysis.md)（场景 → 风险 → 机制 → 并发测试）
+- **课程评审清单**：根目录 [README.txt](README.txt)（纯文本：仓库地址、一条命令启动、挂载说明、访问地址、演示账号）
+
 ## 环境变量
 
 本地开发可直接运行，不设置也能启动（配置层有默认值兜底）。需要覆盖时，复制 `.env.example` 为 `.env` 并按 shell 方式加载：
