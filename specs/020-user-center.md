@@ -25,6 +25,7 @@
   - 注册时间（只读）
 - 标签二「我的收藏」：现有 FavoritesSection 迁入（Tab + URL 分页能力保留）
 - 标签三「竞猜数据」：预测统计卡（总预测/命中/未中/待定）+ 现有 PredictionsSection 迁入
+  - **统计卡数据来源**：新增后端 `GET /api/me/predictions/stats` → `{ data: { total, hit, miss, pending } }`（一次 SQL 分组计数，不依赖前端翻页数据计算）；预测列表沿用现有分页接口
 - 后端：
   - `users` 表加 `bio TEXT`、`avatar_url TEXT`（ALTER 幂等）
   - `PATCH /api/me/profile` 支持 `bio`、`avatarUrl`（null 清除）
@@ -37,7 +38,7 @@
 - `Pagination` 组件升级：**最多显示 5 个页码**（当前页居中窗口）+ `<<`（向前 5 页）/`>>`（向后 5 页）+ **页码输入框 + "跳转"按钮**（输入页码回车或点击跳转）；边界处理（首页/末页禁用对应按钮）；URL `page` query 驱动保持
 - 接入点盘点（全仓 grep 确认）：
   - **已用 Pagination 组件**（升级自动受益）：`FavoritesSection`（收藏）、`MatchListSection`（赛事详情页赛程）、`PredictionsSection`（预测列表）
-  - **内联分页 → 统一接入**：`/teams`（球队页）、`/players`（球员页）、`/admin/players`（球员管理）、`/admin/matches/[id]`（赛程管理二级界面）
+  - **内联分页 → 统一接入**：`/teams`（球队页——**确认有分页**，内联实现，52 队 + 可增长需保留）、`/players`（球员页）、`/admin/players`（球员管理）、`/admin/matches/[id]`（赛程管理二级界面 = **某赛事下所有比赛列表**，分页逻辑与 MatchListSection 同源——统一复用 Pagination 组件即可）
   - **`CommentSection`（评论区）**：现有独立分页逻辑（getPageNumbers 窗口 + 上一页/下一页）——统一到 Pagination 组件（样式一致 + 输入跳转）
   - `/admin/teams`（球队管理）：**无分页**（pageSize=100 单页全量）——仅加搜索，不接入分页
 
@@ -55,15 +56,15 @@
 
 - BR-01：`/me` 需登录（未登录跳转登录页）；布局为"左标签 + 右内容"，标签由 `TABS` 配置数组渲染（扩展点：加项即加标签）。
 - BR-02：基础资料——用户名只读展示；昵称/简介可改（简介 1-200 字，空=清除）；密码流程不变；角色徽章只读（徽章列表可扩展）。
-- BR-03：**头像上传**——`POST /api/me/avatar`（multipart `file`）：未登录 401；非图片 MIME 400；>2MB 400；保存后更新 users.avatar_url 并删除旧头像文件；返回 201 avatarUrl；仅本人可传（无越权面）。
-- BR-04：**静态服务**——`GET /uploads/:name`：仅匹配 `avatar-<数字>-<数字>.<ext>` 白名单，其余 404（防路径穿越）；文件不存在 404；成功 200 image/*。
+- BR-03：**头像上传**——`POST /api/me/avatar`（multipart `file`）：未登录 401；非图片 MIME 400；>2MB 400；保存后更新 users.avatar_url 并删除旧头像文件；返回 201 avatarUrl；仅本人可传（无越权面）。**前端状态同步**：上传成功后调用 `useUser().refetch()` 刷新全局用户上下文，头像立即全局一致（PhotoAvatar 依赖 user.avatarUrl）。
+- BR-04：**静态服务**——`GET /uploads/:name`：**双重防护**——① `path.basename(name) !== name` 直接 404（拒绝任何含路径分隔符/目录穿越的输入，koa 路由参数单段兜底）；② 文件名全匹配白名单 `^avatar-\d+-\d+\.(jpg|png|webp|gif)$`（锚定首尾，拒绝 `avatar-1-2.jpg/../../x` 等截断绕过）；③ 拼接固定目录 `backend/data/uploads/` + basename（绝不拼接用户输入原始值）；文件不存在 404；成功 200 image/*。
 - BR-05：分页组件——总页数 ≤5 全部显示；>5 显示当前页±2 窗口；`<<`/`>>` 步进 5 页（越界钳制到 1/total）；输入框校验 1-total 整数（非法忽略）；当前页 aria-current。
 - BR-06：球队管理搜索——防抖 300ms；`q` 传给 `GET /api/teams?q=&page=&pageSize=`；无结果显示空态；搜索与分页共存（翻页保留 q）。
 
 ## Contract 影响
 
-- 结论：新增（POST /api/me/avatar、GET /uploads/{name}）+ 修改（PATCH /api/me/profile 加 bio/avatarUrl、UserProfile 加 bio/avatarUrl）。
-- OpenAPI：3 处更新；multipart 请求说明（**禁止手动设置 Content-Type，浏览器自动带 boundary**——对齐项目约束）。
+- 结论：新增（POST /api/me/avatar、GET /uploads/{name}、**GET /api/me/predictions/stats**）+ 修改（PATCH /api/me/profile 加 bio/avatarUrl、UserProfile 加 bio/avatarUrl）。
+- OpenAPI：4 处更新；multipart 请求说明（**禁止手动设置 Content-Type，浏览器自动带 boundary**——对齐项目约束）。
 - 迁移：users 表 ALTER ADD COLUMN bio/avatar_url（幂等）。
 
 ## 验收标准
