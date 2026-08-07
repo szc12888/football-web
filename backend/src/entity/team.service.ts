@@ -38,6 +38,7 @@ type ProfileRow = {
   id: number;
   name: string;
   photo_url: string | null;
+  link_id: number | null;
   tournament_id: number | null;
   tournament_name: string | null;
   team_id: number | null;
@@ -294,7 +295,7 @@ export class TeamService {
     const placeholders = ids.map(() => "?").join(",");
     const linkRows = this.database.database
       .prepare(
-        `SELECT p.id, tp.tournament_id, t.name AS tournament_name,
+        `SELECT p.id, tp.id AS link_id, tp.tournament_id, t.name AS tournament_name,
                 tp.team_id, te.name AS team_name, tp.number, tp.position, tp.is_starter
          FROM tournament_players tp
          JOIN tournaments t ON t.id = tp.tournament_id
@@ -317,6 +318,7 @@ export class TeamService {
       const profile = byId.get(r.id);
       if (profile === undefined || r.team_name === null) continue;
       const entry: PlayerSummaryEntry = {
+        linkId: r.link_id ?? 0,
         tournamentId: r.tournament_id ?? 0,
         tournamentName: r.tournament_name ?? "",
         teamId: r.team_id ?? 0,

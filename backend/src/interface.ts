@@ -207,8 +207,9 @@ export interface Player {
   createdAt: string;
 }
 
-/** 档案参赛摘要条目（BR-07：combobox 上下文，始终完整携带）。 */
+/** 档案参赛摘要条目（BR-07：combobox 上下文，始终完整携带；linkId 为关联行主键）。 */
 export interface PlayerSummaryEntry {
+  linkId: number;
   tournamentId: number;
   tournamentName: string;
   teamId: number;
