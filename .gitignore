@@ -86,3 +86,8 @@ Desktop.ini
 
 # superpowers sdd scratch
 /.superpowers/
+
+# 课程交付产物包（镜像 tar + 演示数据库，体积大，不入版本库；网盘分发）
+/deliverable/
+/docs/*.mp4
+

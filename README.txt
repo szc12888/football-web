@@ -65,4 +65,6 @@
    - 功能演示录屏（浏览器核心路径 + Agent 调用）：
      [待补充——视频文件或免权限可访问链接将在验收前填入]
    - x64 镜像产物包（linux/amd64 双容器 + 演示数据库 + 资源文件）：
-     [待补充——产物包路径/下载链接将在验收前填入]
+     - 本机路径：deliverable/football-deliverable.tar（含 worldcup-images.tar、
+       course-demo.sqlite、INSTALL.txt；docker load + 启动说明见包内文件）
+     - 网盘下载链接：[待补充——验收前填入]
