@@ -7,6 +7,9 @@ services:
         BACKEND_INTERNAL_URL: http://backend:7001
     environment:
       FRONTEND_PORT: 3000
+      # SSR 直连后端（config.ts API_BASE）；构建期 ARG 只在 build stage 生效，
+      # runtime 必须显式注入，否则回退 localhost:7001 容器内 ECONNREFUSED
+      BACKEND_INTERNAL_URL: http://backend:7001
       # Next standalone 用 HOSTNAME env 作监听地址；Docker 默认注入容器 ID
       # 导致只绑容器内网 IP，容器内健康检查连不上。覆盖为 0.0.0.0
       HOSTNAME: 0.0.0.0
