@@ -35,7 +35,11 @@
 ### B. 分页组件升级（全局统一）
 
 - `Pagination` 组件升级：**最多显示 5 个页码**（当前页居中窗口）+ `<<`（向前 5 页）/`>>`（向后 5 页）+ **页码输入框 + "跳转"按钮**（输入页码回车或点击跳转）；边界处理（首页/末页禁用对应按钮）；URL `page` query 驱动保持
-- 全部接入点统一替换：`/teams`、`/players`、`/admin/teams`、`/admin/players`、`/admin/matches/[id]`（现状各自内联分页 → 统一用 Pagination 组件）
+- 接入点盘点（全仓 grep 确认）：
+  - **已用 Pagination 组件**（升级自动受益）：`FavoritesSection`（收藏）、`MatchListSection`（赛事详情页赛程）、`PredictionsSection`（预测列表）
+  - **内联分页 → 统一接入**：`/teams`（球队页）、`/players`（球员页）、`/admin/players`（球员管理）、`/admin/matches/[id]`（赛程管理二级界面）
+  - **`CommentSection`（评论区）**：现有独立分页逻辑（getPageNumbers 窗口 + 上一页/下一页）——统一到 Pagination 组件（样式一致 + 输入跳转）
+  - `/admin/teams`（球队管理）：**无分页**（pageSize=100 单页全量）——仅加搜索，不接入分页
 
 ### C. 球队管理搜索
 
