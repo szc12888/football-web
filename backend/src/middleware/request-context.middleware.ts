@@ -16,6 +16,10 @@ type RequestContextExt = { requestId?: string };
 // Midway httpError thrown by legacy endpoints, or unexpected failures) are
 // re-thrown so the framework's default handling is preserved — we do not leak
 // foreign error codes into the unified envelope.
+//
+// Every request is logged (info; warn when the handler errored) with
+// requestId + method + path + status + durationMs so a single requestId
+// chains all related log lines (project observability rule).
 @Provide()
 export class RequestContextMiddleware {
   resolve(): Middleware<DefaultState, IMidwayKoaContext> {
@@ -24,6 +28,11 @@ export class RequestContextMiddleware {
       const requestId = incoming || randomUUID();
       (ctx as IMidwayKoaContext & RequestContextExt).requestId = requestId;
       ctx.set("x-request-id", requestId);
+      const start = Date.now();
+      const summary = (status: number) =>
+        `[request] ${ctx.method} ${ctx.originalUrl} ${status} ${
+          Date.now() - start
+        }ms requestId=${requestId}`;
       try {
         await next();
       } catch (error) {
@@ -32,6 +41,10 @@ export class RequestContextMiddleware {
           ctx.body = {
             error: { code: error.code, message: error.message, requestId },
           };
+          ctx.logger.warn(summary(ctx.status), {
+            code: error.code,
+            message: error.message,
+          });
           return;
         }
         // Non-AppError with a 404 status (e.g. Midway's route-not-found):
@@ -49,11 +62,18 @@ export class RequestContextMiddleware {
               requestId,
             },
           };
+          ctx.logger.warn(summary(ctx.status));
           return;
         }
         // Other non-AppError errors (e.g. Midway httpError from legacy
         // endpoints, unexpected failures): preserve framework default
         // handling — do not leak foreign error codes into the unified envelope.
+        ctx.logger.error(
+          summary(500),
+          error instanceof Error
+            ? { message: error.message, stack: error.stack }
+            : { message: String(error) },
+        );
         throw error;
       }
       // Plain 404 with empty body (no thrown error): also normalize.
@@ -66,6 +86,7 @@ export class RequestContextMiddleware {
           },
         };
       }
+      ctx.logger.info(summary(ctx.status));
     };
   }
 }
