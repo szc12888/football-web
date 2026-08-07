@@ -3,14 +3,29 @@ services:
     build:
       context: ..
       dockerfile: infra/frontend.Dockerfile
+      args:
+        BACKEND_INTERNAL_URL: http://backend:7001
     environment:
       FRONTEND_PORT: 3000
-      BACKEND_INTERNAL_URL: http://backend:7001
+      # Next standalone 用 HOSTNAME env 作监听地址；Docker 默认注入容器 ID
+      # 导致只绑容器内网 IP，容器内健康检查连不上。覆盖为 0.0.0.0
+      HOSTNAME: 0.0.0.0
     ports:
       - "3000:3000"
     depends_on:
       backend:
         condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3000/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   backend:
     build:
@@ -19,6 +34,8 @@ services:
     environment:
       BACKEND_PORT: 7001
       DATABASE_PATH: /app/backend/data/course-demo.sqlite
+      # 本地演示走 http，须关闭 secure cookie；生产 HTTPS 部署时删除该行
+      COOKIE_SECURE: "false"
     volumes:
       - course-data:/app/backend/data
     healthcheck:

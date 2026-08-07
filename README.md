@@ -1,6 +1,6 @@
 # Web 开发课程项目
 
-这是一个用于 Web 全栈开发课程的 npm workspaces 单仓库。项目以一个最小的课程目录应用为例，串起 Next.js、Tailwind CSS、Midway.js、SQLite、OpenAPI、自动化测试和容器化部署。
+这是一个用于 Web 全栈开发课程的 npm workspaces 单仓库：足球赛事信息服务平台。串起 Next.js、Tailwind CSS、Midway.js、SQLite、OpenAPI、自动化测试和容器化部署。
 
 ## 技术栈
 
@@ -25,7 +25,34 @@ npm run dev
 - 后端健康检查：http://localhost:7001/api/health
 - API 契约：`contracts/openapi.yaml`
 
-前端通过同源 `/api/*` 路径代理后端，因此浏览器端不需要额外配置 CORS。
+前端通过同源 `/api/*` 与 `/uploads/*` 路径代理后端，因此浏览器端不需要额外配置 CORS。
+
+## Docker 部署
+
+环境要求：Docker Desktop（含 Compose v2+）。容器内为 Linux（linux/amd64），Windows 宿主机可直接构建运行。
+
+```bash
+docker compose -f infra/compose.yaml build
+docker compose -f infra/compose.yaml up -d
+```
+
+启动后访问：
+
+- Web 页面：http://localhost:3000
+- 后端健康检查：http://localhost:3000/api/health（经前端同源代理）
+- 演示账号：管理员 `admin` / `admin12345`；普通用户 `alice` / `alice12345`
+
+常用运维命令：
+
+```bash
+docker compose -f infra/compose.yaml ps          # 查看健康状态
+docker compose -f infra/compose.yaml logs -f     # 查看日志
+docker compose -f infra/compose.yaml down        # 停止（数据保留在命名卷）
+```
+
+- SQLite 数据由命名卷 `course-data` 持久化，挂载于容器内 `/app/backend/data`；`down` 不会删除数据，`down -v` 才会清空。查看宿主位置：`docker volume inspect course-data`
+- 镜像内置演示数据（48 队世界杯赛果、用户、球队球员大名单），首次启动自动建库灌数据，开箱即用
+- 生产环境：密钥与数据库路径一律经环境变量注入（见 `.env.example`），不写入构建产物
 
 ## 常用命令
 
