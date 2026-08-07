@@ -1,5 +1,6 @@
 import { Inject, Provide } from "@midwayjs/core";
 import { DatabaseService } from "../entity/database.service";
+import { TournamentService } from "../entity/tournament.service";
 import { StandingsRow } from "../interface";
 
 type MatchScoreRow = {
@@ -24,6 +25,20 @@ interface TeamStats {
 export class StandingsService {
   @Inject()
   database: DatabaseService;
+
+  @Inject()
+  tournamentService: TournamentService;
+
+  /** 列出赛事已存在的阶段名（去重升序）；赛事不存在 404 TOURNAMENT_NOT_FOUND。 */
+  listStages(tournamentId: number): string[] {
+    this.tournamentService.findById(tournamentId);
+    const rows = this.database.database
+      .prepare(
+        "SELECT DISTINCT stage FROM matches WHERE tournament_id = ? ORDER BY stage",
+      )
+      .all(tournamentId) as { stage: string }[];
+    return rows.map((r) => r.stage);
+  }
 
   calculate(tournamentId: number, stage: string): StandingsRow[] {
     const db = this.database.database;

@@ -265,7 +265,7 @@ test("AC-03: players 导入 201 / teamName 不存在 400 且整体不落库", as
   }
 });
 
-test("AC-04: players 同 (tournament, team, number) 重复导入幂等 skipped（BR-03）", async () => {
+test("AC-04: players 同 (tournament, team, number) 幂等键名字不一致 → 400 冲突（BR-03 review 修复）", async () => {
   await startServer();
   try {
     const adminCookie = await loginAs("admin", "admin12345");
@@ -284,11 +284,19 @@ test("AC-04: players 同 (tournament, team, number) 重复导入幂等 skipped�
       ],
       adminCookie,
     );
-    assert.equal(r.status, 201);
-    const b = (await r.json()) as { data: ImportData };
-    assert.equal(b.data.imported.players, 0, "红狼 1 号已被占用 → 幂等跳过");
-    assert.equal(b.data.skipped, 1);
-    assert.deepEqual(b.data.errors, []);
+    // 红狼 1 号已被 seed 占用但名字不同 → 报冲突 400，不落库（review 修复：
+    // 幂等键命中但名字不一致不再静默 skipped）
+    assert.equal(r.status, 400);
+    const b = (await r.json()) as ImportErrorBody;
+    assert.equal(b.error.code, "INVALID_IMPORT");
+    assert.equal(b.error.errors.length, 1);
+    assert.equal(b.error.errors[0].field, "name");
+    assert.ok(b.error.errors[0].message.includes("名字"));
+    const fin = await fetch(
+      `${baseUrl}/api/players?q=${encodeURIComponent("撞号新人")}`,
+    );
+    const fbb = (await fin.json()) as { data: Array<{ name: string }> };
+    assert.equal(fbb.data.length, 0, "冲突批次整体不落库");
   } finally {
     stopServer();
   }

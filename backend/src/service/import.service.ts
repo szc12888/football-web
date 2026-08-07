@@ -329,12 +329,14 @@ export class ImportService {
     const parsed: ParsedPlayer[] = [];
     const teamCache = new Map<string, number>();
     const tournamentCache = new Map<string, number>();
-    const seenKeys = new Set<string>();
+    // key → 已见名字：同批重复导入时用于比对名字是否一致
+    const seenKeys = new Map<string, string>();
     let skipped = 0;
     const db = this.database.database;
     const existingByKey = db.prepare(
-      `SELECT 1 FROM tournament_players
-       WHERE tournament_id = ? AND team_id = ? AND number = ?`,
+      `SELECT p.name AS name
+       FROM tournament_players tp JOIN players p ON p.id = tp.player_id
+       WHERE tp.tournament_id = ? AND tp.team_id = ? AND tp.number = ?`,
     );
     const profileByName = db.prepare(
       "SELECT id, name FROM players WHERE id = ?",
@@ -349,11 +351,18 @@ export class ImportService {
       }
       // 018 BR-03：幂等键 (tournament_id, team_id, number) 优先于 id 语义
       const key = `${p!.tournamentId}:${p!.teamId}:${p!.number}`;
-      if (
-        existingByKey.get(p!.tournamentId, p!.teamId, p!.number) !==
-          undefined ||
-        seenKeys.has(key)
-      ) {
+      const dbName = (
+        existingByKey.get(p!.tournamentId, p!.teamId, p!.number) as
+          { name: string } | undefined
+      )?.name;
+      const seenName = seenKeys.get(key);
+      if (dbName !== undefined || seenName !== undefined) {
+        // review 修复：命中幂等键但名字不一致 → 报冲突而非静默跳过
+        if ((dbName ?? seenName) !== p!.name) {
+          ctx.err("name", "同队同号码已存在不同名字的球员");
+          errors.push(...ctx.errors);
+          continue;
+        }
         skipped++;
         continue;
       }
@@ -372,7 +381,7 @@ export class ImportService {
           continue;
         }
       }
-      seenKeys.add(key);
+      seenKeys.set(key, p!.name);
       parsed.push(p!);
     }
 

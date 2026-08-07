@@ -38,12 +38,6 @@ export class StandingsController {
     const tournamentId = Number(rawTid);
     if (!Number.isInteger(tournamentId) || tournamentId < 1)
       throw invalidQuery("tournamentId 必须为正整数");
-    const db = this.standingsService.database.database;
-    const rows = db
-      .prepare(
-        "SELECT DISTINCT stage FROM matches WHERE tournament_id = ? ORDER BY stage",
-      )
-      .all(tournamentId) as { stage: string }[];
-    return { data: rows.map((r) => r.stage) };
+    return { data: this.standingsService.listStages(tournamentId) };
   }
 }

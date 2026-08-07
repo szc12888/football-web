@@ -23,7 +23,7 @@ export class BracketService {
          JOIN teams h ON m.home_team_id = h.id
          JOIN teams a ON m.away_team_id = a.id
          WHERE m.tournament_id = ? AND m.stage IN ('Round of 32','Round of 16','Quarterfinals','Semifinals','Final','Third Place')
-         ORDER BY m.round ASC, m.kickoff_at ASC`,
+         ORDER BY CAST(m.round AS INTEGER) ASC, m.kickoff_at ASC`,
       )
       .all(tournamentId) as unknown as BracketMatch[];
 

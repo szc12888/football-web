@@ -42,7 +42,8 @@ export class AdminLineupController {
     requireRole(ctx, "admin");
     const matchId = parseMatchId(params.id);
     const starterPlayerIds = parseStarterPlayerIds(body);
-    const starters = this.lineupService.updateLineup(matchId, starterPlayerIds);
-    return { data: { starters } };
+    // 事务内全量替换后读取完整结构（含 matchStatus），与 GET 响应/MatchLineup schema 对齐
+    this.lineupService.updateLineup(matchId, starterPlayerIds);
+    return { data: this.lineupService.getLineup(matchId) };
   }
 }
