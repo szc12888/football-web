@@ -315,7 +315,12 @@ export class DatabaseService {
         )
         .get() as { n: number }
     ).n;
-    if (knockoutCount === 0) {
+    // 引用存在性守卫（specs/021）：淘汰赛补齐只允许指向仍存在的示例赛事。
+    // 管理员删除赛事 1 后全库淘汰赛计数为 0，若直接重建会违反外键导致启动失败
+    const demoTournamentExists =
+      (db.prepare("SELECT 1 FROM tournaments WHERE id = 1").get() as
+        { 1: number } | undefined) !== undefined;
+    if (knockoutCount === 0 && demoTournamentExists) {
       db.exec(`
         INSERT INTO matches (tournament_id, home_team_id, away_team_id, kickoff_at, status, stage, round)
         VALUES
@@ -324,6 +329,11 @@ export class DatabaseService {
           (1, 1, 2, '2026-08-15T10:00:00Z', 'scheduled', 'Final', '1'),
           (1, 3, 4, '2026-08-15T13:00:00Z', 'scheduled', 'Third Place', '1');
       `);
+    } else if (knockoutCount === 0) {
+      // 引用不存在（示例赛事已被删除）：跳过并留痕，不违反外键
+      console.warn(
+        "[seed] 示例赛事已被删除，跳过淘汰赛补齐（specs/021 引用守卫）",
+      );
     }
 
     const tournament1Exists = (
@@ -549,7 +559,8 @@ export class DatabaseService {
     }
 
     // 013 世界杯大名单：48 队 × 26 人（11 首发 + 15 替补，小组赛首战首发）+ 红狼虚构队 11 人。
-    // 按队自愈：某队现有球员数 != 期望数（旧库 Brazil 11 人等）→ 删旧插新，幂等。
+    // 按队自愈守卫：仅当该队 tournament_players 为空才重建（旧库缺数据时补齐）；
+    // 已有任何行即视为人为维护过，跳过，防止 admin 编辑后重启被 seed 还原（review 修复）。
     // 018：squadSeed 每元组 → players 档案（全局，一人一条）+ tournament_players 关联行
     // （赛事级：号码/位置/首发）。自愈按 (tournament_id, team_id) 计数；重建时档案按
     // "该队旧关联行 → 名字匹配 + 未占用顺序对应" 复用，不产生重复档案、不误合并
@@ -604,7 +615,19 @@ export class DatabaseService {
         const tid = tournamentIdOf(squad.teamId);
         const parsed = parseSquadRows(squad.rows);
         const current = (countLinks.get(tid, squad.teamId) as { n: number }).n;
-        if (current === parsed.length) continue;
+        // 自愈守卫：该队已有任何关联行（无论数量）即视为人为维护过，跳过重建
+        if (current > 0) continue;
+        // 引用存在性守卫（specs/021）：目标赛事已被删除时跳过，否则重建会违反
+        // 外键（管理员删除赛事后重启，该队关联行为 0 会误触发重建导致全站 500）
+        const tidExists =
+          (db.prepare("SELECT 1 FROM tournaments WHERE id = ?").get(tid) as
+            { 1: number } | undefined) !== undefined;
+        if (!tidExists) {
+          console.warn(
+            `[seed] tournament ${tid} 已被删除，跳过 team ${squad.teamId} 大名单重建`,
+          );
+          continue;
+        }
         // 重建：先取该队旧关联行对应的档案（删除关联行前缓存），用于按名字复用；
         // 再加"孤儿同名档案"池（019b 重建 tournament_players 后旧档案无关联行，
         // 优先复用它们，避免全员新建导致档案翻倍）。
@@ -665,7 +688,8 @@ export class DatabaseService {
 
     // 014 每场首发：72 场小组赛真实 lineup（维基解析）。
     // 性能红线：seed 必须幂等且便宜——总行数已满足（72×22）整段跳过；
-    // 仅对行数不满足 22 的场次重插，禁止每启动全量重插。
+    // 自愈守卫：仅对"该场没有任何行"的场次重建，已有任何行即视为人为维护过，
+    // 跳过，防止 admin 编辑首发后重启被 seed 还原（review 修复）。
     // 名字→id 由 SQL 解析（参数化，禁字符串拼接）；同名球员（如巴西 Danilo）
     // LIMIT 1 取一行，保证每场恰好 22 行，重启计数不变。
     const lineupTotal = (
@@ -687,7 +711,20 @@ export class DatabaseService {
       for (const seed of lineupSeed) {
         const expected = seed.homeStarters.length + seed.awayStarters.length;
         const current = (countLineup.get(seed.matchId) as { n: number }).n;
-        if (current === expected) continue;
+        // 自愈守卫：该场已有任何行（无论数量）即视为人为维护过，跳过重建
+        if (current > 0) continue;
+        // 引用存在性守卫（specs/021）：比赛已被删除时跳过，否则重建会违反外键
+        // （管理员删除赛事后重启，该场 0 行会误触发重建导致全站 500）
+        const matchExists =
+          (db
+            .prepare("SELECT 1 FROM matches WHERE id = ?")
+            .get(seed.matchId) as { 1: number } | undefined) !== undefined;
+        if (!matchExists) {
+          console.warn(
+            `[seed] match ${seed.matchId} 已被删除，跳过该场首发重建`,
+          );
+          continue;
+        }
         db.exec("BEGIN");
         let ok = false;
         try {

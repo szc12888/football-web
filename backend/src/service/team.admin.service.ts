@@ -72,7 +72,26 @@ export class TeamAdminService {
       .get(id);
     if (matchRef !== undefined || tournamentRef !== undefined)
       throw teamInUse();
-    db.prepare("DELETE FROM teams WHERE id = ?").run(id);
+    db.exec("BEGIN");
+    let ok = false;
+    try {
+      // favorites 多态表无跨表外键：删除球队须一并清理 team 类型收藏，
+      // 否则用户收藏列表会因 JOIN 不到球队产生 null 行导致 500（review 修复）。
+      db.prepare(
+        "DELETE FROM favorites WHERE target_type = 'team' AND target_id = ?",
+      ).run(id);
+      db.prepare("DELETE FROM teams WHERE id = ?").run(id);
+      db.exec("COMMIT");
+      ok = true;
+    } finally {
+      if (!ok) {
+        try {
+          db.exec("ROLLBACK");
+        } catch {
+          // 无活动事务或已回滚，忽略
+        }
+      }
+    }
   }
 
   private assertNameFree(name: string, excludeId?: number): void {

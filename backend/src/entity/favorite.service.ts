@@ -137,7 +137,9 @@ export class FavoriteService {
         (page - 1) * pageSize,
       ) as FavoriteJoinedRow[];
     return {
-      data: rows.map((r) => mapJoined(r, targetCol)),
+      data: rows
+        .map((r) => mapJoined(r, targetCol))
+        .filter((x): x is FavoriteItem => x !== null),
       pagination: { page, pageSize, total },
     };
   }
@@ -166,14 +168,19 @@ export class FavoriteService {
     if (!row) {
       throw notFound(ERROR_CODES.FAVORITE_NOT_FOUND, "收藏");
     }
-    return mapJoined(row, type === "match" ? "match_id" : "team_id");
+    const joined = mapJoined(row, type === "match" ? "match_id" : "team_id");
+    if (!joined) {
+      // 收藏行存在但目标已被删除 → 按收藏不存在处理（review 修复：避免 TypeError）
+      throw notFound(ERROR_CODES.FAVORITE_NOT_FOUND, "收藏");
+    }
+    return joined;
   }
 }
 
 function mapJoined(
   row: FavoriteJoinedRow,
   targetCol: "match_id" | "team_id",
-): FavoriteItem {
+): FavoriteItem | null {
   const base = {
     id: row.id,
     userId: row.user_id,
@@ -181,7 +188,9 @@ function mapJoined(
     targetId: row.target_id,
     createdAt: new Date(`${row.created_at.replace(" ", "T")}Z`).toISOString(),
   };
-  if (targetCol === "match_id" && row.match_id !== null) {
+  if (targetCol === "match_id") {
+    // 收藏的比赛已被删除（无跨表外键，删除比赛时已清理收藏，此处兜底）
+    if (row.match_id === null) return null;
     const match: Match = {
       id: row.match_id,
       tournamentId: row.tournament_id!,
@@ -202,8 +211,10 @@ function mapJoined(
     };
     return { ...base, match };
   }
+  // 收藏的球队已被删除 → 该行无法组装 team 对象，调用方跳过（不得抛 TypeError）
+  if (row.team_id === null) return null;
   const team: Team = {
-    id: row.team_id!,
+    id: row.team_id,
     name: row.name!,
     shortName: row.short_name!,
     logoUrl: row.logo_url,
