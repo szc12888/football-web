@@ -1,5 +1,6 @@
 import { Inject, Provide } from "@midwayjs/core";
 import { UserService, toUserProfile } from "../entity/user.service";
+import { SessionService } from "../entity/session.service";
 import { hashPassword } from "../utils/password";
 import {
   passwordTooWeak,
@@ -12,6 +13,9 @@ import { AdminUserView, Role, UserProfile } from "../interface";
 export class UserBizService {
   @Inject()
   userService: UserService;
+
+  @Inject()
+  sessionService: SessionService;
 
   listUsers(filters: {
     page: number;
@@ -99,6 +103,8 @@ export class UserBizService {
     const target = this.userService.findById(targetId);
     if (!target) throw userNotFound();
     this.userService.updatePassword(targetId, hashPassword(newPassword));
+    // 重置后失效被重置者的全部旧会话（review 修复）：强制重新登录
+    this.sessionService.deleteByUserId(targetId);
     return toUserProfile(this.userService.findById(targetId)!);
   }
 }

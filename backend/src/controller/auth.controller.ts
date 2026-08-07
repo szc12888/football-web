@@ -1,6 +1,7 @@
 import { Body, Config, Controller, Get, Inject, Post } from "@midwayjs/core";
 import type { IMidwayKoaContext } from "@midwayjs/koa";
 import { AuthService } from "../service/auth.service";
+import { rateLimitMiddleware } from "../middleware/rate-limit.middleware";
 import { type AuthedContext, requireUser } from "../utils/auth-context";
 import { invalidQuery } from "../utils/http-error";
 import { toUserProfile } from "../entity/user.service";
@@ -58,7 +59,7 @@ export class AuthController {
     cookieOpts: { secure: boolean };
   };
 
-  @Post("/register")
+  @Post("/register", { middleware: [rateLimitMiddleware()] })
   async register(ctx: IMidwayKoaContext, @Body() body: unknown) {
     const input = parseAuthInput(body);
     const result = this.authService.register(
@@ -77,7 +78,7 @@ export class AuthController {
     return { data: result.user };
   }
 
-  @Post("/login")
+  @Post("/login", { middleware: [rateLimitMiddleware()] })
   async login(ctx: IMidwayKoaContext, @Body() body: unknown) {
     const input = parseAuthInput(body);
     const result = this.authService.login(input.username, input.password);

@@ -83,7 +83,8 @@ export class UserService {
     ).n;
     const rows = this.database.database
       .prepare(
-        `SELECT id, username, password_hash, role, nickname, bio, avatar_url, is_active, created_at, updated_at
+        // 用户列表仅供 admin 查看，不取 password_hash，避免散列值外泄面扩大
+        `SELECT id, username, role, nickname, bio, avatar_url, is_active, created_at, updated_at
          FROM users ${whereSql}
          ORDER BY id ASC
          LIMIT ? OFFSET ?`,

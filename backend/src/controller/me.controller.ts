@@ -61,6 +61,9 @@ function parseUpdateProfileInput(body: unknown): {
     if (typeof b.nickname !== "string") {
       throw invalidQuery("nickname 必须为字符串");
     }
+    if (b.nickname.trim().length > 50) {
+      throw invalidQuery("nickname 不能超过 50 字符");
+    }
     result.nickname = b.nickname;
   }
   if (b.bio !== undefined) result.bio = parseBio(b.bio);
@@ -76,11 +79,15 @@ function parseBio(raw: unknown): string | null {
   return trimmed === "" ? null : trimmed;
 }
 
-/** 020：avatarUrl 可选、不校验格式（null 清除，>500 字符拒绝）——同 photoUrl 契约。 */
+/** 020：avatarUrl 协议白名单——仅 http/https 或 /uploads/ 开头（null 清除，>500 字符拒绝）。 */
 function parseAvatarUrl(raw: unknown): string | null {
   if (raw === null) return null;
   if (typeof raw !== "string")
     throw invalidQuery("avatarUrl 必须为字符串或 null");
   if (raw.length > 500) throw invalidQuery("avatarUrl 不能超过 500 字符");
+  // 防 javascript:/data: 等危险协议注入；空串不通过校验
+  if (!/^(https?:\/\/|\/uploads\/)/.test(raw)) {
+    throw invalidQuery("avatarUrl 仅支持 http/https 或 /uploads/ 开头的地址");
+  }
   return raw;
 }

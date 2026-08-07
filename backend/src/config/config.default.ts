@@ -1,7 +1,10 @@
 import { MidwayConfig } from "@midwayjs/core";
 
 export default {
-  keys: "football-dev-key",
+  // cookie 签名密钥：默认值仅用于测试与开箱即用演示，
+  // 生产环境必须经 COOKIE_SIGN_KEY 环境变量覆盖（见 .env.example / compose）。
+  // 用 || 而非 ??：compose 未设置时注入的是空字符串，?? 不会回退会导致 Midway 启动失败
+  keys: process.env.COOKIE_SIGN_KEY || "football-dev-key",
   koa: {
     port: Number(process.env.BACKEND_PORT ?? 7001),
   },

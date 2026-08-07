@@ -19,6 +19,7 @@ export const ERROR_CODES = {
   INTERNAL_ERROR: "INTERNAL_ERROR",
   UNAUTHORIZED: "UNAUTHORIZED",
   FORBIDDEN: "FORBIDDEN",
+  RATE_LIMITED: "RATE_LIMITED",
   USERNAME_TAKEN: "USERNAME_TAKEN",
   INVALID_CREDENTIALS: "INVALID_CREDENTIALS",
   USER_INACTIVE: "USER_INACTIVE",
@@ -65,6 +66,14 @@ export function unauthorized(message = "未登录"): AppError {
 
 export function forbidden(message = "无权限"): AppError {
   return new AppError(ERROR_CODES.FORBIDDEN, 403, message);
+}
+
+export function rateLimited(): AppError {
+  return new AppError(
+    ERROR_CODES.RATE_LIMITED,
+    429,
+    "请求过于频繁，请稍后再试",
+  );
 }
 
 export function usernameTaken(): AppError {

@@ -37,6 +37,8 @@ services:
     environment:
       BACKEND_PORT: 7001
       DATABASE_PATH: /app/backend/data/course-demo.sqlite
+      # cookie 签名密钥；未设置时后端 config 默认值兜底（仅演示用），生产必须注入
+      COOKIE_SIGN_KEY: ${COOKIE_SIGN_KEY:-}
       # 本地演示走 http，须关闭 secure cookie；生产 HTTPS 部署时删除该行
       COOKIE_SECURE: "false"
     volumes:
