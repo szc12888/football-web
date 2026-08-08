@@ -151,6 +151,7 @@ Pure documentation, formatting, or behavior-preserving refactors do not require 
 
 > 本节为 agent 切换时的状态快照，供新 agent 接续。以 git 历史与 Spec/Plan 为准。
 
+- **v1.0.2（2026-08-08，main）**：playwright MCP 全站巡检发现并修复 4 个 UI 问题（提交 `8492eb5`，CI 绿）：① 移动端 Header 横向溢出（375px 下 scrollWidth 374>360，改为汉堡菜单，`md:` 断点折叠，全站共享 Header 一次修复）；② admin 比赛页时间直显 UTC 字符串早 8 小时（`slice(0,16)` → 统一用 `formatKickoffAt` Asia/Shanghai）；③ 新增中文 `not-found.tsx`（此前 Next 默认英文 404）；④ 新增 `app/icon.svg` favicon（此前 /favicon.ico 404）。配套 `.prettierignore` 豁免 svg（无 parser）。**后端 ECONNRESET 偶发（非代码问题）**：Windows 上 `node --test` 默认并发跑 20+ 文件、各 spawn 一个后端进程，资源竞争致偶发 fetch 失败；串行 `--test-concurrency=1` 181/181 全过，CI（Linux）稳定。**Release v1.0.2 已发**：`deliverable/1.0.2/`（worldcup-images.tar 1115MB + course-demo.sqlite 新 seed 376KB + INSTALL.txt，deliverable 已 gitignore）；视频沿用 v1.0.1 资产链接（内容未变）。镜像构建照 021 经验：`HTTP_PROXY` 注入 + containerd snapshotter 已关；新 seed 库 = 52 队 + 104 场世界杯 + 2 赛事。
 - **分支**：`dev`（活跃开发，CI 触发分支含 `main`/`preparation`/`dev`）；`main` 落后 `dev`（002 前后端提交未合并回 main）。origin 远程 `https://github.com/szc12888/football-web.git`。
 - **Project_A 拆分**：002→009 八块（见上文拆分方案）。**002 赛事与球队浏览**：完成；**003 用户身份**：后端+前端完成；**004 比赛结果录入**：后端完成。**课程模板（001 course-catalog）已删除**，项目已完全转向足球赛事平台。
 - **002 后端**：**完成并 CI 绿**。实现计划 `docs/superpowers/plans/2026-07-14-002-match-browsing-backend.md`（9 任务全完）。提交区间 `a2a7893..f65bc98`（dev）。17/17 测试通过。AC-01..AC-13（后端）均有证据。
