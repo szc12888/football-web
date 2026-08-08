@@ -180,8 +180,8 @@ npm run dev --workspace backend
 
 ## 演示视频
 
-- 浏览器核心功能演示（浏览 → 登录 → 预测 → 评论 → 管理员功能）：[web-demo.mp4](https://github.com/szc12888/football-web/releases/download/v1.0.1/web-demo.mp4)
-- Agent 调用演示（MCP 自然语言调用后端）：[mcp-demo.mp4](https://github.com/szc12888/football-web/releases/download/v1.0.1/mcp-demo.mp4)
+- 浏览器核心功能演示（浏览 → 登录 → 预测 → 评论 → 管理员功能）：[web-demo.mp4](https://github.com/szc12888/football-web/releases/download/v1.0.2/web-demo.mp4)
+- Agent 调用演示（MCP 自然语言调用后端）：[mcp-demo.mp4](https://github.com/szc12888/football-web/releases/download/v1.0.2/mcp-demo.mp4)
 - 网盘备用：[百度网盘](https://pan.baidu.com/s/1JO8TBObkTz_aNre2A8_RNQ)（提取码 ic83）
 
 ## 环境变量
