@@ -4,4 +4,5 @@ dist
 coverage
 package-lock.json
 backend/data
+frontend/src/app/icon.svg
 

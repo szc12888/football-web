@@ -19,6 +19,7 @@ import { CreateMatchModal } from "@/components/CreateMatchModal";
 import { ManageTeamsModal } from "@/components/ManageTeamsModal";
 import { Pagination as PaginationNav } from "@/components/Pagination";
 import { focusRing } from "@/lib/focus-ring";
+import { formatKickoffAt } from "@/lib/format";
 import { getEffectiveStatus } from "@/lib/effective-status";
 
 const STATUS_LABELS: Record<MatchStatus, string> = {
@@ -425,7 +426,7 @@ export default function AdminTournamentMatchesPage() {
                     </span>
                   )}
                   <span className="ml-auto text-[11px] text-slate-400 tabular-nums">
-                    {m.kickoffAt.slice(0, 16).replace("T", " ")}
+                    {formatKickoffAt(m.kickoffAt)}
                   </span>
                 </div>
                 <div className="mt-1.5 flex items-center gap-3">
