@@ -86,7 +86,7 @@ docker compose -f infra/compose.yaml down        # 停止（数据保留在命�
 - 镜像内置演示数据，首次启动自动建库，开箱即用
 - 生产环境：密钥与数据库路径一律经环境变量注入（见 `.env.example`），不写入构建产物
 
-**离线部署（无需网络与构建）**：从 GitHub [Release v1.0.0](https://github.com/szc12888/football-web/releases/tag/v1.0.0) 下载镜像产物包（`worldcup-images.tar` + `course-demo.sqlite`），详见 [docs/release-package.md](docs/release-package.md)：
+**离线部署（无需网络与构建）**：从 GitHub [Release v1.0.2](https://github.com/szc12888/football-web/releases/tag/v1.0.2) 下载镜像产物包（`worldcup-images.tar` + `course-demo.sqlite`），详见 [docs/release-package.md](docs/release-package.md)：
 
 ```bash
 docker load -i worldcup-images.tar
@@ -171,6 +171,12 @@ npm run dev --workspace backend
 - 接入文档：[docs/agent/009-mcp.md](docs/agent/009-mcp.md)（前置条件、凭据注入、三客户端配置示例、工具清单、错误码与安全边界）
 - 客户端配置示例：[docs/agent/opencode.football.example.json](docs/agent/opencode.football.example.json)
 - Web 帮助页：启动后访问 `/help/mcp` 在线查看工具表与调用示例
+
+## 版本记录
+
+- **v1.0.2**：修复移动端 Header 横向溢出（375px 视口折叠为汉堡菜单）；admin 比赛页开赛时间改为北京时间显示（此前直显 UTC 早 8 小时）；新增中文 404 页与站点图标（favicon）。
+- **v1.0.1**：首次发布镜像产物包与演示视频。
+- **v1.0.0**：功能验收基线（项目全功能交付）。
 
 ## 演示视频
 

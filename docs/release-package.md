@@ -14,11 +14,11 @@
 
 ## 下载位置
 
-- GitHub Release：https://github.com/szc12888/football-web/releases/tag/v1.0.1
+- GitHub Release：https://github.com/szc12888/football-web/releases/tag/v1.0.2
   - `worldcup-images.tar`：linux/amd64 双容器镜像
   - `course-demo.sqlite`：演示数据库（干净初始数据）
-  - `web-demo.mp4`：浏览器核心功能演示视频
-  - `mcp-demo.mp4`：Agent（MCP）调用演示视频
+  - `web-demo.mp4`：浏览器核心功能演示视频（见 v1.0.1 Release 资产）
+  - `mcp-demo.mp4`：Agent（MCP）调用演示视频（见 v1.0.1 Release 资产）
 - 网盘镜像（备用）：https://pan.baidu.com/s/1JO8TBObkTz_aNre2A8_RNQ（提取码 ic83）
 
 ## 一、加载镜像（一次性）
